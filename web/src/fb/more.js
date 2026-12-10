@@ -54,12 +54,15 @@ export function createMore(B) {
 
   // ---------- daily manager checklist ----------
   const DEFAULT_TASKS = [
+    { id: 'open', en: 'Shop opened on time, floor swept, glass and mirrors wiped', km: 'ហាងបើកទាន់ពេល បោសសម្អាតឥដ្ឋ និងជូតកញ្ចក់' },
+    { id: 'arrange', en: 'Clothes arranged neatly by size and colour, wrinkled items steamed', km: 'រៀបអាវឱ្យស្អាតតាមទំហំ និងពណ៌ ហើយអ៊ុតអាវដែលជ្រួញ' },
+    { id: 'cash', en: 'Cash float counted and shift opened in the app', km: 'រាប់ប្រាក់ដើមថ្ងៃ ហើយបើកវេនក្នុងប្រព័ន្ធ' },
     { id: 'late', en: 'Check late alterations and call those customers', km: 'ពិនិត្យការកែដែលយឺត ហើយទូរស័ព្ទប្រាប់អតិថិជន' },
-    { id: 'send', en: 'Send new alteration orders to the tailor', km: 'ផ្ញើអាវដែលត្រូវកែថ្មីៗទៅជាងកែ' },
-    { id: 'back', en: 'Collect finished alterations from the tailor and check them', km: 'ទទួលអាវដែលកែរួចពីជាង ហើយពិនិត្យគុណភាព' },
-    { id: 'call', en: 'Call customers whose alteration is ready', km: 'ទូរស័ព្ទប្រាប់អតិថិជនដែលអាវរួចរាល់' },
-    { id: 'status', en: 'Update every alteration status in the app', km: 'ប្តូរស្ថានភាពការកែទាំងអស់ក្នុងប្រព័ន្ធ' },
-    { id: 'tomorrow', en: 'Prepare items for tomorrow’s pickups', km: 'រៀបចំអាវសម្រាប់អតិថិជនមកយកថ្ងៃស្អែក' },
+    { id: 'alter', en: 'Enter every alteration taken today in the app, send new ones to the tailor, collect and check finished ones', km: 'ចុះបញ្ជីការកែថ្ងៃនេះទាំងអស់ក្នុងប្រព័ន្ធ ផ្ញើទៅជាងកែ និងទទួលអាវដែលកែរួចមកពិនិត្យ' },
+    { id: 'call', en: 'Call customers whose alteration is ready and update every status in the app', km: 'ទូរស័ព្ទប្រាប់អតិថិជនដែលអាវរួចរាល់ ហើយប្តូរស្ថានភាពក្នុងប្រព័ន្ធ' },
+    { id: 'fitting', en: 'Fitting room tidy, displays refilled from storage, sold-out sizes noted', km: 'បន្ទប់ពាក់ស្អាត បំពេញទំនិញលើកន្លែងតាំងបង្ហាញ ហើយកត់ទំហំដែលអស់' },
+    { id: 'cashclose', en: 'Cash counted and matches the day’s sales, sales posted to the Telegram group', km: 'រាប់ប្រាក់ឱ្យត្រូវនឹងការលក់ ហើយផ្ញើការលក់ទៅក្រុម Telegram' },
+    { id: 'close', en: 'Shop cleaned, tomorrow’s pickups bagged, lights and AC off, door locked', km: 'សម្អាតហាង រៀបអាវសម្រាប់អតិថិជនមកយកថ្ងៃស្អែក បិទភ្លើង ម៉ាស៊ីនត្រជាក់ និងចាក់សោរទ្វារ' },
   ];
   async function checklistTasks() { const d = await getDoc(ref('settings', 'checklist')); const x = d.exists() ? d.data() : {}; return { x, tasks: Array.isArray(x.tasks) && x.tasks.length ? x.tasks : DEFAULT_TASKS }; }
   const dayNo = (iso) => Math.round(Date.parse(`${iso}T00:00:00Z`) / 86400000);

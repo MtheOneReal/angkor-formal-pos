@@ -698,7 +698,7 @@ test('daily checklist: manager ticks tasks, sees late alterations, owner sets ta
   await api.post('/shifts/open', { store_id: 1, open_usd: 0, open_khr: 0 });
   // a deposit sale with an alteration whose pickup date is already past (the fake clock is 2026-10-21)
   await api.post('/sales', { store_id: 1, lines: [{ item_id: item.id, qty: 1, entry: 'scan' }], deposit: true, alteration: true, alteration_note: 'Hem', due_date: '2026-10-18', customer_name: 'Sok', customer_phone: '012', payments: [{ method: 'cash', currency: 'USD', amount: 5000 }] });
-  let c = await api.get('/checklist?store_id=1'); assert.equal(c.total, 6); assert.equal(c.done, 0); assert.equal(c.can_tick, true);
+  let c = await api.get('/checklist?store_id=1'); assert.equal(c.total, 9); assert.equal(c.done, 0); assert.equal(c.can_tick, true);
   assert.equal(c.jobs.late.length, 1); assert.equal(c.jobs.late[0].days_late, 3); assert.equal(c.jobs.late[0].customer_name, 'Sok');
   const r = await api.post('/checklist/tick', { store_id: 1, task_id: 'late', done: true }); assert.equal(r.done, 1);
   await fails(api.post('/checklist/tick', { store_id: 1, task_id: 'nope', done: true }), 'BAD_INPUT');
@@ -706,7 +706,7 @@ test('daily checklist: manager ticks tasks, sees late alterations, owner sets ta
   await api.post('/checklist/tick', { store_id: 1, task_id: 'late', done: false }); assert.equal((await api.get('/checklist?store_id=1')).done, 0);
   const ov = await api.get('/checklist/overview'); assert.equal(ov.rows.length, 4); assert.equal(ov.rows.find((x) => x.store_id === 1).late, 1);
   // owner settings
-  const cf = await api.get('/checklist/config'); assert.equal(cf.enabled, false); assert.equal(cf.tasks.length, 6);
+  const cf = await api.get('/checklist/config'); assert.equal(cf.enabled, false); assert.equal(cf.tasks.length, 9);
   await fails(api.post('/checklist/config', { enabled: true, chat_id: 'abc', tasks: cf.tasks }), 'BAD_INPUT');
   await fails(api.post('/checklist/config', { enabled: false, chat_id: '', tasks: [] }), 'BAD_INPUT');
   await api.post('/checklist/config', { enabled: true, chat_id: '-1001234567890', tasks: [...cf.tasks.slice(0, 2), { en: 'Count cash', km: '' }] });

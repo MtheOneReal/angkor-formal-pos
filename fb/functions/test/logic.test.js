@@ -34,12 +34,12 @@ test('checklist morning: late, due today, ready per shop, plus the task list', (
   const t = buildChecklistMorning({ date: '2026-12-10', stores: CS, jobs });
   assert.match(t, /🏬 AF\n🔴 កែយឺត 1 · late\n   • Sok · AF-1 · 3d/); assert.match(t, /ត្រូវយកថ្ងៃនេះ 1/); assert.match(t, /រួចរាល់ រង់ចាំអតិថិជន 1/);
   assert.match(t, /🏬 BW\n✅ គ្មានការកែយឺត/); assert.ok(!t.includes('WH') && !t.includes('Old'));
-  assert.match(t, new RegExp(`6\\. ${DEFAULT_TASKS[5].km}`));
+  assert.match(t, new RegExp(`9\\. ${DEFAULT_TASKS[8].km}`));
 });
 test('checklist evening: lists what each shop still has to do, and says when all are done', () => {
   const ticks = new Map([[1, Object.fromEntries(DEFAULT_TASKS.map((k) => [k.id, { ts: 1 }]))], [2, { late: { ts: 1 } }]]);
   const r = buildChecklistEvening({ date: '2026-12-10', stores: CS, ticks }); assert.equal(r.allDone, false);
-  assert.match(r.text, /✅ AF — 6\/6/); assert.match(r.text, /⏳ BW — 1\/6/); assert.ok(!r.text.includes(DEFAULT_TASKS[0].km)); assert.ok(r.text.includes(DEFAULT_TASKS[1].km));
+  assert.match(r.text, /✅ AF — 9\/9/); assert.match(r.text, /⏳ BW — 1\/9/); assert.ok(!r.text.includes(DEFAULT_TASKS[3].km)); assert.ok(r.text.includes(DEFAULT_TASKS[0].km));
   const all = new Map([[1, Object.fromEntries(DEFAULT_TASKS.map((k) => [k.id, { ts: 1 }]))], [2, Object.fromEntries(DEFAULT_TASKS.map((k) => [k.id, { ts: 1 }]))]]);
   assert.equal(buildChecklistEvening({ date: '2026-12-10', stores: CS, ticks: all }).allDone, true);
 });
