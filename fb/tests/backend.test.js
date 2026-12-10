@@ -709,7 +709,7 @@ test('daily checklist: manager ticks tasks, sees late alterations, owner sets ta
   const cf = await api.get('/checklist/config'); assert.equal(cf.enabled, false); assert.equal(cf.tasks.length, 9);
   await fails(api.post('/checklist/config', { enabled: true, chat_id: 'abc', tasks: cf.tasks }), 'BAD_INPUT');
   await fails(api.post('/checklist/config', { enabled: false, chat_id: '', tasks: [] }), 'BAD_INPUT');
-  await api.post('/checklist/config', { enabled: true, chat_id: '-1001234567890', tasks: [...cf.tasks.slice(0, 2), { en: 'Count cash', km: '' }] });
+  await api.post('/checklist/config', { enabled: true, chat_id: '-1001234567890', tasks: [...cf.tasks.slice(3, 5), { en: 'Count cash', km: '' }] });
   const cf2 = await api.get('/checklist/config'); assert.equal(cf2.enabled, true); assert.equal(cf2.tasks.length, 3); assert.equal(cf2.chat_id, '-1001234567890');
   assert.equal((await api.get('/checklist?store_id=1')).total, 3);
   // a manager of shop 1 can tick for shop 1 only, and cannot change the settings
@@ -729,4 +729,24 @@ test('alteration on a sale paid in full keeps its pickup date, so it can show as
   await api.post('/sales', { store_id: 1, lines: [{ item_id: item.id, qty: 1, entry: 'scan' }], alteration: true, alteration_note: 'Hem', due_date: '2026-10-18', customer_name: 'Sok', customer_phone: '012', payments: [{ method: 'cash', currency: 'USD', amount: 20000 }] });
   const jobs = await api.get('/alterations?store_id=1'); assert.equal(jobs.length, 1); assert.equal(jobs[0].due_date, '2026-10-18');
   assert.equal((await api.get('/checklist?store_id=1')).jobs.late.length, 1);
+});
+
+test('checklist: photo tasks need a fresh photo, and ticking is limited to opening hours', async () => {
+  const { api, F } = await setup();
+  const jpeg = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ';
+  await fails(api.post('/checklist/tick', { store_id: 1, task_id: 'open', done: true }), 'PHOTO_REQUIRED');
+  await fails(api.post('/checklist/tick', { store_id: 1, task_id: 'open', done: true, photo: 'not-a-photo' }), 'PHOTO_REQUIRED');
+  await fails(api.post('/checklist/tick', { store_id: 1, task_id: 'open', done: true, photo: jpeg, taken_ts: Date.parse('2026-10-20T00:00:00Z') }), 'PHOTO_OLD');
+  const ok = await api.post('/checklist/tick', { store_id: 1, task_id: 'open', done: true, photo: jpeg, taken_ts: Date.parse('2026-10-21T03:00:00Z') }); assert.equal(ok.done, 1);
+  let c = await api.get('/checklist?store_id=1'); assert.equal(c.ticks.open.photo, true); assert.equal(c.tasks.find((t) => t.id === 'open').photo, true); assert.equal(c.tasks.find((t) => t.id === 'late').photo, false);
+  assert.equal((await api.get('/checklist/photo?store_id=1&date=2026-10-21&task_id=open')).photo, jpeg);
+  await api.post('/checklist/tick', { store_id: 1, task_id: 'late', done: true });       // no photo needed here
+  await api.post('/checklist/tick', { store_id: 1, task_id: 'open', done: false });      // un-ticking removes the photo
+  await fails(api.get('/checklist/photo?store_id=1&date=2026-10-21&task_id=open'), 'NOT_FOUND');
+  // closed hours: owner shrinks the window to 22:00-23:00, the fake clock is 10:00 Phnom Penh
+  const cf = await api.get('/checklist/config'); assert.equal(cf.from, '07:00'); assert.equal(cf.to, '21:30');
+  await fails(api.post('/checklist/config', { enabled: false, chat_id: '', tasks: cf.tasks, from: '22:00', to: '21:00' }), 'BAD_INPUT');
+  await api.post('/checklist/config', { enabled: false, chat_id: '', tasks: cf.tasks, from: '22:00', to: '23:00' });
+  c = await api.get('/checklist?store_id=1'); assert.equal(c.can_tick, false); assert.equal(c.window.open, false);
+  await fails(api.post('/checklist/tick', { store_id: 1, task_id: 'late', done: false }), 'OUTSIDE_HOURS');
 });

@@ -251,7 +251,7 @@ function Telegram() {
 
 function ChecklistSettings() {
   const [f, setF] = useState(null); const [msg, setMsg] = useState(''); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
-  useEffect(() => { api.get('/checklist/config').then((d) => setF({ enabled: d.enabled, chat_id: d.chat_id, tasks: d.tasks })).catch((e) => setErr(e.message)); }, []);
+  useEffect(() => { api.get('/checklist/config').then((d) => setF({ enabled: d.enabled, chat_id: d.chat_id, tasks: d.tasks, from: d.from, to: d.to })).catch((e) => setErr(e.message)); }, []);
   if (!f) return err ? <div className="error">{err}</div> : null;
   const setTask = (i, k, v) => setF({ ...f, tasks: f.tasks.map((t, j) => (j === i ? { ...t, [k]: v } : t)) });
   const save = async () => { setErr(''); setMsg(''); setBusy(true); try { await api.post('/checklist/config', f); setMsg('Saved.'); return true; } catch (e) { setErr(e.message); return false; } finally { setBusy(false); } };
@@ -262,10 +262,11 @@ function ChecklistSettings() {
       <p className="muted small">Managers tick these tasks in the app every day (menu: ✅ Daily tasks). The server posts to ONE Telegram group: at 8:00 AM the late alterations of every shop plus today’s task list, and at 7:00 PM a reminder if any shop has not ticked everything yet (nothing is sent when all shops are done).</p>
       <label style={{ display: 'flex', gap: 10, alignItems: 'center', textTransform: 'none', fontSize: 15, color: 'var(--text)' }}><input type="checkbox" checked={f.enabled} onChange={(e) => setF({ ...f, enabled: e.target.checked })} style={{ width: 22, height: 22, minHeight: 0 }} /><b>Send to the managers’ group every day</b></label>
       <label>Managers’ Telegram group ID</label><input inputMode="numeric" value={f.chat_id} onChange={(e) => setF({ ...f, chat_id: e.target.value })} placeholder="e.g. -1001234567890" />
+      <label>Ticking is allowed between</label><div className="row"><input type="time" value={f.from || '07:00'} onChange={(e) => setF({ ...f, from: e.target.value })} style={{ width: 130 }} /><span>and</span><input type="time" value={f.to || '21:30'} onChange={(e) => setF({ ...f, to: e.target.value })} style={{ width: 130 }} /></div><p className="muted small" style={{ margin: '4px 0 0' }}>Outside these hours managers cannot tick (Cambodia time).</p>
       <label>Tasks (Khmer)</label>
       {f.tasks.map((t, i) => <div key={t.id} className="row" style={{ marginBottom: 8, alignItems: 'flex-start' }}>
         <span className="muted" style={{ width: 22, paddingTop: 12 }}>{i + 1}.</span>
-        <div className="grow"><input value={t.km || ''} onChange={(e) => setTask(i, 'km', e.target.value)} placeholder="ខ្មែរ" /></div>
+        <div className="grow"><input value={t.km || ''} onChange={(e) => setTask(i, 'km', e.target.value)} placeholder="ខ្មែរ" /><label style={{ display: 'flex', gap: 8, alignItems: 'center', textTransform: 'none', fontSize: 13, color: 'var(--text)', margin: '6px 0 0' }}><input type="checkbox" checked={!!t.photo} onChange={(e) => setTask(i, 'photo', e.target.checked)} style={{ width: 18, height: 18, minHeight: 0 }} />📷 Photo needed to tick</label></div>
         <button className="btn" style={{ minHeight: 44 }} disabled={f.tasks.length < 2} onClick={() => setF({ ...f, tasks: f.tasks.filter((_, j) => j !== i) })} title="Remove this task from the list">✕</button>
       </div>)}
       <button className="btn" disabled={f.tasks.length >= 15} onClick={() => setF({ ...f, tasks: [...f.tasks, { id: `t${Date.now().toString(36)}`, en: '', km: '' }] })}>+ Add a task</button>

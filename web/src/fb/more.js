@@ -54,7 +54,7 @@ export function createMore(B) {
 
   // ---------- daily manager checklist ----------
   const DEFAULT_TASKS = [
-    { id: 'open', en: 'Shop opened on time, floor swept, glass and mirrors wiped', km: 'ហាងបើកទាន់ពេល បោសសម្អាតឥដ្ឋ និងជូតកញ្ចក់' },
+    { id: 'open', photo: true, en: 'Shop opened on time, floor swept, glass and mirrors wiped', km: 'ហាងបើកទាន់ពេល បោសសម្អាតឥដ្ឋ និងជូតកញ្ចក់' },
     { id: 'arrange', en: 'Clothes arranged neatly by size and colour, wrinkled items steamed', km: 'រៀបអាវឱ្យស្អាតតាមទំហំ និងពណ៌ ហើយអ៊ុតអាវដែលជ្រួញ' },
     { id: 'cash', en: 'Cash float counted and shift opened in the app', km: 'រាប់ប្រាក់ដើមថ្ងៃ ហើយបើកវេនក្នុងប្រព័ន្ធ' },
     { id: 'late', en: 'Check late alterations and call those customers', km: 'ពិនិត្យការកែដែលយឺត ហើយទូរស័ព្ទប្រាប់អតិថិជន' },
@@ -62,9 +62,19 @@ export function createMore(B) {
     { id: 'call', en: 'Call customers whose alteration is ready and update every status in the app', km: 'ទូរស័ព្ទប្រាប់អតិថិជនដែលអាវរួចរាល់ ហើយប្តូរស្ថានភាពក្នុងប្រព័ន្ធ' },
     { id: 'fitting', en: 'Fitting room tidy, displays refilled from storage, sold-out sizes noted', km: 'បន្ទប់ពាក់ស្អាត បំពេញទំនិញលើកន្លែងតាំងបង្ហាញ ហើយកត់ទំហំដែលអស់' },
     { id: 'cashclose', en: 'Cash counted and matches the day’s sales, sales posted to the Telegram group', km: 'រាប់ប្រាក់ឱ្យត្រូវនឹងការលក់ ហើយផ្ញើការលក់ទៅក្រុម Telegram' },
-    { id: 'close', en: 'Shop cleaned, tomorrow’s pickups bagged, lights and AC off, door locked', km: 'សម្អាតហាង រៀបអាវសម្រាប់អតិថិជនមកយកថ្ងៃស្អែក បិទភ្លើង ម៉ាស៊ីនត្រជាក់ និងចាក់សោរទ្វារ' },
+    { id: 'close', photo: true, en: 'Shop cleaned, tomorrow’s pickups bagged, lights and AC off, door locked', km: 'សម្អាតហាង រៀបអាវសម្រាប់អតិថិជនមកយកថ្ងៃស្អែក បិទភ្លើង ម៉ាស៊ីនត្រជាក់ និងចាក់សោរទ្វារ' },
   ];
-  async function checklistTasks() { const d = await getDoc(ref('settings', 'checklist')); const x = d.exists() ? d.data() : {}; return { x, tasks: Array.isArray(x.tasks) && x.tasks.length ? x.tasks : DEFAULT_TASKS }; }
+  const PHOTO_BY_DEFAULT = ['open', 'close'];
+  const hm = (v, d) => (/^([01]\d|2[0-3]):[0-5]\d$/.test(String(v || '')) ? v : d);
+  const minutesOf = (hhmm) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3));
+  async function checklistTasks() {
+    const d = await getDoc(ref('settings', 'checklist')); const x = d.exists() ? d.data() : {};
+    const raw = Array.isArray(x.tasks) && x.tasks.length ? x.tasks : DEFAULT_TASKS;
+    const tasks = raw.map((t) => ({ ...t, photo: t.photo === undefined ? PHOTO_BY_DEFAULT.includes(t.id) : !!t.photo }));
+    const win = { from: hm(x.from, '07:00'), to: hm(x.to, '21:30') };
+    const mins = Math.floor(((now() + 7 * 3600000) % 86400000) / 60000);
+    return { x, tasks, win: { ...win, open: mins >= minutesOf(win.from) && mins <= minutesOf(win.to) } };
+  }
   const dayNo = (iso) => Math.round(Date.parse(`${iso}T00:00:00Z`) / 86400000);
   async function checklistJobs(storeId, today) {
     const open = (await list('alterations', where('storeId', '==', storeId))).filter((j) => j.status !== 'collected');
@@ -75,17 +85,33 @@ export function createMore(B) {
   async function checklistGet(q) {
     need('checklist.use'); const storeId = assertStore(q.store_id); const today = dateOf(now()); const date = ymd(q.date);
     if (date > today) throw bad('BAD_INPUT', 'That day has not come yet.');
-    const { tasks } = await checklistTasks(); const d = await getDoc(ref('checklists', `${storeId}_${date}`)); const ticks = d.exists() ? d.data().ticks || {} : {};
+    const { tasks, win } = await checklistTasks(); const d = await getDoc(ref('checklists', `${storeId}_${date}`)); const ticks = d.exists() ? d.data().ticks || {} : {};
     const done = tasks.filter((t) => ticks[t.id]).length;
-    return { date, store_id: storeId, can_tick: date === today, tasks, ticks, done, total: tasks.length, jobs: await checklistJobs(storeId, today) };
+    return { date, store_id: storeId, can_tick: date === today && win.open, window: win, tasks, ticks, done, total: tasks.length, jobs: await checklistJobs(storeId, today) };
   }
   async function checklistTick(b) {
     need('checklist.use'); const storeId = assertStore(b.store_id); const date = dateOf(now());
-    const { tasks } = await checklistTasks(); if (!tasks.some((t) => t.id === b.task_id)) throw bad('BAD_INPUT', 'Unknown task.');
+    const { tasks, win } = await checklistTasks(); const task = tasks.find((t) => t.id === b.task_id); if (!task) throw bad('BAD_INPUT', 'Unknown task.');
+    if (!win.open) throw bad('OUTSIDE_HOURS', `Ticking is open from ${win.from} to ${win.to}.`);
     const id = `${storeId}_${date}`; const d = await getDoc(ref('checklists', id)); const ticks = { ...(d.exists() ? d.data().ticks || {} : {}) };
-    if (b.done) ticks[b.task_id] = { by: S().uid, byName: S().user.name, ts: now() }; else delete ticks[b.task_id];
-    await setDoc(ref('checklists', id), { storeId, date, ticks, updatedTs: now() }).catch(wrap('Could not save'));
+    const photoId = `${id}_${task.id}`; const wb = writeBatch(db);
+    if (b.done) {
+      let hasPhoto = false;
+      if (task.photo) {
+        const p = String(b.photo || ''); if (!/^data:image\/jpeg;base64,/.test(p) || p.length > 450000) throw bad('PHOTO_REQUIRED', 'This task needs a photo taken now.');
+        const taken = Number(b.taken_ts) || 0; if (taken && now() - taken > 20 * 60000) throw bad('PHOTO_OLD', 'That photo is old. Take the photo now with the camera.');
+        wb.set(ref('checklistPhotos', photoId), { storeId, date, taskId: task.id, photo: p, by: S().uid, byName: S().user.name, ts: now() }); hasPhoto = true;
+      }
+      ticks[task.id] = { by: S().uid, byName: S().user.name, ts: now(), ...(hasPhoto ? { photo: true } : {}) };
+    } else { delete ticks[task.id]; if (task.photo) wb.delete(ref('checklistPhotos', photoId)); }
+    wb.set(ref('checklists', id), { storeId, date, ticks, updatedTs: now() });
+    await wb.commit().catch(wrap('Could not save'));
     return { ok: true, done: tasks.filter((t) => ticks[t.id]).length, total: tasks.length };
+  }
+  async function checklistPhoto(q) {
+    need('checklist.use'); const storeId = assertStore(q.store_id); const date = ymd(q.date);
+    const p = await getDoc(ref('checklistPhotos', `${storeId}_${date}_${String(q.task_id || '').replace(/[^a-z0-9_-]/gi, '')}`)); if (!p.exists()) throw notFound('No photo for this task.');
+    const x = p.data(); return { photo: x.photo, by: x.byName, ts: x.ts };
   }
   // Owner view: every shop's progress today, and how many alterations are late.
   async function checklistOverview() {
@@ -94,15 +120,16 @@ export function createMore(B) {
     for (const s of stores) { const d = await getDoc(ref('checklists', `${s.id}_${today}`)); const ticks = d.exists() ? d.data().ticks || {} : {}; const j = await checklistJobs(Number(s.id), today); rows.push({ store_id: Number(s.id), name: s.name, done: tasks.filter((t) => ticks[t.id]).length, total: tasks.length, late: j.late.length, today: j.today.length, ready: j.ready.length }); }
     return { date: today, rows };
   }
-  async function checklistConfigGet() { need('settings.manage'); const { x, tasks } = await checklistTasks(); return { enabled: !!x.enabled, chat_id: x.chatId || '', tasks }; }
+  async function checklistConfigGet() { need('settings.manage'); const { x, tasks, win } = await checklistTasks(); return { enabled: !!x.enabled, chat_id: x.chatId || '', tasks, from: win.from, to: win.to }; }
   async function checklistConfigSave(b) {
     need('settings.manage'); const chat = String(b.chat_id || '').trim();
     if (b.enabled && !/^-?\d{5,20}$/.test(chat)) throw bad('BAD_INPUT', 'The group ID is a number, usually starting with a minus sign, like -1001234567890.');
-    const tasks = (Array.isArray(b.tasks) ? b.tasks : []).map((t, i) => ({ id: String(t.id || `t${Date.now().toString(36)}${i}`).replace(/[^a-z0-9_-]/gi, '').slice(0, 20) || `t${i}`, en: txt(t.en, 120).trim(), km: txt(t.km, 160).trim() })).filter((t) => t.en || t.km);
+    const tasks = (Array.isArray(b.tasks) ? b.tasks : []).map((t, i) => ({ id: String(t.id || `t${Date.now().toString(36)}${i}`).replace(/[^a-z0-9_-]/gi, '').slice(0, 20) || `t${i}`, en: txt(t.en, 120).trim(), km: txt(t.km, 160).trim(), photo: !!t.photo })).filter((t) => t.en || t.km);
     if (!tasks.length) throw bad('BAD_INPUT', 'Keep at least one task.'); if (tasks.length > 15) throw bad('BAD_INPUT', 'Up to 15 tasks.');
     if (new Set(tasks.map((t) => t.id)).size !== tasks.length) throw bad('BAD_INPUT', 'Two tasks share an id.');
     for (const t of tasks) { if (!t.km) t.km = t.en; if (!t.en) t.en = t.km; }
-    await setDoc(ref('settings', 'checklist'), { enabled: !!b.enabled, chatId: chat, tasks, ts: now(), setBy: S().uid }); return { ok: true };
+    const from = hm(b.from, '07:00'); const to = hm(b.to, '21:30'); if (minutesOf(from) >= minutesOf(to)) throw bad('BAD_INPUT', 'The closing time must be after the opening time.');
+    await setDoc(ref('settings', 'checklist'), { enabled: !!b.enabled, chatId: chat, tasks, from, to, ts: now(), setBy: S().uid }); return { ok: true };
   }
   async function checklistTest() { need('settings.manage'); const a = B.deps.auth; if (!a || !a.call) throw bad('NOT_AVAILABLE', 'Not available in this mode.'); return await a.call('checklistTest', {}); }
 
@@ -393,6 +420,7 @@ export function createMore(B) {
     if (method === 'POST' && (m = path.match(/^\/balances\/([^/]+)\/collect$/))) return collect(m[1], b);
     if (method === 'GET' && path === '/checklist') return checklistGet(q);
     if (method === 'POST' && path === '/checklist/tick') return checklistTick(b);
+    if (method === 'GET' && path === '/checklist/photo') return checklistPhoto(q);
     if (method === 'GET' && path === '/checklist/overview') return checklistOverview();
     if (method === 'GET' && path === '/checklist/config') return checklistConfigGet();
     if (method === 'POST' && path === '/checklist/config') return checklistConfigSave(b);

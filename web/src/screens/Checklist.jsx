@@ -1,6 +1,6 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { api, qs } from '../api.js';
-import { useApp, useToast } from '../ui.jsx';
+import { useApp, useToast, Modal } from '../ui.jsx';
 import { todayISO } from '../format.js';
 
 const clock = (ts) => new Date(ts + 7 * 3600000).toISOString().slice(11, 16);
@@ -15,10 +15,21 @@ export default function Checklist() {
     if (me.stores.length > 1) api.get('/checklist/overview').then(setOv).catch(() => {});
   }, [store.id, day, me.stores.length]);
   useEffect(() => { load(); }, [load]);
-  const tick = async (t) => {
-    if (!d?.can_tick || busy) return; const on = !d.ticks[t.id]; setBusy(t.id); setErr('');
-    try { await api.post('/checklist/tick', { store_id: store.id, task_id: t.id, done: on }); if (on) show(L('Done ✔', 'រួចរាល់ ✔')); load(); } catch (e) { setErr(e.message); } finally { setBusy(''); }
+  const fileRef = useRef(); const [pending, setPending] = useState(null); const [view, setView] = useState(null);
+  const send = async (t, extra = {}) => {
+    const on = !d.ticks[t.id]; setBusy(t.id); setErr('');
+    try { await api.post('/checklist/tick', { store_id: store.id, task_id: t.id, done: on, ...extra }); if (on) show(L('Done ✔', 'រួចរាល់ ✔')); load(); } catch (e) { setErr(e.message); } finally { setBusy(''); }
   };
+  const tick = (t) => {
+    if (!d?.can_tick || busy) return;
+    if (t.photo && !d.ticks[t.id]) { setPending(t); fileRef.current.value = ''; fileRef.current.click(); return; } // a photo is needed to tick
+    send(t);
+  };
+  const gotPhoto = (file) => {
+    const t = pending; setPending(null); if (!file || !t) return; const taken = file.lastModified || Date.now();
+    const r = new FileReader(); r.onload = () => { const img = new Image(); img.onload = () => { const k = Math.min(1, 1000 / Math.max(img.width, img.height)); const c = document.createElement('canvas'); c.width = img.width * k; c.height = img.height * k; c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); send(t, { photo: c.toDataURL('image/jpeg', 0.6), taken_ts: taken }); }; img.src = r.result; }; r.readAsDataURL(file);
+  };
+  const showPhoto = async (t) => { try { setView({ title: t, ...(await api.get(`/checklist/photo${qs({ store_id: store.id, date: day, task_id: t.id })}`)) }); } catch (e) { setErr(e.message); } };
   const pct = d && d.total ? Math.round((d.done / d.total) * 100) : 0; const finished = d && d.total > 0 && d.done === d.total;
   const J = d?.jobs;
   return (
@@ -27,6 +38,8 @@ export default function Checklist() {
         <div className="row"><button className={`chip ${day === today ? 'on' : ''}`} onClick={() => setDay(today)}>{L('Today', 'ថ្ងៃនេះ')}</button><button className={`chip ${day !== today ? 'on' : ''}`} onClick={() => setDay(dayBefore(today))}>{L('Yesterday', 'ម្សិលមិញ')}</button></div></div>
       <p className="muted small" style={{ margin: '4px 0 12px' }}>{store.name} · {day}{d && !d.can_tick ? ` · ${L('view only', 'មើលតែប៉ុណ្ណោះ')}` : ''}</p>
       {err && <div className="error">{err}</div>}
+      {d && d.can_tick === false && day === today && d.window && !d.window.open && <p className="small" style={{ color: 'var(--warn)', fontWeight: 600 }}>{L(`Ticking is open from ${d.window.from} to ${d.window.to}.`, `អាចធីកបានចាប់ពី ${d.window.from} ដល់ ${d.window.to}។`)}</p>}
+      <input ref={fileRef} type="file" accept="image/*" capture="environment" style={{ display: 'none' }} onChange={(e) => gotPhoto(e.target.files[0])} />
 
       {ov && ov.rows.length > 1 && <div className="card" style={{ marginBottom: 12 }}>
         <div className="small muted" style={{ marginBottom: 8 }}>{L('All shops today', 'គ្រប់ហាងថ្ងៃនេះ')}</div>
@@ -46,7 +59,8 @@ export default function Checklist() {
             style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%', textAlign: 'left', minHeight: 56, padding: '10px 12px', marginBottom: 8, borderRadius: 12, border: `1px solid ${k ? 'var(--ok)' : 'var(--line)'}`, background: k ? 'color-mix(in srgb, var(--ok) 10%, var(--surface))' : 'var(--surface)' }}>
             <span style={{ flex: 'none', width: 28, height: 28, borderRadius: 8, border: `2px solid ${k ? 'var(--ok)' : 'var(--muted)'}`, background: k ? 'var(--ok)' : 'transparent', color: '#fff', display: 'grid', placeItems: 'center', fontWeight: 700 }}>{k ? '✓' : ''}</span>
             <span className="grow"><span style={{ fontWeight: 500, textDecoration: k ? 'line-through' : 'none', color: k ? 'var(--muted)' : 'var(--text)' }}>{i + 1}. {label}</span>
-              {k && <span className="small muted" style={{ display: 'block' }}>{k.byName} · {clock(k.ts)}</span>}</span>
+              {t.photo && !k && <span className="small" style={{ display: 'block', color: 'var(--accent)' }}>📷 {L('Take a photo to tick', 'ថតរូបដើម្បីធីក')}</span>}
+              {k && <span className="small muted" style={{ display: 'block' }}>{k.byName} · {clock(k.ts)}{k.photo && <span role="button" onClick={(e) => { e.stopPropagation(); showPhoto(t); }} style={{ marginLeft: 8, color: 'var(--accent)', textDecoration: 'underline', cursor: 'pointer' }}>📷 {L('View photo', 'មើលរូប')}</span>}</span>}</span>
           </button>; })}
       </div>}
 
@@ -64,6 +78,7 @@ export default function Checklist() {
         </div>)}
         {J.today.length > 0 && <div style={{ marginTop: 8 }}>{J.today.map((j) => <div key={j.id} className="small" style={{ borderTop: '1px solid var(--line)', padding: '6px 0' }}>🟡 <b>{j.customer_name || '—'}</b> · {j.receipt_no} · {L('pickup today', 'យកថ្ងៃនេះ')}</div>)}</div>}
       </div>}
+      {view && <Modal title={view.title.km || view.title.en} onClose={() => setView(null)}><img src={view.photo} alt="" style={{ width: '100%', borderRadius: 10 }} /><p className="small muted" style={{ marginTop: 8 }}>{view.by} · {clock(view.ts)}</p></Modal>}
       {toast}
     </div>
   );

@@ -302,6 +302,12 @@ service cloud.firestore {
       allow delete: if testReset();
     }
 
+    // Photo proof for checklist tasks, id "<storeId>_<date>_<taskId>". Same people as the checklist.
+    match /checklistPhotos/{key} {
+      allow read, delete: if isLead() && inStore(sidOf(key));
+      allow create, update: if isLead() && inStore(sidOf(key)) && request.resource.data.storeId == sidOf(key);
+    }
+
     match /stocktakes/{id} {
       allow read: if leadOf(resource.data.storeId);
       allow create: if leadOf(request.resource.data.storeId) && request.resource.data.createdBy == request.auth.uid;
