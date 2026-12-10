@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { api, qs } from '../api.js';
-import { useApp, useT, useName, LevelBadge, Modal, useToast } from '../ui.jsx';
+import { useApp, useT, useName, LevelBadge, Modal, useToast, Choice } from '../ui.jsx';
 import { usd } from '../format.js';
 
 export default function Lookup() {
@@ -15,7 +15,7 @@ export default function Lookup() {
       <p className="muted small" style={{ margin: '4px 0 0' }}>Search every branch and warehouse. You can only look here; to receive or adjust stock, use “Stock in this branch”.</p>
       {me.stores.length > 1 && me.perms.includes('transfer.request') && (
         <div className="row wrap" style={{ gap: 8, marginTop: 10 }}><span className="small">Requests will be sent to:</span>
-          <select value={store.id} onChange={(e) => setStore(e.target.value)} style={{ width: 'auto', minWidth: 200 }} aria-label="Branch">{me.stores.map((s) => <option key={s.id} value={s.id}>{s.kind === 'warehouse' ? '🏬 ' : ''}{s.name}</option>)}</select></div>
+          <Choice value={store.id} onChange={(v) => setStore(String(v))} label="Branch" options={me.stores.map((s) => ({ value: s.id, label: (s.kind === 'warehouse' ? '🏬 ' : '') + s.name }))} /></div>
       )}
       <input className="scanbox" autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Type a code or name" style={{ marginTop: 12 }} />
       {data && !data.items.length && <p className="muted">Nothing found.</p>}
@@ -48,7 +48,7 @@ export function RequestModal({ item, stores, onClose, onDone }) {
     <Modal title="Request transfer" onClose={onClose}>
       <p>{item.sku} → {store.name}</p>
       <label>From store</label>
-      <select value={from} onChange={(e) => setFrom(Number(e.target.value))}>{item.stores.filter((s) => s.store_id !== store.id && s.level !== 'out').map((s) => <option key={s.store_id} value={s.store_id}>{stores.find((x) => x.id === s.store_id)?.name}</option>)}</select>
+      <Choice value={from} onChange={(v) => setFrom(Number(v))} label="From store" options={item.stores.filter((s) => s.store_id !== store.id && s.level !== 'out').map((s) => ({ value: s.store_id, label: stores.find((x) => x.id === s.store_id)?.name }))} />
       <label>Pieces</label><input type="number" min="1" value={qty} onChange={(e) => setQty(e.target.value)} />
       <label>Reason (customer waiting, restock…)</label><input value={why} onChange={(e) => setWhy(e.target.value)} />
       {err && <div className="error">{err}</div>}

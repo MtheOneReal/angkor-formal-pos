@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { api, qs } from '../api.js';
-import { useApp, useT, useToast, Modal } from '../ui.jsx';
+import { useApp, useT, useToast, Modal, Choice } from '../ui.jsx';
 import { todayISO, usd } from '../format.js';
 import { ShopQR, ClockInFlow } from './AttendanceScan.jsx';
 import PhoneDrop from './PhoneDrop.jsx';
@@ -37,7 +37,7 @@ function Hours({ st, onSave }) {
   return (<tr><td><b>{st.name}</b></td>
     <td><input type="time" value={a} onChange={(e) => setA(e.target.value)} style={{ width: 150 }} /></td>
     <td><input type="time" value={b} onChange={(e) => setB(e.target.value)} style={{ width: 150 }} /></td>
-    <td><select value={o} onChange={(e) => setO(e.target.value)} style={{ width: 'auto' }}><option value="">None</option>{days.map((d, i) => <option key={i} value={i}>{d}</option>)}</select></td>
+    <td><Choice small value={o} onChange={(v) => setO(String(v))} label="Day off" options={[{ value: '', label: 'None' }, ...days.map((d, i) => ({ value: i, label: d.slice(0, 3) }))]} /></td>
     <td><button className="btn" onClick={() => onSave({ start: a, end: b, day_off: o })}>Save</button></td></tr>);
 }
 
@@ -59,7 +59,7 @@ function Team() {
   return (
     <div>
       <div className="row wrap" style={{ margin: '12px 0' }}>
-        <select value={store} onChange={(e) => setStore(e.target.value === 'all' ? 'all' : Number(e.target.value))} style={{ width: 'auto', minWidth: 200 }}>{me.perms.includes('dashboard.all_stores') && <option value="all">All shops</option>}{me.stores.filter((s) => s.kind !== 'warehouse').map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
+        <Choice value={store} onChange={(v) => setStore(v === 'all' ? 'all' : Number(v))} label="Shop" options={[...(me.perms.includes('dashboard.all_stores') ? [{ value: 'all', label: 'All shops' }] : []), ...me.stores.filter((s) => s.kind !== 'warehouse').map((s) => ({ value: s.id, label: s.name }))]} />
         <input type="month" value={month} onChange={(e) => setMonth(e.target.value)} style={{ width: 'auto' }} />
         {!all && <ShopQR storeId={store} />}
         {me.perms.includes('payroll.view') && <><label className="small muted">Late fee per day ($)</label><input type="number" min="0" step="0.5" value={fee} onChange={(e) => setFee(e.target.value)} style={{ width: 80 }} /><button className="btn" onClick={() => run(async () => { await api.post('/payroll/settings', { late_deduction_usd: Number(fee) }); show('Saved'); })}>Save</button></>}
@@ -94,7 +94,7 @@ function Team() {
             <tbody>{d.summary.map((s) => <tr key={s.user_id}><td>{s.user_name}</td><td className="right">{s.days}</td><td className="right">{s.late_days}</td><td className="right">{s.late_minutes || '—'}</td><td className="right num">{s.fee_cents ? usd(s.fee_cents) : '—'}</td><td className="right">{s.early_days ? `${s.early_days} d · ${s.early_minutes} min` : '—'}</td></tr>)}{!d.summary.length && <tr><td colSpan="6" className="muted">No records yet.</td></tr>}</tbody></table></div>
         {!all && <div className="card" style={{ marginTop: 12 }}><h3>Add or correct a record</h3>
           <div className="row wrap">
-            <select value={f.user_id} onChange={(e) => setF({ ...f, user_id: e.target.value })} style={{ width: 'auto' }}>{staff.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
+            <Choice value={f.user_id} onChange={(v) => setF({ ...f, user_id: String(v) })} label="Staff" options={staff.map((s) => ({ value: s.id, label: s.name }))} />
             <input type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} style={{ width: 'auto' }} />
             <label className="small muted">Arrived</label><input type="time" value={f.in_time} onChange={(e) => setF({ ...f, in_time: e.target.value })} style={{ width: 'auto' }} />
             <label className="small muted">Left</label><input type="time" value={f.out_time} onChange={(e) => setF({ ...f, out_time: e.target.value })} style={{ width: 'auto' }} />

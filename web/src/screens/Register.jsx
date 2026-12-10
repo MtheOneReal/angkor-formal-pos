@@ -3,7 +3,7 @@ import { SOCIALS, SocialIcon } from '../socials.jsx';
 import { api, qs } from '../api.js';
 import GarmentArt from '../GarmentArt.jsx';
 import FilterBar, { useFilterConfig, passes } from './FilterBar.jsx';
-import { useApp, useT, Modal, PinPad, ManagerPin, useToast, useName, LevelBadge } from '../ui.jsx';
+import { useApp, useT, Modal, PinPad, ManagerPin, useToast, useName, LevelBadge, Choice } from '../ui.jsx';
 import { usd, riel, toRiel } from '../format.js';
 
 const BASE = (import.meta.env?.BASE_URL || '/');
@@ -162,13 +162,13 @@ function PayPanel({ cart, subtotal, rate, store, sw, canDiscount, extra, onCance
   return (
     <div className="paypanel">
       <div className="payrow">
-        <select value={method === 'khqr' ? 'khqr' : cur === 'KHR' ? 'khr' : 'usd'} onChange={(e) => { const v = e.target.value; if (v === 'khqr') setMethod('khqr'); else { setMethod('cash'); setCur(v === 'khr' ? 'KHR' : 'USD'); } }} aria-label="Payment method"><option value="usd">{t('cash')} $</option><option value="khr">{t('cash')} ៛</option><option value="khqr">{t('khqr')}</option></select>
-        <select value={dep ? 'dep' : 'full'} onChange={(e) => setDep(e.target.value === 'dep')} aria-label="Full or deposit"><option value="full">{t('pay_full')}</option><option value="dep">{t('deposit')}</option></select>
+        <Choice small value={method === 'khqr' ? 'khqr' : cur === 'KHR' ? 'khr' : 'usd'} onChange={(v) => { if (v === 'khqr') setMethod('khqr'); else { setMethod('cash'); setCur(v === 'khr' ? 'KHR' : 'USD'); } }} label="Payment method" options={[{ value: 'usd', label: t('cash') + ' $' }, { value: 'khr', label: t('cash') + ' ៛' }, { value: 'khqr', label: t('khqr') }]} />
+        <Choice small value={dep ? 'dep' : 'full'} onChange={(v) => setDep(v === 'dep')} label="Full or deposit" options={[{ value: 'full', label: t('pay_full') }, { value: 'dep', label: t('deposit') }]} />
       </div>
       <div className="paysum">
         <div className="row between"><span className="muted">{t('subtotal')}</span><span className="num">{usd(subtotal)}</span></div>
         {canDiscount && <div className="discline"><div className="row between"><span className="muted">{t('discount')}</span>{discCents > 0 && <span className="small muted num">-{usd(discCents)}</span>}</div>
-          <div className="discbox"><input inputMode="decimal" placeholder="0" value={disc.value} onChange={(e) => setDisc({ ...disc, value: e.target.value })} /><select value={disc.type} onChange={(e) => setDisc({ ...disc, type: e.target.value })} aria-label="Discount type"><option value="percent">%</option><option value="amount">$</option><option value="riel">៛</option></select></div></div>}
+          <div className="discbox"><input inputMode="decimal" placeholder="0" value={disc.value} onChange={(e) => setDisc({ ...disc, value: e.target.value })} /><Choice small value={disc.type} onChange={(v) => setDisc({ ...disc, type: String(v) })} label="Discount type" options={[{ value: 'percent', label: '%' }, { value: 'amount', label: '$' }, { value: 'riel', label: '៛' }]} /></div></div>}
         {canDiscount && dv > 0 && <input placeholder="Reason (required)" value={disc.reason} onChange={(e) => setDisc({ ...disc, reason: e.target.value })} />}
         {!canDiscount && discCents > 0 && <div className="row between"><span className="muted">{t('discount')}</span><span className="num">-{usd(discCents)}</span></div>}
         <div className="row between big"><b>{t('total')} USD</b><b className="num">{usd(total)}</b></div>

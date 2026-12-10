@@ -302,3 +302,13 @@ body { min-height:100vh; min-height:100dvh; }
 }
 .phonewrap { display:inline-flex; align-items:center; gap:4px; }
 .phonemore { width:30px; min-height:0; padding:4px 0; font-size:13px; text-align:center; text-align-last:center; border-radius:999px; background-image:none; appearance:none; -webkit-appearance:none; cursor:pointer; }
+
+/* tap-to-pick buttons (replace short dropdowns) */
+.choice { display:flex; flex-wrap:wrap; gap:8px; align-items:center; min-width:0; }
+.choice .chip { cursor:pointer; text-align:center; }
+.choice.sm { gap:6px; } .choice.sm .chip { min-height:34px; padding:4px 12px; font-size:14px; }
+.topbar > .choice { flex:1 1 auto; }
+.discbox .choice { flex:none; flex-wrap:nowrap; gap:4px; } .discbox .choice .chip { padding:4px 10px; min-width:38px; }
+.payrow .choice { gap:6px; } .payrow .choice .chip { flex:1 1 auto; }
+.fbar .fgroup { display:inline-flex; align-items:center; gap:6px; flex-wrap:wrap; margin-right:6px; }
+.fbar .flabel { font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; }

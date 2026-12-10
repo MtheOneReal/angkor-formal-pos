@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { api, qs } from '../api.js';
-import { useApp } from '../ui.jsx';
+import { useApp, Choice } from '../ui.jsx';
 import { usd, usdShort } from '../format.js';
 import Overview from './ReportOverview.jsx';
 import { DailySummary } from './Dashboard.jsx';
@@ -18,7 +18,7 @@ export default function Report({ merged }) {
   return (
     <div>
       <div className="row between wrap"><div className="row wrap"><h1>{merged ? L('Dashboard', 'ផ្ទាំងគ្រប់គ្រង') : L('Report', 'របាយការណ៍')}</h1>{merged && me.perms.includes('customers.manage') && <DailySummary />}</div>
-        <div className="row wrap"><select value={sel} onChange={(e) => setSel(e.target.value)} style={{ width: 'auto', minWidth: 210 }}><option value="all">{L('All stores combined', 'គ្រប់សាខារួមគ្នា')}</option>{d.stores.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
+        <div className="row wrap"><Choice value={sel} onChange={(v) => setSel(String(v))} label="Store" options={[{ value: 'all', label: L('All stores combined', 'គ្រប់សាខារួមគ្នា') }, ...d.stores.map((s) => ({ value: s.id, label: s.name }))]} />
           <input type="month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} style={{ width: 'auto' }} /></div></div>
       {me.perms.includes('dashboard.view') && <Overview sel={sel} stores={d.stores} L={L} />}
       <h2 style={{ margin: '22px 0 4px' }}>{L('Month in detail', 'ខែលម្អិត')} <span className="muted small">({month})</span></h2>

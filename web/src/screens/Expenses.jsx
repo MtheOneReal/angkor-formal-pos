@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { api, qs } from '../api.js';
-import { useApp, useT, useToast } from '../ui.jsx';
+import { useApp, useT, useToast, Choice } from '../ui.jsx';
 import { usd, todayISO } from '../format.js';
 
 export default function Expenses() {
@@ -23,15 +23,15 @@ export default function Expenses() {
     <div>
       <h1>{t('expenses')}</h1>
       <div className="row wrap" style={{ margin: '12px 0' }}>
-        <select value={store} onChange={(e) => setStore(e.target.value)} style={{ width: 'auto', minWidth: 200 }}>{canAll && <option value="all">{t('all_stores')}</option>}{me.stores.filter((s) => s.kind !== 'warehouse').map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
+        <Choice value={store} onChange={(v) => setStore(String(v))} label="Shop" options={[...(canAll ? [{ value: 'all', label: t('all_stores') }] : []), ...me.stores.filter((s) => s.kind !== 'warehouse').map((s) => ({ value: s.id, label: s.name }))]} />
         <input type="month" value={month} onChange={(e) => setMonth(e.target.value)} style={{ width: 'auto' }} />
       </div>
       <form className="card" onSubmit={add}>
         <div className="row wrap">
           <input type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} style={{ width: 'auto' }} />
-          <select value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })} style={{ width: 'auto' }}>{cats.map((c) => <option key={c.id} value={c.name}>{c.name}</option>)}</select>
+          <Choice value={f.category} onChange={(v) => setF({ ...f, category: String(v) })} label="Category" options={cats.map((c) => ({ value: c.name, label: c.name }))} />
           <input type="number" step="0.01" min="0" placeholder="Amount" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} style={{ width: 130 }} />
-          <select value={f.currency} onChange={(e) => setF({ ...f, currency: e.target.value })} style={{ width: 'auto' }}><option value="USD">USD</option><option value="KHR">៛ Riel</option></select>
+          <Choice value={f.currency} onChange={(v) => setF({ ...f, currency: String(v) })} label="Currency" options={[{ value: 'USD', label: 'USD' }, { value: 'KHR', label: '៛ Riel' }]} />
           <input placeholder="Note (optional)" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} className="grow" />
           <label className="btn" style={{ cursor: 'pointer' }}>📷 {f.photo ? 'Photo added' : 'Receipt photo'}<input type="file" accept="image/*" capture="environment" style={{ display: 'none' }} onChange={(e) => pick(e.target.files[0])} /></label>
           {f.photo && <div style={{ width: 40, height: 50, borderRadius: 6, overflow: 'hidden', flex: 'none' }}><img src={f.photo} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} /></div>}

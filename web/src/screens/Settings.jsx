@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../api.js';
-import { useApp, useT, Modal, useToast } from '../ui.jsx';
+import { useApp, useT, Modal, useToast, Choice } from '../ui.jsx';
 import { dt } from '../format.js';
 import { SOCIALS, SocialIcon } from '../socials.jsx';
 import PhoneDrop from './PhoneDrop.jsx';
@@ -36,7 +36,7 @@ function AddStore({ onAdded, warehouse }) {
       <h3>{warehouse ? 'Add a warehouse / stock place' : 'Add a store'}</h3>
       <label>{warehouse ? 'Warehouse name' : 'Store name'}</label><input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
       <label>Short code (2 to 4 letters, used on receipts)</label><input value={f.code} onChange={(e) => setF({ ...f, code: e.target.value })} style={{ width: 120 }} />
-      {!warehouse && <><label>Brand</label><select value={f.brand_id} onChange={(e) => setF({ ...f, brand_id: e.target.value })}>{brands.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></>}
+      {!warehouse && <><label>Brand</label><Choice value={f.brand_id} onChange={(v) => setF({ ...f, brand_id: String(v) })} label="Brand" options={brands.map((b) => ({ value: b.id, label: b.name }))} /></>}
       {err && <div className="error">{err}</div>}
       <div className="row" style={{ marginTop: 12 }}><button className="btn primary">{warehouse ? 'Add warehouse' : 'Add store'}</button><button type="button" className="btn" onClick={() => setOpen(false)}>Cancel</button></div>
     </form>
@@ -54,10 +54,10 @@ function Stores() {
   const wh = s.kind === 'warehouse';
   return (
     <div>
-      <select value={sid} onChange={(e) => setSid(Number(e.target.value))} style={{ width: 'auto', minWidth: 260, maxWidth: '100%' }}>{data.stores.map((x) => <option key={x.id} value={x.id}>{x.kind === 'warehouse' ? '🏬 ' : ''}{x.name}{x.kind !== 'warehouse' && brandList.length ? ` — ${brandList.find((b) => Number(b.id) === Number(x.brand_id))?.name || '?'} (${brandList.find((b) => Number(b.id) === Number(x.brand_id))?.code || '?'})` : ''}</option>)}</select>
+      <Choice value={sid} onChange={(v) => setSid(Number(v))} label="Shop" options={data.stores.map((x) => ({ value: x.id, label: (x.kind === 'warehouse' ? '🏬 ' : '') + x.name }))} />
       <div className="card" style={{ marginTop: 12 }}>
         <label>{wh ? 'Warehouse name' : 'Store name'}</label><input defaultValue={s.name} key={`n${s.id}`} onBlur={(e) => e.target.value !== s.name && save({ name: e.target.value })} />
-        {!wh && <><label>Brand</label><select key={`b${s.id}`} value={s.brand_id ?? ''} onChange={(e) => save({ brand_id: Number(e.target.value) })}>{brandList.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></>}
+        {!wh && <><label>Brand</label><Choice key={`b${s.id}`} value={s.brand_id ?? ''} onChange={(v) => save({ brand_id: Number(v) })} label="Brand" options={brandList.map((b) => ({ value: b.id, label: b.name }))} /></>}
         <label style={{ display: 'flex', gap: 12, alignItems: 'center', textTransform: 'none', fontSize: 15, color: 'var(--text)', margin: '8px 0' }}>
           <input type="checkbox" checked={!!s.active} onChange={(e) => save({ active: e.target.checked })} style={{ width: 22, height: 22, minHeight: 0 }} />
           <span><b>{wh ? 'This warehouse is in use' : 'This store is in use'}</b><span className="muted small"> — untick to remove it from the lists (history is kept)</span></span></label>
@@ -151,7 +151,7 @@ function UserForm({ u, stores, onClose, onSaved }) {
     <Modal title={isNew ? 'Add staff' : u.name} onClose={onClose}>
       {f.is_super && <p className="small muted">👑 Super admin: the one account that can never be removed, switched off or changed by anyone else.</p>}
       <label>Name</label><input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
-      <label>Role</label><select value={f.role} onChange={(e) => setF({ ...f, role: e.target.value })}><option value="cashier">Cashier</option><option value="manager">Store manager</option>{(me.is_super || f.role === 'owner') && <option value="owner">Owner</option>}<option value="shareholder">Shareholder (view capital only)</option></select>
+      <label>Role</label><Choice value={f.role} onChange={(v) => setF({ ...f, role: String(v) })} label="Role" options={[{ value: 'cashier', label: 'Cashier' }, { value: 'manager', label: 'Store manager' }, ...((me.is_super || f.role === 'owner') ? [{ value: 'owner', label: 'Owner' }] : []), { value: 'shareholder', label: 'Shareholder (view capital only)' }]} />
       {!['owner', 'shareholder'].includes(f.role) && <><label>Stores</label><div className="row wrap">{stores.map((s) => <button key={s.id} className={`chip ${f.store_ids.includes(s.id) ? 'on' : ''}`} onClick={() => setF({ ...f, store_ids: f.store_ids.includes(s.id) ? f.store_ids.filter((x) => x !== s.id) : [...f.store_ids, s.id] })} title={s.code}>{s.name}</button>)}</div></>}
       {isNew && f.role !== 'cashier' && <><label>Email</label><input value={f.email || ''} onChange={(e) => setF({ ...f, email: e.target.value })} /><label>Password (8+ characters)</label><input type="password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} /></>}
       {isNew && f.role === 'cashier' && <><label>PIN (4–6 digits; it signs in by itself once all digits are typed)</label><input inputMode="numeric" value={f.pin} onChange={(e) => setF({ ...f, pin: e.target.value })} /></>}
@@ -163,7 +163,7 @@ function UserForm({ u, stores, onClose, onSaved }) {
         </div>))}
       {(f.phones?.length || 1) < 5 && <button type="button" className="btn" onClick={() => setF({ ...f, phones: [...(f.phones?.length ? f.phones : ['']), ''] })}>+ Add another number</button>}
       <label>Monthly salary (USD)</label><input type="number" min="0" step="1" value={f.salary_usd ?? ''} onChange={(e) => setF({ ...f, salary_usd: e.target.value })} style={{ width: 160 }} />
-      {!isNew && f.role === 'cashier' && <><label>How many digits is this person’s PIN? (so it signs in by itself)</label><select value={f.pin_length || ''} onChange={(e) => setF({ ...f, pin_length: e.target.value })} style={{ width: 'auto', minWidth: 160 }}><option value="">— not set (shows OK) —</option><option value="4">4 digits</option><option value="5">5 digits</option><option value="6">6 digits</option></select></>}
+      {!isNew && f.role === 'cashier' && <><label>How many digits is this person’s PIN? (so it signs in by itself)</label><Choice value={f.pin_length || ''} onChange={(v) => setF({ ...f, pin_length: String(v) })} label="PIN digits" options={[{ value: '', label: 'Not set (shows OK)' }, { value: '4', label: '4 digits' }, { value: '5', label: '5 digits' }, { value: '6', label: '6 digits' }]} /></>}
       {!isNew && me.role === 'owner' && f.id !== me.id && f.role !== 'shareholder' && (me.is_super || f.role !== 'owner') && (
         <div className="card" style={{ marginTop: 10 }}>
           <b>{f.role === 'cashier' ? 'Set a new PIN' : 'Set a new password'}</b>

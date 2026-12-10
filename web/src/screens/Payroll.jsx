@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { api, qs } from '../api.js';
-import { useApp, useT, useToast } from '../ui.jsx';
+import { useApp, useT, useToast, Choice } from '../ui.jsx';
 import { usd, todayISO } from '../format.js';
 
 export default function Payroll() {
@@ -13,7 +13,7 @@ export default function Payroll() {
     <div>
       <h1>{t('payroll')}</h1>
       <div className="row wrap" style={{ margin: '12px 0' }}>
-        <select value={sel} onChange={(e) => setSel(e.target.value)} style={{ width: 'auto', minWidth: 200 }} aria-label="Shop"><option value="all">{L('All shops', 'ហាងទាំងអស់')}</option>{(d?.stores || []).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
+        <Choice value={sel} onChange={(v) => setSel(String(v))} label="Shop" options={[{ value: 'all', label: L('All shops', 'ហាងទាំងអស់') }, ...(d?.stores || []).map((s) => ({ value: s.id, label: s.name }))]} />
         <input type="month" value={month} onChange={(e) => setMonth(e.target.value)} style={{ width: 'auto' }} />
       </div>
       {err && <div className="error">{err}</div>}

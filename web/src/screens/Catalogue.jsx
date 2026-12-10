@@ -2,7 +2,7 @@ import GarmentArt from '../GarmentArt.jsx';
 import React, { useEffect, useRef, useState } from 'react';
 import JsBarcode from 'jsbarcode';
 import { api } from '../api.js';
-import { useApp, useT, useName, Modal, useToast } from '../ui.jsx';
+import { useApp, useT, useName, Modal, useToast, Choice } from '../ui.jsx';
 import { usd } from '../format.js';
 import ListsManager from './ListsManager.jsx';
 import { groupsFor } from '../sizeGroups.js';
@@ -30,8 +30,8 @@ export default function Catalogue() {
     <div>
       <div className="row between wrap"><h1>{t('catalogue')}</h1><div className="row wrap">{me.role === 'owner' && <button className="btn" onClick={() => setLists('brands')}>✎ {L('Edit lists', 'កែបញ្ជី')}</button>}<button className="btn primary" onClick={() => setAdd(true)}>＋ {L('New design', 'ម៉ូដែលថ្មី')}</button></div></div>
       <div className="row wrap" style={{ marginTop: 14, gap: 8 }}>
-        <select style={{ width: 170 }} value={fType} onChange={(e) => setFType(e.target.value)}><option value="">{L('All types', 'គ្រប់ប្រភេទ')}</option>{meta?.types.map((x) => <option key={x.code} value={x.code}>{lang === 'km' && x.name_km ? x.name_km : x.name_en}</option>)}</select>
-        <select style={{ width: 170 }} value={fBrand} onChange={(e) => setFBrand(e.target.value)}><option value="">{L('All brands', 'គ្រប់ម៉ាក')}</option>{meta?.brands.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
+        <Choice value={fType} onChange={(v) => setFType(String(v))} label="Type" small options={[{ value: '', label: L('All types', 'គ្រប់ប្រភេទ') }, ...(meta?.types || []).map((x) => ({ value: x.code, label: lang === 'km' && x.name_km ? x.name_km : x.name_en }))]} />
+        <Choice value={fBrand} onChange={(v) => setFBrand(String(v))} label="Brand" small options={[{ value: '', label: L('All brands', 'គ្រប់ម៉ាក') }, ...(meta?.brands || []).map((x) => ({ value: x.id, label: x.name }))]} />
         <input style={{ width: 220 }} placeholder={L('Code or name', 'កូដ ឬឈ្មោះ')} value={fText} onChange={(e) => setFText(e.target.value)} />
         <span className="muted small">{shownRows.length} / {rows.length}</span>
       </div>
@@ -87,9 +87,9 @@ function NewDesign({ reload, design, dcode, rows, meta, owner, editLists, onClos
   return (
     <Modal title={design ? L('Edit design', 'កែម៉ូដែល') : L('New design', 'ម៉ូដែលថ្មី')} onClose={onClose} wide>
       <div className="grid g2">
-        <div><label>{L('Type', 'ប្រភេទ')} {owner && <a href="#" onClick={(e) => { e.preventDefault(); editLists('types'); }} style={{ textTransform: 'none' }}>✎ {L('edit', 'កែ')}</a>}</label><select value={f.type_code} onChange={(e) => setF({ ...f, type_code: e.target.value })}>{meta.types.map((b) => <option key={b.code} value={b.code}>{b.name_en}</option>)}</select></div>
-        <div><label>{L('Brand', 'ម៉ាក')} {owner && <a href="#" onClick={(e) => { e.preventDefault(); editLists('brands'); }} style={{ textTransform: 'none' }}>✎ {L('edit', 'កែ')}</a>}</label><select value={f.brand_id} onChange={(e) => setF({ ...f, brand_id: Number(e.target.value) })}>{meta.brands.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></div>
-        <div><label>{L('Funder', 'អ្នកចូលហ៊ុន')} {owner && <a href="#" onClick={(e) => { e.preventDefault(); editLists('funders'); }} style={{ textTransform: 'none' }}>✎ {L('edit', 'កែ')}</a>}</label><select value={f.funder_code} onChange={(e) => setF({ ...f, funder_code: e.target.value })}><option value="">—</option>{(meta.funders || []).map((x) => <option key={x.code} value={x.code}>{x.code}{x.name ? ` · ${x.name}` : ''}</option>)}{f.funder_code && !(meta.funders || []).some((x) => x.code === f.funder_code) && <option value={f.funder_code}>{f.funder_code}</option>}</select></div>
+        <div><label>{L('Type', 'ប្រភេទ')} {owner && <a href="#" onClick={(e) => { e.preventDefault(); editLists('types'); }} style={{ textTransform: 'none' }}>✎ {L('edit', 'កែ')}</a>}</label><Choice value={f.type_code} onChange={(v) => setF({ ...f, type_code: String(v) })} label="Type" options={meta.types.map((b) => ({ value: b.code, label: b.name_en }))} /></div>
+        <div><label>{L('Brand', 'ម៉ាក')} {owner && <a href="#" onClick={(e) => { e.preventDefault(); editLists('brands'); }} style={{ textTransform: 'none' }}>✎ {L('edit', 'កែ')}</a>}</label><Choice value={f.brand_id} onChange={(v) => setF({ ...f, brand_id: Number(v) })} label="Brand" options={meta.brands.map((b) => ({ value: b.id, label: b.name }))} /></div>
+        <div><label>{L('Funder', 'អ្នកចូលហ៊ុន')} {owner && <a href="#" onClick={(e) => { e.preventDefault(); editLists('funders'); }} style={{ textTransform: 'none' }}>✎ {L('edit', 'កែ')}</a>}</label><Choice value={f.funder_code} onChange={(v) => setF({ ...f, funder_code: String(v) })} label="Funder" options={[{ value: '', label: '—' }, ...(meta.funders || []).map((x) => ({ value: x.code, label: x.code + (x.name ? ` · ${x.name}` : '') })), ...(f.funder_code && !(meta.funders || []).some((x) => x.code === f.funder_code) ? [{ value: f.funder_code, label: f.funder_code }] : [])]} /></div>
         <div><label>{L('Code', 'កូដ')}</label><input value={f.code} onChange={(e) => setF({ ...f, code: e.target.value })} />{design && f.code.trim().toUpperCase().replace(/\s+/g, '-') !== dcode(design).toUpperCase() && <div className="small" style={{ color: 'var(--warn)' }}>{L('Changing the code also changes the code of every size of this design.', 'ការប្តូរកូដនឹងប្តូរកូដនៃគ្រប់ទំហំរបស់ម៉ូដែលនេះផងដែរ។')}</div>}</div>
         <div><label>{L('Name', 'ឈ្មោះ')}</label><input value={f.name_en} onChange={(e) => setF({ ...f, name_en: e.target.value })} /></div>
         <div><label>{L('Full price (USD)', 'តម្លៃដើម (USD)')}</label><input inputMode="decimal" value={f.full} onChange={(e) => setPrices({ full: e.target.value })} /></div>

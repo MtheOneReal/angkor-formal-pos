@@ -78,14 +78,30 @@ export function useToast() {
 
 export const Spinner = () => <div className="muted" style={{ padding: 20 }}>Loading…</div>;
 
+// Tap-to-pick buttons shown from the start. A long list (more than `max`) falls back to a dropdown.
+export function Choice({ value, onChange, options, label, max = 10, small, style }) {
+  const cur = String(value ?? '');
+  if (options.length > max) {
+    return (
+      <select value={cur} onChange={(e) => { const o = options.find((x) => String(x.value) === e.target.value); if (o) onChange(o.value); }} aria-label={label} style={{ width: 'auto', minWidth: 160, ...style }}>
+        {options.map((o) => <option key={String(o.value)} value={String(o.value)}>{o.label}</option>)}
+      </select>
+    );
+  }
+  return (
+    <div className={`choice${small ? ' sm' : ''}`} role="radiogroup" aria-label={label} style={style}>
+      {options.map((o) => {
+        const on = String(o.value) === cur;
+        return <button type="button" key={String(o.value)} role="radio" aria-checked={on} className={`chip${on ? ' on' : ''}`} onClick={() => onChange(o.value)}>{o.label}</button>;
+      })}
+    </div>
+  );
+}
+
 export function StoreSelect({ value, onChange, stores, all }) {
   const t = useT();
-  return (
-    <select value={value} onChange={(e) => onChange(e.target.value)} style={{ width: 'auto', minWidth: 200 }} aria-label="Store">
-      {all && <option value="all">{t('all_stores')}</option>}
-      {stores.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-    </select>
-  );
+  const options = [...(all ? [{ value: 'all', label: t('all_stores') }] : []), ...stores.map((s) => ({ value: s.id, label: s.name }))];
+  return <Choice value={value} onChange={(v) => onChange(String(v))} label="Store" options={options} />;
 }
 
 export function LevelBadge({ level }) {

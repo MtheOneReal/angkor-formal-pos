@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { setKhmerDom } from './kmdom.js';
 import { api } from './api.js';
-import { Ctx, useApp, useT, PinPad, Modal, Spinner } from './ui.jsx';
+import { Ctx, useApp, useT, PinPad, Modal, Spinner, Choice } from './ui.jsx';
 import { tr } from './i18n.js';
 import Register from './screens/Register.jsx';
 import Clock from './screens/Clock.jsx';
@@ -201,8 +201,7 @@ export default function App() {
           <main className="main">
             {(me.stores.length > 1 || cur === 'register') && !['dashboard', 'capital', 'report', 'account', 'expenses', 'payroll', 'attendance', 'settings'].includes(cur) && (
               <div className="topbar" style={cur === 'register' ? { flexWrap: 'nowrap' } : undefined}>
-                {me.stores.length > 1 && <select value={me.store_id} onChange={(e) => setStore(e.target.value)} style={{ width: 'auto', minWidth: 220 }} aria-label="Store">
-                  {me.stores.map((s) => <option key={s.id} value={s.id}>{s.kind === 'warehouse' ? '🏬 ' : ''}{s.name}</option>)}</select>}
+                {me.stores.length > 1 && <Choice value={me.store_id} onChange={(v) => setStore(String(v))} label="Store" options={me.stores.map((x) => ({ value: x.id, label: (x.kind === 'warehouse' ? '🏬 ' : '') + x.name }))} />}
                 {cur === 'register' && <span style={{ marginLeft: 'auto', display: 'flex', gap: 8, alignItems: 'center' }}><Clock /></span>}
               </div>
             )}

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../api.js';
-import { useApp, useToast, Modal } from '../ui.jsx';
+import { useApp, useToast, Modal, Choice } from '../ui.jsx';
 import { usd, todayISO } from '../format.js';
 import ProfitShare from './ProfitShare.jsx';
 
@@ -17,7 +17,7 @@ export default function Capital() {
   const Kpi = ({ l, v, tone }) => <div className="card kpi"><div className="l">{l}</div><div className="v" style={tone ? { color: `var(--${tone})` } : undefined}>{usd(v)}</div></div>;
   return (
     <div>
-      <div className="row between wrap"><h1>{L('Capital', 'ដើមទុន')}</h1><select value={sel} onChange={(e) => setSel(e.target.value)} style={{ width: 'auto', minWidth: 230 }} aria-label="Store"><option value="all">{L('All stores combined', 'គ្រប់សាខារួមគ្នា')}</option>{d.stores.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
+      <div className="row between wrap"><h1>{L('Capital', 'ដើមទុន')}</h1><Choice value={sel} onChange={(v) => setSel(String(v))} label="Store" options={[{ value: 'all', label: L('All stores combined', 'គ្រប់សាខារួមគ្នា') }, ...d.stores.map((x) => ({ value: x.id, label: x.name }))]} />
         {edit && <div className="row"><button className="btn" onClick={() => setSh({ name: '', agreed_by_store: {}, note: '' })}>＋ {L('Shareholder', 'អ្នកហ៊ុន')}</button><button className="btn primary" onClick={() => setPay({ shareholder_id: d.all_shareholders.find((q) => q.active)?.id || '', store_id: sel === 'all' ? d.stores[0]?.id : Number(sel), date: todayISO(), amount_usd: '', note: '' })} disabled={!d.all_shareholders.length}>＋ {L('Record payment', 'កត់ត្រាការបង់ប្រាក់')}</button></div>}
       </div>
       <p className="muted small">{L('Everything here is shown to the owners and shareholders. Payments cannot be edited; a mistake is fixed by a dated reversal with a reason.', 'ព័ត៌មាននេះបង្ហាញដល់ម្ចាស់ និងអ្នកហ៊ុនទាំងអស់។ ការបង់ប្រាក់មិនអាចកែបានទេ ត្រូវបញ្ច្រាសជាមួយមូលហេតុ។')}</p>
@@ -107,8 +107,8 @@ function PayForm({ f, d, L, onClose, onDone }) {
   const save = async () => { try { await api.post('/capital/payments', { shareholder_id: x.shareholder_id, store_id: x.store_id, date: x.date, amount_usd: Number(x.amount_usd), note: x.note }); onDone(); } catch (e) { setErr(e.message); } };
   return (
     <Modal title={L('Record payment received', 'កត់ត្រាការបង់ប្រាក់')} onClose={onClose}>
-      <label>{L('Shareholder', 'អ្នកហ៊ុន')}</label><select value={x.shareholder_id} onChange={(e) => setX({ ...x, shareholder_id: e.target.value })}>{d.all_shareholders.filter((s) => s.active).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
-      <label>{L('For which store', 'សម្រាប់សាខា')}</label><select value={x.store_id} onChange={(e) => setX({ ...x, store_id: Number(e.target.value) })}>{d.stores.map((st) => <option key={st.id} value={st.id}>{st.name}</option>)}</select>
+      <label>{L('Shareholder', 'អ្នកហ៊ុន')}</label><Choice value={x.shareholder_id} onChange={(v) => setX({ ...x, shareholder_id: String(v) })} label="Shareholder" options={d.all_shareholders.filter((s) => s.active).map((s) => ({ value: s.id, label: s.name }))} />
+      <label>{L('For which store', 'សម្រាប់សាខា')}</label><Choice value={x.store_id} onChange={(v) => setX({ ...x, store_id: Number(v) })} label="Store" options={d.stores.map((st) => ({ value: st.id, label: st.name }))} />
       <label>{L('Date received', 'កាលបរិច្ឆេទទទួល')}</label><input type="date" value={x.date} onChange={(e) => setX({ ...x, date: e.target.value })} />
       <label>{L('Amount ($)', 'ចំនួន ($)')}</label><input type="number" min="0" value={x.amount_usd} onChange={(e) => setX({ ...x, amount_usd: e.target.value })} />
       <label>{L('Note (bank transfer, cash…)', 'កំណត់ចំណាំ')}</label><input value={x.note} onChange={(e) => setX({ ...x, note: e.target.value })} />

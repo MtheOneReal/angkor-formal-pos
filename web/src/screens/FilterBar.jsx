@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { api } from '../api.js';
-import { useApp, Modal } from '../ui.jsx';
+import { useApp, Modal, Choice } from '../ui.jsx';
 
 // Filters that can sit under the search bar. The owner chooses which ones show, separately for Stock and POS.
 export const FILTERS = {
@@ -52,10 +52,7 @@ export default function FilterBar({ scope, items, sel, setSel, cfg }) {
     <div className="fbar">
       {cfg.keys.map((k) => FILTERS[k].kind === 'toggle'
         ? <button key={k} className={`chip ${sel[k] ? 'on' : ''}`} onClick={() => setSel({ ...sel, [k]: sel[k] ? '' : '1' })}>{km ? FILTERS[k].km : FILTERS[k].en}</button>
-        : <select key={k} className={`fsel ${sel[k] ? 'on' : ''}`} value={sel[k] || ''} onChange={(e) => setSel({ ...sel, [k]: e.target.value })} aria-label={km ? FILTERS[k].km : FILTERS[k].en}>
-          <option value="">{km ? FILTERS[k].km : FILTERS[k].en}: {km ? 'ទាំងអស់' : 'All'}</option>
-          {(opts[k] || []).map((o) => <option key={o.v} value={o.v}>{o.l}</option>)}
-        </select>)}
+        : <span key={k} className="fgroup"><span className="flabel">{km ? FILTERS[k].km : FILTERS[k].en}</span><Choice small max={8} value={sel[k] || ''} onChange={(v) => setSel({ ...sel, [k]: String(v) })} label={km ? FILTERS[k].km : FILTERS[k].en} options={[{ value: '', label: km ? 'ទាំងអស់' : 'All' }, ...(opts[k] || []).map((o) => ({ value: o.v, label: o.l }))]} /></span>)}
       {Object.values(sel).some(Boolean) && <button className="chip" onClick={() => setSel({})}>✕ {km ? 'សម្អាត' : 'Clear'}</button>}
       {cfg.canEdit && <button className="chip add" onClick={() => setEdit(true)}>＋ {km ? 'តម្រង' : 'Filter'}</button>}
       {edit && <EditFilters scope={scope} cfg={cfg} onClose={() => setEdit(false)} />}
