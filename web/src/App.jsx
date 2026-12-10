@@ -189,14 +189,14 @@ export default function App() {
         <div className="shell" style={{ flex: 1, minHeight: 0 }}>
           <aside className="side">
             <img className="logo" src={`./brand/angkor-formal-logo-${effTheme === 'dark' ? 'gold' : 'bronze'}.svg`} alt="Angkor Formal" role="link" tabIndex={0} title="Register" style={{ cursor: 'pointer' }} onClick={() => go(home)} onKeyDown={(e) => { if (e.key === 'Enter') go(home); }} />
-            {allowed.map(([k, , ic]) => <button key={k} className={`nav ${cur === k ? 'on' : ''}`} onClick={() => go(k)}><span>{ic}</span>{t(k)}</button>)}
+            {allowed.map(([k, , ic], i) => <button key={k} className={`nav ${cur === k ? 'on' : ''}`} onClick={() => go(k)}><span className="ico" style={{ '--h': (i * 47 + 210) % 360 }}>{ic}</span>{t(k)}</button>)}
             <div style={{ flex: 1 }} />
-            <button className={`nav ${cur === 'account' ? 'on' : ''}`} onClick={() => go('account')} style={{ fontSize: 13 }}>👤 {me.name} · {me.role}</button>
+            <button className={`nav ${cur === 'account' ? 'on' : ''}`} onClick={() => go('account')} style={{ fontSize: 13 }}><span className="ico" style={{ '--h': 150 }}>👤</span>{me.name} · {me.role}</button>
             <div className="row" style={{ padding: 8 }}>
               <button className="chip" onClick={() => prefs({ lang: lang === 'en' ? 'km' : 'en' })}>{lang === 'en' ? 'ខ្មែរ' : 'EN'}</button>
               <button className="chip" onClick={() => prefs({ theme: effTheme === 'dark' ? 'light' : 'dark' })} aria-label={t('theme')}>{effTheme === 'dark' ? '☀' : '☾'}</button>
             </div>
-            <button className="nav" onClick={logout}>⎋ {t('logout')}</button>
+            <button className="nav" onClick={logout}><span className="ico" style={{ '--h': 20 }}>⎋</span>{t('logout')}</button>
           </aside>
           <main className="main">
             {(me.stores.length > 1 || cur === 'register') && !['dashboard', 'capital', 'report', 'account', 'expenses', 'payroll', 'attendance', 'settings'].includes(cur) && (
