@@ -53,23 +53,23 @@ const taskText = (t) => t.km || t.en;
 
 // Morning message for the managers' group: what is late in each shop, plus the day's task list.
 export function buildChecklistMorning({ date, stores, jobs, tasks = DEFAULT_TASKS }) {
-  const out = [`☀️ ការងារប្រចាំថ្ងៃ · Daily tasks — ${date}`, ''];
+  const out = [`☀️ ការងារប្រចាំថ្ងៃ — ${date}`, ''];
   for (const st of shopsOf(stores)) {
     const b = jobBuckets(jobs, st.id, date);
     out.push(`🏬 ${st.name}`);
-    if (!b.late.length && !b.today.length && !b.ready.length) out.push(b.open ? `✅ គ្មានការកែយឺត · no late alterations (${b.open} កំពុងកែ)` : '✅ គ្មានការកែយឺត · no late alterations');
+    if (!b.late.length && !b.today.length && !b.ready.length) out.push(b.open ? `✅ គ្មានការកែយឺត (កំពុងកែ ${b.open})` : '✅ គ្មានការកែយឺត');
     if (b.late.length) {
-      out.push(`🔴 កែយឺត ${b.late.length} · late`);
-      for (const j of b.late.slice(0, 6)) out.push(`   • ${j.customerName || '—'} · ${j.receiptNo || ''} · ${j.daysLate}d`);
+      out.push(`🔴 កែយឺត ${b.late.length}`);
+      for (const j of b.late.slice(0, 6)) out.push(`   • ${j.customerName || '—'} · ${j.receiptNo || ''} · យឺត ${j.daysLate} ថ្ងៃ`);
       if (b.late.length > 6) out.push(`   … +${b.late.length - 6}`);
     }
-    if (b.today.length) out.push(`🟡 ត្រូវយកថ្ងៃនេះ ${b.today.length} · due today`);
-    if (b.ready.length) out.push(`🟢 រួចរាល់ រង់ចាំអតិថិជន ${b.ready.length} · ready, call customers`);
+    if (b.today.length) out.push(`🟡 ត្រូវយកថ្ងៃនេះ ${b.today.length}`);
+    if (b.ready.length) out.push(`🟢 រួចរាល់ ទូរស័ព្ទប្រាប់អតិថិជន ${b.ready.length}`);
     out.push('');
   }
-  out.push('📋 ការងារថ្ងៃនេះ · Today');
+  out.push('📋 ការងារថ្ងៃនេះ');
   tasks.forEach((t, i) => out.push(`${i + 1}. ${taskText(t)}`));
-  out.push('', 'ធីកក្នុង POS → ✅ ការងារប្រចាំថ្ងៃ មុនបិទហាង · Tick in the POS before closing');
+  out.push('', 'ធីកក្នុង POS → ✅ ការងារប្រចាំថ្ងៃ មុនបិទហាង');
   return out.join('\n');
 }
 
@@ -82,6 +82,6 @@ export function buildChecklistEvening({ date, stores, ticks, tasks = DEFAULT_TAS
     allDone = false; lines.push(`⏳ ${st.name} — ${tasks.length - left.length}/${tasks.length}`);
     for (const k of left.slice(0, 6)) lines.push(`   ☐ ${taskText(k)}`);
   }
-  const head = allDone ? `🎉 ការងារថ្ងៃនេះរួចរាល់ទាំងអស់ · All done — ${date}` : `🔔 ការងារមិនទាន់ចប់ · Not finished yet — ${date}`;
-  return { allDone, text: [head, '', ...lines, ...(allDone ? [] : ['', 'សូមធីកក្នុង POS ពេលរួចរាល់ · Please finish and tick in the POS'])].join('\n') };
+  const head = allDone ? `🎉 ការងារថ្ងៃនេះរួចរាល់ទាំងអស់ — ${date}` : `🔔 ការងារមិនទាន់ចប់ — ${date}`;
+  return { allDone, text: [head, '', ...lines, ...(allDone ? [] : ['', 'សូមធីកក្នុង POS ពេលធ្វើរួច'])].join('\n') };
 }

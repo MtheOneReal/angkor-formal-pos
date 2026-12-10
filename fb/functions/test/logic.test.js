@@ -32,7 +32,7 @@ test('checklist morning: late, due today, ready per shop, plus the task list', (
   ];
   const b = jobBuckets(jobs, 1, '2026-12-10'); assert.equal(b.late.length, 1); assert.equal(b.late[0].daysLate, 3); assert.equal(b.today.length, 1); assert.equal(b.ready.length, 1);
   const t = buildChecklistMorning({ date: '2026-12-10', stores: CS, jobs });
-  assert.match(t, /🏬 AF\n🔴 កែយឺត 1 · late\n   • Sok · AF-1 · 3d/); assert.match(t, /ត្រូវយកថ្ងៃនេះ 1/); assert.match(t, /រួចរាល់ រង់ចាំអតិថិជន 1/);
+  assert.match(t, /🏬 AF\n🔴 កែយឺត 1\n   • Sok · AF-1 · យឺត 3 ថ្ងៃ/); assert.match(t, /ត្រូវយកថ្ងៃនេះ 1/); assert.match(t, /រួចរាល់ ទូរស័ព្ទប្រាប់អតិថិជន 1/);
   assert.match(t, /🏬 BW\n✅ គ្មានការកែយឺត/); assert.ok(!t.includes('WH') && !t.includes('Old'));
   assert.match(t, new RegExp(`9\\. ${DEFAULT_TASKS[8].km}`));
 });
