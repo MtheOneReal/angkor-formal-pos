@@ -94,10 +94,13 @@ function Receipt({ sale, onDone }) {
 }
 
 const ALT = [['tl', 'Trouser length', 'ប្រវែងខោ'], ['tw', 'Trouser waist', 'ចង្កេះខោ'], ['tg', 'Trouser leg width', 'ទំហំជើងខោ'], ['sl', 'Sleeve length', 'ប្រវែងដៃអាវ'], ['jl', 'Jacket length', 'ប្រវែងអាវ'], ['jw', 'Jacket waist', 'ចង្កេះអាវ'], ['sh', 'Shoulder', 'ស្មា']];
+// Pickup date promised to the customer: 3 days, or 5 when the job is a jacket waist or shoulder.
+const addDays = (n) => new Date(Date.now() + 7 * 3600000 + n * 86400000).toISOString().slice(0, 10);
+const altDays = (alt) => (alt && (alt.jw || alt.sh) ? 5 : 3);
 const altNote = (alt) => ALT.filter(([k]) => alt[k]).map(([k, en, km]) => `${en} / ${km}: ${alt[k].add ? '+' : '−'}${alt[k].n || '?'} cm`).join('\n');
 function AltPicker({ cust, setCust }) {
   const alt = cust.alt || {};
-  const put = (a) => setCust({ ...cust, alt: a, note: altNote(a) });
+  const put = (a) => setCust({ ...cust, alt: a, note: altNote(a), ...(cust.dueSet ? {} : { due: addDays(altDays(a)) }) });
   const toggle = (k) => { const a = { ...alt }; if (a[k]) delete a[k]; else a[k] = { n: '', add: false }; put(a); };
   const set = (k, v) => put({ ...alt, [k]: { ...alt[k], ...v } });
   return <div style={{ marginBottom: 8 }}>
@@ -145,7 +148,7 @@ function PayPanel({ cart, subtotal, rate, store, sw, canDiscount, extra, onCance
       payments, ...(change ? { change } : {}),
       ...(discCents > 0 ? { discount: { type: disc.type === 'percent' ? 'percent' : 'amount', value: disc.type === 'percent' ? dv : discCents / 100, reason: disc.reason } } : {}),
       ...(pin ? { manager_pin: pin } : {}),
-      ...(dep ? { deposit: true, due_date: due || null } : {}),
+      ...(dep ? { deposit: true, due_date: due || (extra && extra.due_date) || null } : {}),
     };
     try { const sale = await api.post('/sales', body); setPinFor(null); onPaid(sale); }
     catch (e) {
@@ -178,7 +181,7 @@ function PayPanel({ cart, subtotal, rate, store, sw, canDiscount, extra, onCance
       {method === 'cash' || dep ? (
         <>
           {dep ? <div className="payrow" style={{ alignItems: 'end' }}>
-            <div><label>{t('pickup_date')}</label><input type="date" value={due} onChange={(e) => setDue(e.target.value)} className="datebox" /></div>
+            <div><label>{t('pickup_date')}</label><input type="date" value={due || (extra && extra.due_date) || ''} onChange={(e) => setDue(e.target.value)} className="datebox" /></div>
             <div><label>Received</label><input className="grow" inputMode="decimal" placeholder="Received" value={tendered} onChange={(e) => setTendered(e.target.value)} /></div>
           </div> : <div className="row">
             <button className="chip" onClick={() => setTendered(cur === 'USD' ? (total / 100).toFixed(2) : String(totalKhr))}>Exact</button>
@@ -344,8 +347,9 @@ export default function Register() {
       <div className="rcol">
       <div className="card cart" ref={cartRef}>
         <div className="grid g2" style={{ gap: 8 }}><input placeholder={t('cust_name')} value={cust.name} onChange={(e) => setCust({ ...cust, name: e.target.value })} /><input inputMode="tel" placeholder={t('cust_phone')} value={cust.phone} onChange={(e) => setCust({ ...cust, phone: e.target.value })} /></div>
-        <label className="row" style={{ textTransform: 'none', fontSize: 14, color: 'var(--text)', margin: '10px 0' }}><input type="checkbox" style={{ width: 20, minHeight: 20 }} checked={cust.alteration} onChange={(e) => setCust({ ...cust, alteration: e.target.checked })} />✂️ {t('alteration')}</label>
+        <label className="row" style={{ textTransform: 'none', fontSize: 14, color: 'var(--text)', margin: '10px 0' }}><input type="checkbox" style={{ width: 20, minHeight: 20 }} checked={cust.alteration} onChange={(e) => setCust({ ...cust, alteration: e.target.checked, ...(e.target.checked && !cust.dueSet ? { due: addDays(altDays(cust.alt)) } : {}) })} />✂️ {t('alteration')}</label>
         {cust.alteration && <AltPicker cust={cust} setCust={setCust} />}
+        {cust.alteration && <div style={{ marginBottom: 8 }}><label>{t('pickup_date')}</label><input type="date" className="datebox" value={cust.due || ''} min={addDays(0)} onChange={(e) => setCust({ ...cust, due: e.target.value, dueSet: true })} /></div>}
         <h3>{t('cart')} {pieces > 0 && <span className="muted small">({pieces})</span>}</h3>
         <div className="cartlines">
           {!cart.length && <p className="muted">{t('empty_cart')}</p>}
@@ -361,7 +365,7 @@ export default function Register() {
             </div>
           ))}
         </div>
-        <PayPanel key={payKey} cart={cart} subtotal={subtotal} rate={rate} store={store} sw={sw} canDiscount={me.perms.includes('pos.discount')} extra={{ customer_name: cust.name, customer_phone: cust.phone, alteration: cust.alteration, alteration_note: cust.note || '' }} onCancel={() => { setCart([]); setCust({ name: '', phone: '', alteration: false }); setPayKey((k) => k + 1); }}
+        <PayPanel key={payKey} cart={cart} subtotal={subtotal} rate={rate} store={store} sw={sw} canDiscount={me.perms.includes('pos.discount')} extra={{ customer_name: cust.name, customer_phone: cust.phone, alteration: cust.alteration, alteration_note: cust.note || '', ...(cust.alteration && cust.due ? { due_date: cust.due } : {}) }} onCancel={() => { setCart([]); setCust({ name: '', phone: '', alteration: false }); setPayKey((k) => k + 1); }}
           onPaid={async (s) => { setCart([]); setCust({ name: '', phone: '', alteration: false }); setPayKey((k) => k + 1); setDone(await api.get(`/sales/${s.id}`)); }} />
       </div>
       </div>

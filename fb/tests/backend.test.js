@@ -720,3 +720,13 @@ test('daily checklist: manager ticks tasks, sees late alterations, owner sets ta
   await fails(api.get('/checklist?store_id=2'), 'FORBIDDEN'); await fails(api.post('/checklist/tick', { store_id: 2, task_id: cf2.tasks[0].id, done: true }), 'FORBIDDEN');
   await fails(api.get('/checklist/config'), 'FORBIDDEN'); await fails(api.post('/checklist/config', { enabled: false, chat_id: '', tasks: cf2.tasks }), 'FORBIDDEN');
 });
+
+test('alteration on a sale paid in full keeps its pickup date, so it can show as late', async () => {
+  const { api, d } = await setup();
+  const item = await api.get(`/items/code/${d.skus[0]}?store_id=1`);
+  await api.post('/stock/in', { store_id: 1, lines: [{ item_id: item.id, qty: 3 }], reference: 'd' });
+  await api.post('/shifts/open', { store_id: 1, open_usd: 0, open_khr: 0 });
+  await api.post('/sales', { store_id: 1, lines: [{ item_id: item.id, qty: 1, entry: 'scan' }], alteration: true, alteration_note: 'Hem', due_date: '2026-10-18', customer_name: 'Sok', customer_phone: '012', payments: [{ method: 'cash', currency: 'USD', amount: 20000 }] });
+  const jobs = await api.get('/alterations?store_id=1'); assert.equal(jobs.length, 1); assert.equal(jobs[0].due_date, '2026-10-18');
+  assert.equal((await api.get('/checklist?store_id=1')).jobs.late.length, 1);
+});
