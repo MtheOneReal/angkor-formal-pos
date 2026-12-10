@@ -50,6 +50,7 @@ export function jobBuckets(jobs, storeId, date) {
 
 const shopsOf = (stores) => stores.filter((s) => s.active !== false && s.kind !== 'warehouse').sort((a, b) => a.id - b.id);
 const taskText = (t) => t.km || t.en;
+const TICK_HELP = ['បើក POS ហើយចុចធីកការងារនីមួយៗពេលធ្វើរួច៖', 'https://mtheonereal.github.io/angkor-formal-pos/#/checklist'];
 
 // Morning message for the managers' group: what is late in each shop, plus the day's task list.
 export function buildChecklistMorning({ date, stores, jobs, tasks = DEFAULT_TASKS }) {
@@ -69,7 +70,7 @@ export function buildChecklistMorning({ date, stores, jobs, tasks = DEFAULT_TASK
   }
   out.push('📋 ការងារថ្ងៃនេះ');
   tasks.forEach((t, i) => out.push(`${i + 1}. ${taskText(t)}`));
-  out.push('', 'ធីកក្នុង POS → ✅ ការងារប្រចាំថ្ងៃ មុនបិទហាង');
+  out.push('', ...TICK_HELP);
   return out.join('\n');
 }
 
@@ -80,8 +81,8 @@ export function buildChecklistEvening({ date, stores, ticks, tasks = DEFAULT_TAS
     const t = ticks.get(Number(st.id)) || {}; const left = tasks.filter((k) => !t[k.id]);
     if (!left.length) { lines.push(`✅ ${st.name} — ${tasks.length}/${tasks.length}`); continue; }
     allDone = false; lines.push(`⏳ ${st.name} — ${tasks.length - left.length}/${tasks.length}`);
-    for (const k of left.slice(0, 6)) lines.push(`   ☐ ${taskText(k)}`);
+    for (const k of left.slice(0, 6)) lines.push(`   • ${taskText(k)}`);
   }
   const head = allDone ? `🎉 ការងារថ្ងៃនេះរួចរាល់ទាំងអស់ — ${date}` : `🔔 ការងារមិនទាន់ចប់ — ${date}`;
-  return { allDone, text: [head, '', ...lines, ...(allDone ? [] : ['', 'សូមធីកក្នុង POS ពេលធ្វើរួច'])].join('\n') };
+  return { allDone, text: [head, '', ...lines, ...(allDone ? [] : ['', ...TICK_HELP])].join('\n') };
 }
