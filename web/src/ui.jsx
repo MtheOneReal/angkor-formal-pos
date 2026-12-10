@@ -114,3 +114,29 @@ export function useName() {
   const { lang } = useApp();
   return (o, key = 'name') => (lang === 'km' && o[`${key}_km`]) || o[`${key}_en`] || o[key];
 }
+
+// Line icons for the side menu (one colour, drawn with strokes).
+const NAV_PATHS = {
+  register: 'M6 3h12v18l-3-2-3 2-3-2-3 2z M9 8h6 M9 12h6',
+  inventory: 'M3 7l9-4 9 4v10l-9 4-9-4z M3 7l9 4 9-4 M12 11v10',
+  bestsellers: 'M8 4h8v5a4 4 0 0 1-8 0z M8 6H5a2 2 0 0 0 0 4h3 M16 6h3a2 2 0 0 1 0 4h-3 M12 13v4 M8 21h8 M10 17h4',
+  jobs: 'M6 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M6 22a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M8.5 7l11 11 M8.5 17l11-11',
+  checklist: 'M9 11l3 3 8-8 M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9',
+  transfers: 'M4 8h14l-3-3 M20 16H6l3 3',
+  sales: 'M7 3h8l4 4v14H7z M14 3v5h5 M10 13h6 M10 17h6',
+  customers: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z M2.5 20a6.5 6.5 0 0 1 13 0 M16 4.5a3.5 3.5 0 0 1 0 6.5 M18 14a6 6 0 0 1 3.5 6',
+  expenses: 'M3 7h18v10H3z M12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4z M6 10v.01 M18 14v.01',
+  attendance: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z M12 7v5l3 2',
+  payroll: 'M3 7a2 2 0 0 1 2-2h13v4 M3 7v11a2 2 0 0 0 2 2h15V9H5a2 2 0 0 1-2-2z M16 14.5v.01',
+  report: 'M3 17l6-6 4 4 8-8 M15 7h6v6',
+  capital: 'M12 3v9h9 M20.5 15A9 9 0 1 1 9 3.5',
+  dashboard: 'M5 20V10 M12 20V4 M19 20v-7',
+  settings: 'M4 6h10 M18 6h2 M4 12h4 M12 12h8 M4 18h12 M16 4v4 M10 10v4 M18 16v4',
+  account: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M4 21a8 8 0 0 1 16 0',
+  logout: 'M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4 M16 8l4 4-4 4 M20 12H9',
+};
+export function NavIcon({ k, fallback }) {
+  const d = NAV_PATHS[k];
+  if (!d) return <span>{fallback}</span>;
+  return <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>;
+}

@@ -313,11 +313,14 @@ body { min-height:100vh; min-height:100dvh; }
 .fbar .fgroup { display:inline-flex; align-items:center; gap:6px; flex-wrap:wrap; margin-right:6px; }
 .fbar .flabel { font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; }
 
-/* sidebar: round coloured icons, pill-shaped hover (grey) and selected state */
+/* sidebar: round coloured icons with line drawings, grey pill hover, tinted pill when selected */
 .nav { border-radius:999px; padding:6px 16px 6px 6px; gap:12px; transition:background .12s; }
-.nav .ico { flex:none; width:36px; height:36px; border-radius:50%; display:grid; place-items:center; font-size:18px; background:hsl(var(--h, 210) 70% 82%); }
-.theme-dark .nav .ico { background:hsl(var(--h, 210) 40% 26%); }
+.nav .ico { flex:none; width:36px; height:36px; border-radius:50%; display:grid; place-items:center; font-size:18px; background:hsl(var(--h, 210) 80% 80%); color:hsl(var(--h, 210) 75% 22%); }
+.theme-dark .nav .ico { background:hsl(var(--h, 210) 45% 30%); color:hsl(var(--h, 210) 85% 86%); }
 .nav:hover:not(.on) { background:color-mix(in srgb, var(--text) 11%, transparent); color:var(--text); }
-.nav.on { background:color-mix(in srgb, var(--accent) 22%, transparent); box-shadow:none; font-weight:600; }
-@media (max-height:900px) and (min-width:861px) { .nav { padding:4px 14px 4px 5px; } .nav .ico { width:30px; height:30px; font-size:15px; } }
-@media (min-width:861px) and (max-height:700px) { .nav { padding:3px 12px 3px 4px; } .nav .ico { width:26px; height:26px; font-size:13px; } }
+.nav.on { background:hsl(var(--h, 210) 85% 90%); color:#1b1b1b; box-shadow:none; font-weight:600; }
+.theme-dark .nav.on { background:hsl(var(--h, 210) 35% 22%); color:var(--text); }
+.nav.on .ico { background:hsl(var(--h, 210) 65% 24%); color:hsl(var(--h, 210) 90% 88%); }
+.theme-dark .nav.on .ico { background:hsl(var(--h, 210) 70% 78%); color:hsl(var(--h, 210) 70% 16%); }
+@media (max-height:900px) and (min-width:861px) { .nav { padding:4px 14px 4px 5px; } .nav .ico { width:30px; height:30px; } .nav .ico svg { width:17px; height:17px; } }
+@media (min-width:861px) and (max-height:700px) { .nav { padding:3px 12px 3px 4px; } .nav .ico { width:26px; height:26px; } .nav .ico svg { width:15px; height:15px; } }
