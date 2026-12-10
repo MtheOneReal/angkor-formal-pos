@@ -19,9 +19,9 @@ export default function Settings() {
     <div>
       <h1>{t('settings')}</h1>
       <div className="tabs" style={{ margin: '12px 0' }}>
-        {[['stores', 'Stores & rules'], ['users', 'Staff'], ['rate', 'Exchange rate'], ['categories', 'Expense categories'], ['audit', 'Activity log'], ...(owner ? [['telegram', '✈️ Telegram']] : []), ...(sup ? [['backup', '💾 Recovery & backup'], ['reset', '🧪 Test reset']] : [])].map(([k, l]) => <button key={k} className={`chip ${tab === k ? 'on' : ''}`} onClick={() => setTab(k)}>{l}</button>)}
+        {[['stores', 'Stores & rules'], ['users', 'Staff'], ['rate', 'Exchange rate'], ['categories', 'Expense categories'], ['audit', 'Activity log'], ...(owner ? [['telegram', '✈️ Telegram'], ['checklist', '✅ Daily checklist']] : []), ...(sup ? [['backup', '💾 Recovery & backup'], ['reset', '🧪 Test reset']] : [])].map(([k, l]) => <button key={k} className={`chip ${tab === k ? 'on' : ''}`} onClick={() => setTab(k)}>{l}</button>)}
       </div>
-      {tab === 'stores' && owner && <Stores />}{tab === 'users' && <Users />}{tab === 'rate' && <Rate />}{tab === 'categories' && owner && <Categories />}{tab === 'audit' && <Audit />}{tab === 'telegram' && owner && <Telegram />}{tab === 'backup' && sup && <Backup />}{tab === 'reset' && sup && <TestReset />}
+      {tab === 'stores' && owner && <Stores />}{tab === 'users' && <Users />}{tab === 'rate' && <Rate />}{tab === 'categories' && owner && <Categories />}{tab === 'audit' && <Audit />}{tab === 'telegram' && owner && <Telegram />}{tab === 'checklist' && owner && <ChecklistSettings />}{tab === 'backup' && sup && <Backup />}{tab === 'reset' && sup && <TestReset />}
     </div>
   );
 }
@@ -245,6 +245,33 @@ function Telegram() {
       <label>Telegram chat ID</label><input inputMode="numeric" value={f.chat_id} onChange={(e) => setF({ ...f, chat_id: e.target.value })} placeholder="e.g. 123456789 or -1001234567890" />
       {err && <div className="error">{err}</div>}{msg && <div className="muted small" style={{ marginTop: 8 }}>{msg}</div>}
       <div className="row" style={{ marginTop: 12 }}><button className="btn primary" disabled={busy} onClick={save}>Save</button><button className="btn" disabled={busy} onClick={test}>Send a test now</button></div>
+    </div>
+  );
+}
+
+function ChecklistSettings() {
+  const [f, setF] = useState(null); const [msg, setMsg] = useState(''); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
+  useEffect(() => { api.get('/checklist/config').then((d) => setF({ enabled: d.enabled, chat_id: d.chat_id, tasks: d.tasks })).catch((e) => setErr(e.message)); }, []);
+  if (!f) return err ? <div className="error">{err}</div> : null;
+  const setTask = (i, k, v) => setF({ ...f, tasks: f.tasks.map((t, j) => (j === i ? { ...t, [k]: v } : t)) });
+  const save = async () => { setErr(''); setMsg(''); setBusy(true); try { await api.post('/checklist/config', f); setMsg('Saved.'); return true; } catch (e) { setErr(e.message); return false; } finally { setBusy(false); } };
+  const test = async () => { if (!(await save())) return; setBusy(true); setMsg(''); try { await api.post('/checklist/test'); setMsg('Test messages sent. Check the managers’ Telegram group.'); } catch (e) { setErr(e.message); } finally { setBusy(false); } };
+  return (
+    <div className="card" style={{ maxWidth: 680 }}>
+      <h3>Daily checklist for shop managers</h3>
+      <p className="muted small">Managers tick these tasks in the app every day (menu: ✅ Daily tasks). The server posts to ONE Telegram group: at 8:00 AM the late alterations of every shop plus today’s task list, and at 7:00 PM a reminder if any shop has not ticked everything yet (nothing is sent when all shops are done).</p>
+      <label style={{ display: 'flex', gap: 10, alignItems: 'center', textTransform: 'none', fontSize: 15, color: 'var(--text)' }}><input type="checkbox" checked={f.enabled} onChange={(e) => setF({ ...f, enabled: e.target.checked })} style={{ width: 22, height: 22, minHeight: 0 }} /><b>Send to the managers’ group every day</b></label>
+      <label>Managers’ Telegram group ID</label><input inputMode="numeric" value={f.chat_id} onChange={(e) => setF({ ...f, chat_id: e.target.value })} placeholder="e.g. -1001234567890" />
+      <label>Tasks (English / Khmer)</label>
+      {f.tasks.map((t, i) => <div key={t.id} className="row" style={{ marginBottom: 8, alignItems: 'flex-start' }}>
+        <span className="muted" style={{ width: 22, paddingTop: 12 }}>{i + 1}.</span>
+        <div className="grow"><input value={t.en} onChange={(e) => setTask(i, 'en', e.target.value)} placeholder="English" /><input style={{ marginTop: 6 }} value={t.km} onChange={(e) => setTask(i, 'km', e.target.value)} placeholder="ខ្មែរ" /></div>
+        <button className="btn" style={{ minHeight: 44 }} disabled={f.tasks.length < 2} onClick={() => setF({ ...f, tasks: f.tasks.filter((_, j) => j !== i) })} title="Remove this task from the list">✕</button>
+      </div>)}
+      <button className="btn" disabled={f.tasks.length >= 15} onClick={() => setF({ ...f, tasks: [...f.tasks, { id: `t${Date.now().toString(36)}`, en: '', km: '' }] })}>+ Add a task</button>
+      {err && <div className="error">{err}</div>}{msg && <div className="muted small" style={{ marginTop: 8 }}>{msg}</div>}
+      <div className="row" style={{ marginTop: 12 }}><button className="btn primary" disabled={busy} onClick={save}>Save</button><button className="btn" disabled={busy} onClick={test}>Save and send a test now</button></div>
+      <p className="muted small" style={{ marginTop: 10 }}>To get the group ID: add your Telegram bot to the managers’ group, then send a message in the group and open the bot’s getUpdates page, or add a helper bot such as @RawDataBot to read the group ID (it starts with -100).</p>
     </div>
   );
 }

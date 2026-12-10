@@ -19,3 +19,27 @@ test('PIN rules and till password format', () => {
   assert.ok(validPin('1234') && validPin('123456') && !validPin('123') && !validPin('12345a'));
   assert.equal(tillPassword('1234', 'AF'), '1234-AF-af');
 });
+
+import { buildChecklistMorning, buildChecklistEvening, jobBuckets, DEFAULT_TASKS } from '../logic.js';
+const CS = [{ id: 1, name: 'AF', active: true }, { id: 2, name: 'BW', active: true }, { id: 3, name: 'WH', active: true, kind: 'warehouse' }];
+test('checklist morning: late, due today, ready per shop, plus the task list', () => {
+  const jobs = [
+    { storeId: 1, status: 'in_progress', dueDate: '2026-12-07', customerName: 'Sok', receiptNo: 'AF-1' },
+    { storeId: 1, status: 'received', dueDate: '2026-12-10', customerName: 'Dara', receiptNo: 'AF-2' },
+    { storeId: 1, status: 'ready', dueDate: '2026-12-12', customerName: 'Vy', receiptNo: 'AF-3' },
+    { storeId: 1, status: 'collected', dueDate: '2026-12-01', customerName: 'Old', receiptNo: 'AF-0' },
+    { storeId: 2, status: 'received', dueDate: '2026-12-20', customerName: 'Far', receiptNo: 'BW-1' },
+  ];
+  const b = jobBuckets(jobs, 1, '2026-12-10'); assert.equal(b.late.length, 1); assert.equal(b.late[0].daysLate, 3); assert.equal(b.today.length, 1); assert.equal(b.ready.length, 1);
+  const t = buildChecklistMorning({ date: '2026-12-10', stores: CS, jobs });
+  assert.match(t, /🏬 AF\n🔴 កែយឺត 1 · late\n   • Sok · AF-1 · 3d/); assert.match(t, /ត្រូវយកថ្ងៃនេះ 1/); assert.match(t, /រួចរាល់ រង់ចាំអតិថិជន 1/);
+  assert.match(t, /🏬 BW\n✅ គ្មានការកែយឺត/); assert.ok(!t.includes('WH') && !t.includes('Old'));
+  assert.match(t, new RegExp(`6\\. ${DEFAULT_TASKS[5].km}`));
+});
+test('checklist evening: lists what each shop still has to do, and says when all are done', () => {
+  const ticks = new Map([[1, Object.fromEntries(DEFAULT_TASKS.map((k) => [k.id, { ts: 1 }]))], [2, { late: { ts: 1 } }]]);
+  const r = buildChecklistEvening({ date: '2026-12-10', stores: CS, ticks }); assert.equal(r.allDone, false);
+  assert.match(r.text, /✅ AF — 6\/6/); assert.match(r.text, /⏳ BW — 1\/6/); assert.ok(!r.text.includes(DEFAULT_TASKS[0].km)); assert.ok(r.text.includes(DEFAULT_TASKS[1].km));
+  const all = new Map([[1, Object.fromEntries(DEFAULT_TASKS.map((k) => [k.id, { ts: 1 }]))], [2, Object.fromEntries(DEFAULT_TASKS.map((k) => [k.id, { ts: 1 }]))]]);
+  assert.equal(buildChecklistEvening({ date: '2026-12-10', stores: CS, ticks: all }).allDone, true);
+});

@@ -185,3 +185,19 @@ test('attendance: clock in only for yourself and only "now"; managers cannot edi
   await assertFails(setDoc(doc(as('mgr1'), 'attendance', '1_mgr1_2026-10-19'), { ...rec('mgr1', now - 86400000 * 2), manual: true }));
   await assertFails(setDoc(doc(as('mgr2'), 'attendance', '1_cash1_2026-10-18'), { ...rec('cash1', now - 86400000 * 3), manual: true }));
 });
+
+test('daily checklist: managers read and tick for their own shop only; cashiers and strangers cannot; the date must match the id', async () => {
+  const rec = (sid, date) => ({ storeId: sid, date, ticks: { late: { by: 'mgr1', byName: 'Manager 1', ts: 1 } }, updatedTs: 1 });
+  await assertSucceeds(getDoc(doc(as('mgr1'), 'checklists', '1_2026-12-10')));            // a day nobody has ticked yet
+  await assertSucceeds(setDoc(doc(as('mgr1'), 'checklists', '1_2026-12-10'), rec(1, '2026-12-10')));
+  await assertSucceeds(getDoc(doc(as('owner'), 'checklists', '1_2026-12-10')));
+  await assertSucceeds(setDoc(doc(as('owner'), 'checklists', '2_2026-12-10'), rec(2, '2026-12-10')));
+  await assertFails(setDoc(doc(as('mgr1'), 'checklists', '2_2026-12-10'), rec(2, '2026-12-10')));   // other shop
+  await assertFails(getDoc(doc(as('mgr2'), 'checklists', '1_2026-12-10')));
+  await assertFails(setDoc(doc(as('cash1'), 'checklists', '1_2026-12-11'), rec(1, '2026-12-11'))); // cashier
+  await assertFails(getDoc(doc(as('cash1'), 'checklists', '1_2026-12-10')));
+  await assertFails(setDoc(doc(as('mgr1'), 'checklists', '1_2026-12-12'), rec(1, '2026-12-11')));   // id and date disagree
+  await assertFails(setDoc(doc(as('mgr1'), 'checklists', '1_2026-12-11'), rec(2, '2026-12-11')));   // wrong shop inside
+  await assertFails(deleteDoc(doc(as('mgr1'), 'checklists', '1_2026-12-10')));
+  await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), 'checklists', '1_2026-12-10')));
+});

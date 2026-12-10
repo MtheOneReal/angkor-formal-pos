@@ -20,12 +20,13 @@ import Settings from './screens/Settings.jsx';
 import Expenses from './screens/Expenses.jsx';
 import Attendance from './screens/Attendance.jsx';
 import Payroll from './screens/Payroll.jsx';
+import Checklist from './screens/Checklist.jsx';
 
 const NAV = [
-  ['register', 'pos.sell', '🧾'], ['inventory', 'stock.view', '📦'], ['bestsellers', 'rank.view', '🏆'], ['jobs', 'pos.sell', '✂️'], ['transfers', 'transfer.request', '🔁'],
+  ['register', 'pos.sell', '🧾'], ['inventory', 'stock.view', '📦'], ['bestsellers', 'rank.view', '🏆'], ['jobs', 'pos.sell', '✂️'], ['checklist', 'checklist.use', '✅'], ['transfers', 'transfer.request', '🔁'],
   ['sales', 'sales.view', '📄'], ['customers', 'customers.manage', '👥'], ['expenses', 'expenses.manage', '💸'], ['attendance', 'attendance.use', '🕘'], ['payroll', 'payroll.view', '💰'], ['report', 'report.view', '📈'], ['capital', 'capital.view', '🤝'], ['dashboard', 'dashboard.view', '📊'], ['settings', 'users.manage', '⚙️'],
 ];
-const SCREENS = { bestsellers: Restock, register: Register, inventory: Inventory, account: Account, jobs: Jobs, report: Report, capital: Capital, transfers: Transfers, sales: Sales, customers: Customers, dashboard: Dashboard, settings: Settings, expenses: Expenses, attendance: Attendance, payroll: Payroll };
+const SCREENS = { bestsellers: Restock, register: Register, inventory: Inventory, account: Account, jobs: Jobs, checklist: Checklist, report: Report, capital: Capital, transfers: Transfers, sales: Sales, customers: Customers, dashboard: Dashboard, settings: Settings, expenses: Expenses, attendance: Attendance, payroll: Payroll };
 
 function BgSync({ dark }) { useEffect(() => { document.documentElement.classList.toggle('bg-dark', dark); return () => document.documentElement.classList.remove('bg-dark'); }, [dark]); return null; }
 
@@ -167,7 +168,7 @@ export default function App() {
 
   if (me.role === 'owner' && me.stores.length === 0) return <FinishSetup onDone={load} />;
   const inWh = me.stores.find((s) => s.id === me.store_id)?.kind === 'warehouse';
-  const SHOP_ONLY = ['bestsellers', 'register', 'jobs', 'sales', 'customers', 'expenses', 'attendance'];
+  const SHOP_ONLY = ['bestsellers', 'register', 'jobs', 'checklist', 'sales', 'customers', 'expenses', 'attendance'];
   const allowed = NAV.filter(([k, p]) => me.perms.includes(p) && !(k === 'report' && me.perms.includes('dashboard.view')) && !(inWh && SHOP_ONLY.includes(k)) && !(k === 'settings' && !me.perms.includes('settings.manage') && !me.perms.includes('users.manage')));
   const first = allowed[0]?.[0] || 'register';
   const cur = (allowed.find(([k]) => k === route) || route === 'account') ? route : first;

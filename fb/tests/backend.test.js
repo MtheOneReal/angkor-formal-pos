@@ -690,3 +690,33 @@ test('a cashier changes their own PIN after entering the old one', async () => {
   await fails(api.post('/auth/pin-login', { store_id: 1, user_id: c.id, pin: '123456' }), 'BAD_LOGIN');
   await api.post('/auth/pin-login', { store_id: 1, user_id: c.id, pin: '654321' });
 });
+
+test('daily checklist: manager ticks tasks, sees late alterations, owner sets tasks and Telegram group', async () => {
+  const { api, A, mgr, d } = await setup();
+  const item = await api.get(`/items/code/${d.skus[0]}?store_id=1`);
+  await api.post('/stock/in', { store_id: 1, lines: [{ item_id: item.id, qty: 5 }], reference: 'c' });
+  await api.post('/shifts/open', { store_id: 1, open_usd: 0, open_khr: 0 });
+  // a deposit sale with an alteration whose pickup date is already past (the fake clock is 2026-10-21)
+  await api.post('/sales', { store_id: 1, lines: [{ item_id: item.id, qty: 1, entry: 'scan' }], deposit: true, alteration: true, alteration_note: 'Hem', due_date: '2026-10-18', customer_name: 'Sok', customer_phone: '012', payments: [{ method: 'cash', currency: 'USD', amount: 5000 }] });
+  let c = await api.get('/checklist?store_id=1'); assert.equal(c.total, 6); assert.equal(c.done, 0); assert.equal(c.can_tick, true);
+  assert.equal(c.jobs.late.length, 1); assert.equal(c.jobs.late[0].days_late, 3); assert.equal(c.jobs.late[0].customer_name, 'Sok');
+  const r = await api.post('/checklist/tick', { store_id: 1, task_id: 'late', done: true }); assert.equal(r.done, 1);
+  await fails(api.post('/checklist/tick', { store_id: 1, task_id: 'nope', done: true }), 'BAD_INPUT');
+  c = await api.get('/checklist?store_id=1'); assert.equal(c.done, 1); assert.equal(c.ticks.late.byName, 'Vibol');
+  await api.post('/checklist/tick', { store_id: 1, task_id: 'late', done: false }); assert.equal((await api.get('/checklist?store_id=1')).done, 0);
+  const ov = await api.get('/checklist/overview'); assert.equal(ov.rows.length, 4); assert.equal(ov.rows.find((x) => x.store_id === 1).late, 1);
+  // owner settings
+  const cf = await api.get('/checklist/config'); assert.equal(cf.enabled, false); assert.equal(cf.tasks.length, 6);
+  await fails(api.post('/checklist/config', { enabled: true, chat_id: 'abc', tasks: cf.tasks }), 'BAD_INPUT');
+  await fails(api.post('/checklist/config', { enabled: false, chat_id: '', tasks: [] }), 'BAD_INPUT');
+  await api.post('/checklist/config', { enabled: true, chat_id: '-1001234567890', tasks: [...cf.tasks.slice(0, 2), { en: 'Count cash', km: '' }] });
+  const cf2 = await api.get('/checklist/config'); assert.equal(cf2.enabled, true); assert.equal(cf2.tasks.length, 3); assert.equal(cf2.chat_id, '-1001234567890');
+  assert.equal((await api.get('/checklist?store_id=1')).total, 3);
+  // a manager of shop 1 can tick for shop 1 only, and cannot change the settings
+  await A.signOut?.();
+  await api.post('/auth/login', { email: 'mgr@x.com', password: 'Mgr-pass-123' });
+  assert.equal((await api.get('/checklist?store_id=1')).total, 3);
+  await api.post('/checklist/tick', { store_id: 1, task_id: cf2.tasks[0].id, done: true });
+  await fails(api.get('/checklist?store_id=2'), 'FORBIDDEN'); await fails(api.post('/checklist/tick', { store_id: 2, task_id: cf2.tasks[0].id, done: true }), 'FORBIDDEN');
+  await fails(api.get('/checklist/config'), 'FORBIDDEN'); await fails(api.post('/checklist/config', { enabled: false, chat_id: '', tasks: cf2.tasks }), 'FORBIDDEN');
+});

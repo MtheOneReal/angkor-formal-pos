@@ -294,6 +294,14 @@ service cloud.firestore {
       allow update: if active() && inStore(resource.data.storeId) && request.resource.data.storeId == resource.data.storeId;
       allow delete: if testReset();
     }
+    // Daily manager checklist: one document per shop per day, id "<storeId>_<date>". Managers of that shop and owners only.
+    function sidOf(key) { return int(key.split('_')[0]); }
+    match /checklists/{key} {
+      allow read: if isLead() && inStore(sidOf(key));
+      allow create, update: if isLead() && inStore(sidOf(key)) && request.resource.data.storeId == sidOf(key) && key == string(sidOf(key)) + '_' + request.resource.data.date;
+      allow delete: if testReset();
+    }
+
     match /stocktakes/{id} {
       allow read: if leadOf(resource.data.storeId);
       allow create: if leadOf(request.resource.data.storeId) && request.resource.data.createdBy == request.auth.uid;

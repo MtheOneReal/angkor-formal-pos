@@ -52,6 +52,57 @@ export function createMore(B) {
     auditIn(wb, Number(j.storeId), 'alteration.update', 'alteration', id, { status }); await wb.commit().catch(wrap('Could not save')); return { ok: true };
   }
 
+  // ---------- daily manager checklist ----------
+  const DEFAULT_TASKS = [
+    { id: 'late', en: 'Check late alterations and call those customers', km: 'ពិនិត្យការកែដែលយឺត ហើយទូរស័ព្ទប្រាប់អតិថិជន' },
+    { id: 'send', en: 'Send new alteration orders to the tailor', km: 'ផ្ញើអាវដែលត្រូវកែថ្មីៗទៅជាងកែ' },
+    { id: 'back', en: 'Collect finished alterations from the tailor and check them', km: 'ទទួលអាវដែលកែរួចពីជាង ហើយពិនិត្យគុណភាព' },
+    { id: 'call', en: 'Call customers whose alteration is ready', km: 'ទូរស័ព្ទប្រាប់អតិថិជនដែលអាវរួចរាល់' },
+    { id: 'status', en: 'Update every alteration status in the app', km: 'ប្តូរស្ថានភាពការកែទាំងអស់ក្នុងប្រព័ន្ធ' },
+    { id: 'tomorrow', en: 'Prepare items for tomorrow’s pickups', km: 'រៀបចំអាវសម្រាប់អតិថិជនមកយកថ្ងៃស្អែក' },
+  ];
+  async function checklistTasks() { const d = await getDoc(ref('settings', 'checklist')); const x = d.exists() ? d.data() : {}; return { x, tasks: Array.isArray(x.tasks) && x.tasks.length ? x.tasks : DEFAULT_TASKS }; }
+  const dayNo = (iso) => Math.round(Date.parse(`${iso}T00:00:00Z`) / 86400000);
+  async function checklistJobs(storeId, today) {
+    const open = (await list('alterations', where('storeId', '==', storeId))).filter((j) => j.status !== 'collected');
+    const row = (j) => ({ id: j.id, receipt_no: j.receiptNo, customer_name: j.customerName, customer_phone: j.customerPhone, summary: j.summary, notes: j.notes || '', due_date: j.dueDate || null, status: j.status, days_late: j.dueDate && j.dueDate < today ? dayNo(today) - dayNo(j.dueDate) : 0 });
+    const rows = open.map(row);
+    return { open: rows.length, late: rows.filter((j) => j.days_late > 0).sort((a, b) => b.days_late - a.days_late), today: rows.filter((j) => j.due_date === today), ready: rows.filter((j) => j.status === 'ready') };
+  }
+  async function checklistGet(q) {
+    need('checklist.use'); const storeId = assertStore(q.store_id); const today = dateOf(now()); const date = ymd(q.date);
+    if (date > today) throw bad('BAD_INPUT', 'That day has not come yet.');
+    const { tasks } = await checklistTasks(); const d = await getDoc(ref('checklists', `${storeId}_${date}`)); const ticks = d.exists() ? d.data().ticks || {} : {};
+    const done = tasks.filter((t) => ticks[t.id]).length;
+    return { date, store_id: storeId, can_tick: date === today, tasks, ticks, done, total: tasks.length, jobs: await checklistJobs(storeId, today) };
+  }
+  async function checklistTick(b) {
+    need('checklist.use'); const storeId = assertStore(b.store_id); const date = dateOf(now());
+    const { tasks } = await checklistTasks(); if (!tasks.some((t) => t.id === b.task_id)) throw bad('BAD_INPUT', 'Unknown task.');
+    const id = `${storeId}_${date}`; const d = await getDoc(ref('checklists', id)); const ticks = { ...(d.exists() ? d.data().ticks || {} : {}) };
+    if (b.done) ticks[b.task_id] = { by: S().uid, byName: S().user.name, ts: now() }; else delete ticks[b.task_id];
+    await setDoc(ref('checklists', id), { storeId, date, ticks, updatedTs: now() }).catch(wrap('Could not save'));
+    return { ok: true, done: tasks.filter((t) => ticks[t.id]).length, total: tasks.length };
+  }
+  // Owner view: every shop's progress today, and how many alterations are late.
+  async function checklistOverview() {
+    need('checklist.use'); const today = dateOf(now()); const { tasks } = await checklistTasks(); const stores = (await B.loadStores()).filter((s) => S().stores.includes(Number(s.id)) && s.kind !== 'warehouse' && s.active !== false);
+    const rows = [];
+    for (const s of stores) { const d = await getDoc(ref('checklists', `${s.id}_${today}`)); const ticks = d.exists() ? d.data().ticks || {} : {}; const j = await checklistJobs(Number(s.id), today); rows.push({ store_id: Number(s.id), name: s.name, done: tasks.filter((t) => ticks[t.id]).length, total: tasks.length, late: j.late.length, today: j.today.length, ready: j.ready.length }); }
+    return { date: today, rows };
+  }
+  async function checklistConfigGet() { need('settings.manage'); const { x, tasks } = await checklistTasks(); return { enabled: !!x.enabled, chat_id: x.chatId || '', tasks }; }
+  async function checklistConfigSave(b) {
+    need('settings.manage'); const chat = String(b.chat_id || '').trim();
+    if (b.enabled && !/^-?\d{5,20}$/.test(chat)) throw bad('BAD_INPUT', 'The group ID is a number, usually starting with a minus sign, like -1001234567890.');
+    const tasks = (Array.isArray(b.tasks) ? b.tasks : []).map((t, i) => ({ id: String(t.id || `t${Date.now().toString(36)}${i}`).replace(/[^a-z0-9_-]/gi, '').slice(0, 20) || `t${i}`, en: txt(t.en, 120).trim(), km: txt(t.km, 160).trim() })).filter((t) => t.en || t.km);
+    if (!tasks.length) throw bad('BAD_INPUT', 'Keep at least one task.'); if (tasks.length > 15) throw bad('BAD_INPUT', 'Up to 15 tasks.');
+    if (new Set(tasks.map((t) => t.id)).size !== tasks.length) throw bad('BAD_INPUT', 'Two tasks share an id.');
+    for (const t of tasks) if (!t.en) t.en = t.km;
+    await setDoc(ref('settings', 'checklist'), { enabled: !!b.enabled, chatId: chat, tasks, ts: now(), setBy: S().uid }); return { ok: true };
+  }
+  async function checklistTest() { need('settings.manage'); const a = B.deps.auth; if (!a || !a.call) throw bad('NOT_AVAILABLE', 'Not available in this mode.'); return await a.call('checklistTest', {}); }
+
   // ---------- shareholder / owner monthly report ----------
   // ---------- owner overview extras: where the shop money went, and what customers still owe ----------
   async function reportExtras(q) {
@@ -337,6 +388,12 @@ export function createMore(B) {
     if (method === 'POST' && (m = path.match(/^\/lists\/(brands|types|colours)\/([^/]+)$/))) return listSave(m[1], m[2], b);
     if (method === 'GET' && path === '/balances') return balancesList(q);
     if (method === 'POST' && (m = path.match(/^\/balances\/([^/]+)\/collect$/))) return collect(m[1], b);
+    if (method === 'GET' && path === '/checklist') return checklistGet(q);
+    if (method === 'POST' && path === '/checklist/tick') return checklistTick(b);
+    if (method === 'GET' && path === '/checklist/overview') return checklistOverview();
+    if (method === 'GET' && path === '/checklist/config') return checklistConfigGet();
+    if (method === 'POST' && path === '/checklist/config') return checklistConfigSave(b);
+    if (method === 'POST' && path === '/checklist/test') return checklistTest();
     if (method === 'GET' && path === '/alterations') return jobsList(q);
     if (method === 'POST' && (m = path.match(/^\/alterations\/([^/]+)$/))) return jobUpdate(m[1], b);
     if (method === 'GET' && path === '/report/extras') return reportExtras(q);
