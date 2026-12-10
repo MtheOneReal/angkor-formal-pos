@@ -170,7 +170,7 @@ export default function App() {
   const inWh = me.stores.find((s) => s.id === me.store_id)?.kind === 'warehouse';
   const SHOP_ONLY = ['bestsellers', 'register', 'jobs', 'checklist', 'sales', 'customers', 'expenses', 'attendance'];
   const allowed = NAV.filter(([k, p]) => me.perms.includes(p) && !(k === 'report' && me.perms.includes('dashboard.view')) && !(inWh && SHOP_ONLY.includes(k)) && !(k === 'settings' && !me.perms.includes('settings.manage') && !me.perms.includes('users.manage')));
-  const first = allowed[0]?.[0] || 'register';
+  const first = allowed[0]?.[0] || 'register'; const home = allowed.some(([k]) => k === 'register') ? 'register' : first;
   const cur = (allowed.find(([k]) => k === route) || route === 'account') ? route : first;
   const Screen = SCREENS[cur];
   const effTheme = theme === 'dark' ? 'dark' : theme === 'light' ? 'ivory' : (me.role === 'cashier' ? 'ivory' : 'dark');
@@ -188,7 +188,7 @@ export default function App() {
         {me.demo && <div className="banner">{t('demo_banner')}</div>}
         <div className="shell" style={{ flex: 1, minHeight: 0 }}>
           <aside className="side">
-            <img className="logo" src={`./brand/angkor-formal-logo-${effTheme === 'dark' ? 'gold' : 'bronze'}.svg`} alt="Angkor Formal" />
+            <img className="logo" src={`./brand/angkor-formal-logo-${effTheme === 'dark' ? 'gold' : 'bronze'}.svg`} alt="Angkor Formal" role="link" tabIndex={0} title="Register" style={{ cursor: 'pointer' }} onClick={() => go(home)} onKeyDown={(e) => { if (e.key === 'Enter') go(home); }} />
             {allowed.map(([k, , ic]) => <button key={k} className={`nav ${cur === k ? 'on' : ''}`} onClick={() => go(k)}><span>{ic}</span>{t(k)}</button>)}
             <div style={{ flex: 1 }} />
             <button className={`nav ${cur === 'account' ? 'on' : ''}`} onClick={() => go('account')} style={{ fontSize: 13 }}>👤 {me.name} · {me.role}</button>
