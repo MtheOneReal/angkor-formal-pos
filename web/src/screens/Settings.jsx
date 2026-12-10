@@ -262,10 +262,10 @@ function ChecklistSettings() {
       <p className="muted small">Managers tick these tasks in the app every day (menu: ✅ Daily tasks). The server posts to ONE Telegram group: at 8:00 AM the late alterations of every shop plus today’s task list, and at 7:00 PM a reminder if any shop has not ticked everything yet (nothing is sent when all shops are done).</p>
       <label style={{ display: 'flex', gap: 10, alignItems: 'center', textTransform: 'none', fontSize: 15, color: 'var(--text)' }}><input type="checkbox" checked={f.enabled} onChange={(e) => setF({ ...f, enabled: e.target.checked })} style={{ width: 22, height: 22, minHeight: 0 }} /><b>Send to the managers’ group every day</b></label>
       <label>Managers’ Telegram group ID</label><input inputMode="numeric" value={f.chat_id} onChange={(e) => setF({ ...f, chat_id: e.target.value })} placeholder="e.g. -1001234567890" />
-      <label>Tasks (English / Khmer)</label>
+      <label>Tasks (Khmer)</label>
       {f.tasks.map((t, i) => <div key={t.id} className="row" style={{ marginBottom: 8, alignItems: 'flex-start' }}>
         <span className="muted" style={{ width: 22, paddingTop: 12 }}>{i + 1}.</span>
-        <div className="grow"><input value={t.en} onChange={(e) => setTask(i, 'en', e.target.value)} placeholder="English" /><input style={{ marginTop: 6 }} value={t.km} onChange={(e) => setTask(i, 'km', e.target.value)} placeholder="ខ្មែរ" /></div>
+        <div className="grow"><input value={t.km || ''} onChange={(e) => setTask(i, 'km', e.target.value)} placeholder="ខ្មែរ" /></div>
         <button className="btn" style={{ minHeight: 44 }} disabled={f.tasks.length < 2} onClick={() => setF({ ...f, tasks: f.tasks.filter((_, j) => j !== i) })} title="Remove this task from the list">✕</button>
       </div>)}
       <button className="btn" disabled={f.tasks.length >= 15} onClick={() => setF({ ...f, tasks: [...f.tasks, { id: `t${Date.now().toString(36)}`, en: '', km: '' }] })}>+ Add a task</button>

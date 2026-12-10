@@ -101,7 +101,7 @@ export function createMore(B) {
     const tasks = (Array.isArray(b.tasks) ? b.tasks : []).map((t, i) => ({ id: String(t.id || `t${Date.now().toString(36)}${i}`).replace(/[^a-z0-9_-]/gi, '').slice(0, 20) || `t${i}`, en: txt(t.en, 120).trim(), km: txt(t.km, 160).trim() })).filter((t) => t.en || t.km);
     if (!tasks.length) throw bad('BAD_INPUT', 'Keep at least one task.'); if (tasks.length > 15) throw bad('BAD_INPUT', 'Up to 15 tasks.');
     if (new Set(tasks.map((t) => t.id)).size !== tasks.length) throw bad('BAD_INPUT', 'Two tasks share an id.');
-    for (const t of tasks) if (!t.en) t.en = t.km;
+    for (const t of tasks) { if (!t.km) t.km = t.en; if (!t.en) t.en = t.km; }
     await setDoc(ref('settings', 'checklist'), { enabled: !!b.enabled, chatId: chat, tasks, ts: now(), setBy: S().uid }); return { ok: true };
   }
   async function checklistTest() { need('settings.manage'); const a = B.deps.auth; if (!a || !a.call) throw bad('NOT_AVAILABLE', 'Not available in this mode.'); return await a.call('checklistTest', {}); }

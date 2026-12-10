@@ -41,7 +41,7 @@ export default function Checklist() {
       {d && <div className="card" style={{ marginBottom: 12 }}>
         <div className="row between" style={{ marginBottom: 8 }}><b>{finished ? L('All done 🎉', 'រួចរាល់ទាំងអស់ 🎉') : L('Tick each task when it is done', 'ធីកពេលធ្វើរួចម្តងមួយៗ')}</b><span className="num"><b>{d.done}</b>/{d.total}</span></div>
         <div style={{ height: 10, background: 'var(--surface2)', borderRadius: 6, overflow: 'hidden', marginBottom: 12 }}><div style={{ width: `${pct}%`, height: '100%', background: finished ? 'var(--ok)' : 'var(--accent)', transition: 'width .25s' }} /></div>
-        {d.tasks.map((t, i) => { const k = d.ticks[t.id]; const label = km ? (t.km || t.en) : (t.en || t.km);
+        {d.tasks.map((t, i) => { const k = d.ticks[t.id]; const label = t.km || t.en;
           return <button key={t.id} onClick={() => tick(t)} disabled={!d.can_tick || busy === t.id} aria-pressed={!!k}
             style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%', textAlign: 'left', minHeight: 56, padding: '10px 12px', marginBottom: 8, borderRadius: 12, border: `1px solid ${k ? 'var(--ok)' : 'var(--line)'}`, background: k ? 'color-mix(in srgb, var(--ok) 10%, var(--surface))' : 'var(--surface)' }}>
             <span style={{ flex: 'none', width: 28, height: 28, borderRadius: 8, border: `2px solid ${k ? 'var(--ok)' : 'var(--muted)'}`, background: k ? 'var(--ok)' : 'transparent', color: '#fff', display: 'grid', placeItems: 'center', fontWeight: 700 }}>{k ? '✓' : ''}</span>
