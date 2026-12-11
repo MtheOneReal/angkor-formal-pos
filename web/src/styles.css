@@ -324,3 +324,18 @@ body { min-height:100vh; min-height:100dvh; }
 .theme-dark .nav.on .ico { background:hsl(var(--h, 210) 70% 78%); color:hsl(var(--h, 210) 70% 16%); }
 @media (max-height:900px) and (min-width:861px) { .nav { padding:4px 14px 4px 5px; } .nav .ico { width:30px; height:30px; } .nav .ico svg { width:17px; height:17px; } }
 @media (min-width:861px) and (max-height:700px) { .nav { padding:3px 12px 3px 4px; } .nav .ico { width:26px; height:26px; } .nav .ico svg { width:15px; height:15px; } }
+
+/* tab chips with a small round icon */
+.chip.tab { display:inline-flex; align-items:center; gap:8px; padding-left:6px; }
+.ico.mini { flex:none; width:26px; height:26px; border-radius:50%; display:grid; place-items:center; background:hsl(var(--h, 210) 80% 80%); color:hsl(var(--h, 210) 75% 22%); }
+.ico.mini svg { width:15px; height:15px; }
+.theme-dark .ico.mini { background:hsl(var(--h, 210) 45% 30%); color:hsl(var(--h, 210) 85% 86%); }
+.chip.tab.on .ico.mini { background:hsl(var(--h, 210) 65% 24%); color:hsl(var(--h, 210) 90% 88%); }
+.theme-dark .chip.tab.on .ico.mini { background:hsl(var(--h, 210) 70% 78%); color:hsl(var(--h, 210) 70% 16%); }
+/* phone bottom menu */
+.bottomnav button { display:flex; flex-direction:column; align-items:center; gap:3px; }
+.bottomnav .ico { width:32px; height:32px; border-radius:50%; display:grid; place-items:center; background:hsl(var(--h, 210) 80% 80%); color:hsl(var(--h, 210) 75% 22%); }
+.bottomnav .ico svg { width:18px; height:18px; }
+.theme-dark .bottomnav .ico { background:hsl(var(--h, 210) 45% 30%); color:hsl(var(--h, 210) 85% 86%); }
+.bottomnav button.on .ico { background:hsl(var(--h, 210) 65% 24%); color:hsl(var(--h, 210) 90% 88%); }
+.theme-dark .bottomnav button.on .ico { background:hsl(var(--h, 210) 70% 78%); color:hsl(var(--h, 210) 70% 16%); }

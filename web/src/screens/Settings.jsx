@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../api.js';
-import { useApp, useT, Modal, useToast, Choice } from '../ui.jsx';
+import { useApp, useT, Modal, useToast, Choice, MiniIcon } from '../ui.jsx';
 import { dt } from '../format.js';
 import { SOCIALS, SocialIcon } from '../socials.jsx';
 import PhoneDrop from './PhoneDrop.jsx';
@@ -19,7 +19,7 @@ export default function Settings() {
     <div>
       <h1>{t('settings')}</h1>
       <div className="tabs" style={{ margin: '12px 0' }}>
-        {[['stores', 'Stores & rules'], ['users', 'Staff'], ['rate', 'Exchange rate'], ['categories', 'Expense categories'], ['audit', 'Activity log'], ...(owner ? [['telegram', '✈️ Telegram'], ['checklist', '✅ Daily checklist']] : []), ...(sup ? [['backup', '💾 Recovery & backup'], ['reset', '🧪 Test reset']] : [])].map(([k, l]) => <button key={k} className={`chip ${tab === k ? 'on' : ''}`} onClick={() => setTab(k)}>{l}</button>)}
+        {[['stores', 'Stores & rules'], ['users', 'Staff'], ['rate', 'Exchange rate'], ['categories', 'Expense categories'], ['audit', 'Activity log'], ...(owner ? [['telegram', 'Telegram'], ['checklist', 'Daily checklist']] : []), ...(sup ? [['backup', 'Recovery & backup'], ['reset', 'Test reset']] : [])].map(([k, l], i) => <button key={k} className={`chip tab ${tab === k ? 'on' : ''}`} onClick={() => setTab(k)}><MiniIcon k={{ stores: 'store', users: 'customers', rate: 'transfers', categories: 'tag', audit: 'history', telegram: 'telegram', checklist: 'checklist', backup: 'backup', reset: 'test' }[k]} h={(i * 47 + 210) % 360} />{l}</button>)}
       </div>
       {tab === 'stores' && owner && <Stores />}{tab === 'users' && <Users />}{tab === 'rate' && <Rate />}{tab === 'categories' && owner && <Categories />}{tab === 'audit' && <Audit />}{tab === 'telegram' && owner && <Telegram />}{tab === 'checklist' && owner && <ChecklistSettings />}{tab === 'backup' && sup && <Backup />}{tab === 'reset' && sup && <TestReset />}
     </div>

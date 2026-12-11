@@ -134,9 +134,22 @@ const NAV_PATHS = {
   settings: 'M4 6h10 M18 6h2 M4 12h4 M12 12h8 M4 18h12 M16 4v4 M10 10v4 M18 16v4',
   account: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M4 21a8 8 0 0 1 16 0',
   logout: 'M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4 M16 8l4 4-4 4 M20 12H9',
+  search: 'M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16z M21 21l-4.3-4.3',
+  catalogue: 'M8 3l-5 3 2 4 3-1v12h8V9l3 1 2-4-5-3a4 4 0 0 1-8 0z',
+  telegram: 'M22 2L11 13 M22 2l-7 20-4-9-9-4z',
+  backup: 'M7 18a4 4 0 0 1-.5-8A6 6 0 0 1 18 9a4 4 0 0 1 0 9 M12 11v6 M9 14l3 3 3-3',
+  test: 'M9 3h6 M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3',
+  store: 'M4 9l1-5h14l1 5 M4 9v11h16V9 M4 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 4 0',
+  tag: 'M3 12V4h8l10 10-8 8z M7.5 8v.01',
+  history: 'M3 12a9 9 0 1 0 3-6.7 M3 4v5h5 M12 8v5l3 2',
 };
 export function NavIcon({ k, fallback }) {
   const d = NAV_PATHS[k];
   if (!d) return <span>{fallback}</span>;
   return <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>;
+}
+
+// Small round line icon placed in front of a tab label.
+export function MiniIcon({ k, h = 210 }) {
+  return <span className="ico mini" style={{ '--h': h }}><NavIcon k={k} /></span>;
 }

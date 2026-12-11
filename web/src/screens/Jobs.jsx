@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { api, qs } from '../api.js';
-import { useApp, useT, Modal, useToast } from '../ui.jsx';
+import { useApp, useT, Modal, useToast, MiniIcon } from '../ui.jsx';
 import { usd, riel, toRiel, todayISO } from '../format.js';
 
 const COLS = [['received', 'Received', 'ទទួលហើយ'], ['in_progress', 'Being altered', 'កំពុងកែ'], ['ready', 'Ready to collect', 'រួចរាល់'], ['collected', 'Collected', 'បានយក']];
@@ -17,8 +17,8 @@ export default function Jobs() {
     <div>
       <h1>{t('jobs')}</h1>
       <div className="tabs" style={{ marginTop: 12 }}>
-        <button className={`chip ${tab === 'jobs' ? 'on' : ''}`} onClick={() => setTab('jobs')}>✂️ {km ? 'ការកែទំហំ' : 'Alterations'} ({jobs.filter((j) => j.status !== 'collected').length})</button>
-        <button className={`chip ${tab === 'bal' ? 'on' : ''}`} onClick={() => setTab('bal')}>💵 {km ? 'ប្រាក់នៅខ្វះ' : 'Balances to collect'} ({bal.length})</button>
+        <button className={`chip tab ${tab === 'jobs' ? 'on' : ''}`} onClick={() => setTab('jobs')}><MiniIcon k="jobs" h={330} />{km ? 'ការកែទំហំ' : 'Alterations'} ({jobs.filter((j) => j.status !== 'collected').length})</button>
+        <button className={`chip tab ${tab === 'bal' ? 'on' : ''}`} onClick={() => setTab('bal')}><MiniIcon k="payroll" h={140} />{km ? 'ប្រាក់នៅខ្វះ' : 'Balances to collect'} ({bal.length})</button>
       </div>
       {err && <div className="error">{err}</div>}
       {tab === 'jobs' && (

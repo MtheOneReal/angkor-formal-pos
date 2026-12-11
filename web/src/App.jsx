@@ -213,9 +213,9 @@ export default function App() {
           </main>
         </div>
         <nav className="bottomnav">
-          {allowed.map(([k, , ic]) => <button key={k} className={cur === k ? 'on' : ''} onClick={() => go(k)}><div style={{ fontSize: 20 }}>{ic}</div>{t(k)}</button>)}
-          <button className={cur === 'account' ? 'on' : ''} onClick={() => go('account')}><div style={{ fontSize: 20 }}>👤</div>{lang === 'km' ? 'គណនី' : 'Account'}</button>
-          <button onClick={logout}><div style={{ fontSize: 20 }}>⎋</div>{t('logout')}</button>
+          {allowed.map(([k, , ic], i) => <button key={k} className={cur === k ? 'on' : ''} onClick={() => go(k)}><span className="ico" style={{ '--h': (i * 47 + 210) % 360 }}><NavIcon k={k} fallback={ic} /></span>{t(k)}</button>)}
+          <button className={cur === 'account' ? 'on' : ''} onClick={() => go('account')}><span className="ico" style={{ '--h': 150 }}><NavIcon k="account" /></span>{lang === 'km' ? 'គណនី' : 'Account'}</button>
+          <button onClick={logout}><span className="ico" style={{ '--h': 20 }}><NavIcon k="logout" /></span>{t('logout')}</button>
         </nav>
         {locked && <LockScreen onUnlock={() => { idle.current = Date.now(); setLocked(false); }} onLogout={logout} />}
       </div>
