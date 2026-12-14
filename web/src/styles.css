@@ -339,3 +339,7 @@ body { min-height:100vh; min-height:100dvh; }
 .theme-dark .bottomnav .ico { background:hsl(var(--h, 210) 45% 30%); color:hsl(var(--h, 210) 85% 86%); }
 .bottomnav button.on .ico { background:hsl(var(--h, 210) 65% 24%); color:hsl(var(--h, 210) 90% 88%); }
 .theme-dark .bottomnav button.on .ico { background:hsl(var(--h, 210) 70% 78%); color:hsl(var(--h, 210) 70% 16%); }
+
+/* + button on product cards: never squeezed by a long price */
+.pcard .padd { flex:none; width:36px; min-width:36px; height:36px; aspect-ratio:1/1; }
+.pcard .pfoot { gap:10px; } .pcard .pfoot .num { white-space:nowrap; } .pcard .pfoot > span { min-width:0; }
