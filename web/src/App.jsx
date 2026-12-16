@@ -136,7 +136,7 @@ function LockScreen({ onUnlock, onLogout }) {
 }
 
 // Phone menu: 4 main pages + a "More" arrow that opens every page in a sheet.
-const PRIMARY = ['register', 'inventory', 'jobs', 'sales', 'checklist', 'expenses', 'customers'];
+const PRIMARY = ['register', 'inventory', 'jobs', 'expenses', 'sales', 'checklist', 'customers'];
 function BottomNav({ allowed, cur, go, t, lang, logout }) {
   const [open, setOpen] = useState(false);
   const keys = allowed.map(([k]) => k);
