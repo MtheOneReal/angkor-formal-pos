@@ -12,9 +12,8 @@ function Donut({ parts, total }) {
   const R = 42; const C = 2 * Math.PI * R; let off = 0;
   return (
     <svg viewBox="0 0 110 110" width="170" height="170" role="img" aria-label="By category">
-      <defs>{parts.map((p) => <linearGradient key={p.category} id={`dg-${p.h}`} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor={`hsl(${p.h} 75% 55%)`} /><stop offset="1" stopColor={`hsl(${(p.h + 55) % 360} 85% 58%)`} /></linearGradient>)}</defs>
       <circle cx="55" cy="55" r={R} fill="none" stroke="var(--surface2)" strokeWidth="14" />
-      {total > 0 && parts.map((p) => { const len = (p.cents / total) * C; const el = <circle key={p.category} cx="55" cy="55" r={R} fill="none" stroke={`url(#dg-${p.h})`} strokeWidth="14" strokeDasharray={`${Math.max(len - 1.5, 0)} ${C}`} strokeDashoffset={-off} transform="rotate(-90 55 55)" />; off += len; return el; })}
+      {total > 0 && parts.map((p) => { const len = (p.cents / total) * C; const el = <circle key={p.category} cx="55" cy="55" r={R} fill="none" stroke={`hsl(${p.h} 65% 52%)`} strokeWidth="14" strokeDasharray={`${Math.max(len - 1.5, 0)} ${C}`} strokeDashoffset={-off} transform="rotate(-90 55 55)" />; off += len; return el; })}
     </svg>
   );
 }
@@ -74,7 +73,7 @@ export default function Expenses() {
                   {byCat.map((c) => { const pct = total ? (c.cents / total) * 100 : 0; return (
                     <div className="xp-bar" key={c.category}>
                       <span className="ico" style={{ '--h': c.h }}><NavIcon k={iconFor(c.category)} /></span>
-                      <div className="xp-barbody"><div className="xp-barline"><b>{c.category}</b><span className="num">{usd(c.cents)}</span></div><div className="xp-track"><i style={{ width: `${Math.max(pct, 2)}%`, background: `linear-gradient(90deg, hsl(${c.h} 75% 55%), hsl(${(c.h + 55) % 360} 85% 58%))` }} /></div></div>
+                      <div className="xp-barbody"><div className="xp-barline"><b>{c.category}</b><span className="num">{usd(c.cents)}</span></div><div className="xp-track"><i style={{ width: `${Math.max(pct, 2)}%`, background: `hsl(${c.h} 65% 52%)` }} /></div></div>
                       <span className="muted small xp-pct">{Math.round(pct)}%</span>
                     </div>); })}
                 </div>
