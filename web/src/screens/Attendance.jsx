@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { api, qs } from '../api.js';
-import { useApp, useT, useToast, Modal, Choice } from '../ui.jsx';
+import { useApp, useT, useToast, Modal, Choice, BI } from '../ui.jsx';
 import { todayISO, usd } from '../format.js';
 import { ShopQR, ClockInFlow } from './AttendanceScan.jsx';
 import PhoneDrop from './PhoneDrop.jsx';
@@ -19,7 +19,7 @@ function Mine() {
     <div className="card" style={{ maxWidth: 460 }}>
       <h3>My attendance — {m.date}</h3>
       <p className="muted">Your work starts at {hhmm(m.my_start_minutes ?? m.work_start_minutes)}{m.my_end_minutes != null ? ` and ends at ${hhmm(m.my_end_minutes)}` : ''}{m.late_grace_minutes ? ` (${m.late_grace_minutes} min allowed)` : ''}.</p>
-      {!r && <button className="btn primary big" style={{ width: '100%' }} disabled={busy} onClick={() => setScan(true)}>📷 Clock in</button>}
+      {!r && <button className="btn primary big" style={{ width: '100%' }} disabled={busy} onClick={() => setScan(true)}><BI k="camera" h={150} /> Clock in</button>}
       {r && <>
         <p>Arrived at <b>{clock(r.in_ts)}</b> {r.late_minutes > 0 && <span className={`badge ${r.excused ? 'ok' : 'out'}`}>{r.excused ? 'late (excused)' : `late ${r.late_minutes} min`}</span>}</p>
         {r.out_ts ? <p>Left at <b>{clock(r.out_ts)}</b> {r.left_early_minutes > 0 && <span className="badge low">left {r.left_early_minutes} min early</span>}</p> : <button className="btn primary big" style={{ width: '100%' }} disabled={busy} onClick={() => act('clock-out')}>Clock out</button>}
@@ -69,7 +69,7 @@ function Team() {
         {!all && me.role === 'owner' && cs && <div className="card" style={{ marginBottom: 12 }}><h3>Clock-in checks for this shop</h3>
           <p className="muted small" style={{ margin: '4px 0 8px' }}>Staff always take a live selfie to clock in. These checks also confirm they are at the shop.</p>
           <div className="row wrap" style={{ gap: 8 }}>
-            <button className="btn" onClick={here}>📍 {cs.geo ? 'Update shop location (use at the shop)' : 'Set shop location (use at the shop)'}</button>
+            <button className="btn" onClick={here}><BI k="pin" h={350} /> {cs.geo ? 'Update shop location (use at the shop)' : 'Set shop location (use at the shop)'}</button>
             <label className="small muted">Allowed distance (m)</label><input type="number" min="30" max="2000" value={rad} onChange={(e) => setRad(e.target.value)} style={{ width: 90 }} />
             {cs.geo && <><button className="btn" onClick={() => saveCs({ radius: Number(rad) })}>Save distance</button><button className="btn" onClick={() => saveCs({ clear_location: true })}>Turn location check off</button></>}</div>
           <p className="small" style={{ margin: '8px 0 0' }}>{cs.geo ? `✅ Staff must be within ${cs.geo.radius} m of the shop.` : 'Location check is off.'}</p>

@@ -498,3 +498,28 @@ body { min-height:100vh; min-height:100dvh; }
 .xp-savebar .xp-save { background:linear-gradient(135deg,#C9553A,#E08A3A 50%,#E9B94E); color:#fff; }
 .chip.withico { display:inline-flex; align-items:center; gap:6px; padding-left:6px; }
 .chip.withico .ico.mini { width:24px; height:24px; flex:none; } .chip.withico .ico.mini svg { width:14px; height:14px; }
+
+/* ===== Gradient on every button + small gradient icon circles inside buttons ===== */
+.btn:not(.primary), .chip:not(.on):not(.disabled) {
+  border:1.5px solid transparent;
+  background:
+    linear-gradient(135deg, color-mix(in srgb, #E9A36B 7%, var(--surface)), color-mix(in srgb, #6FA3E8 7%, var(--surface))) padding-box,
+    linear-gradient(135deg, #E3AE8C, #E7D08F 50%, #A5C3EC) border-box;
+}
+.btn.danger { border-color:transparent; color:var(--bad);
+  background: linear-gradient(135deg, color-mix(in srgb, #E5603C 9%, var(--surface)), color-mix(in srgb, #C2308A 7%, var(--surface))) padding-box, linear-gradient(135deg,#E5603C,#C2308A) border-box; }
+.btn:not(.primary):hover, .chip:not(.on):hover { filter:brightness(.97); border-color:transparent; }
+.btn:has(.bico), .chip:has(.bico) { display:inline-flex; align-items:center; justify-content:center; gap:8px; }
+.bico { display:inline-flex; align-items:center; justify-content:center; width:24px; height:24px; flex:none; border-radius:50%; color:#2b2118;
+  background:linear-gradient(135deg, hsl(var(--h,35) 88% 80%), hsl(calc(var(--h,35) + 50) 90% 74%)); }
+.bico svg { width:14px; height:14px; }
+.btn.primary .bico { background:rgba(255,255,255,.28); color:#fff; }
+.theme-dark .bico { background:linear-gradient(135deg, hsl(var(--h,35) 50% 32%), hsl(calc(var(--h,35) + 50) 55% 26%)); color:#fff; }
+/* Register top row on phones: one line - scan box + scan button; no keyboard toggle */
+@media (max-width:860px) {
+  .pos .left > .row:first-child { flex-wrap:nowrap; gap:8px; align-items:center; }
+  .pos .left > .row:first-child .scanbox { min-width:0; flex:1 1 auto; }
+  .pos .left > .row:first-child .btn { flex:none; padding:8px; min-height:44px; }
+  .pos .left > .row:first-child .scanlbl { display:none; }
+  .pos .left > .row:first-child .kbtoggle { display:none; }
+}

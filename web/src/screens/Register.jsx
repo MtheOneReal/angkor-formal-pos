@@ -3,7 +3,8 @@ import { SOCIALS, SocialIcon } from '../socials.jsx';
 import { api, qs } from '../api.js';
 import GarmentArt from '../GarmentArt.jsx';
 import FilterBar, { useFilterConfig, passes } from './FilterBar.jsx';
-import { useApp, useT, Modal, PinPad, ManagerPin, useToast, useName, LevelBadge, Choice } from '../ui.jsx';
+import { FEATURES } from '../features.js';
+import { useApp, useT, Modal, PinPad, ManagerPin, useToast, useName, LevelBadge, Choice, BI } from '../ui.jsx';
 import { usd, riel, toRiel } from '../format.js';
 
 const BASE = (import.meta.env?.BASE_URL || '/');
@@ -260,6 +261,11 @@ export default function Register() {
   const [shiftErr, setShiftErr] = useState('');
   const loadShift = useCallback(async () => { try { setShiftErr(''); setShift(await api.get(`/shifts/current${qs({ store_id: store.id })}`)); } catch (e) { setShiftErr(e.message || 'Could not load.'); } }, [store.id]);
   useEffect(() => { loadShift(); }, [loadShift]);
+  // With shifts switched off, a zero-cash shift is opened quietly so selling keeps working and nobody has to count the drawer.
+  useEffect(() => {
+    if (FEATURES.shifts || shift !== null) return;
+    api.post('/shifts/open', { store_id: store.id, open_usd: 0, open_khr: 0 }).then(loadShift).catch((e) => setShiftErr(e.message || 'Could not start.'));
+  }, [shift, store.id, loadShift]);
   const loadCat = useCallback(() => api.get(`/pos/catalog${qs({ store_id: store.id })}`).then((d) => setCatalog(d.items)).catch(() => {}), [store.id]);
   useEffect(() => { if (shift) loadCat(); }, [shift, loadCat, done]);
   const groups = useMemo(() => {
@@ -312,16 +318,16 @@ export default function Register() {
 
   if (shiftErr) return <div className="card" style={{ maxWidth: 480, margin: '40px auto' }}><div className="error">{shiftErr}</div><button className="btn" style={{ marginTop: 12 }} onClick={loadShift}>Try again</button></div>;
   if (shift === undefined) return null;
-  if (!shift) return <ShiftBar shift={null} reload={loadShift} store={store} />;
+  if (!shift) return FEATURES.shifts ? <ShiftBar shift={null} reload={loadShift} store={store} /> : null;
 
   return (
     <div className="pos">
       <div className="left">
         <div className="row">
           <input ref={box} className="grow scanbox" value={q} onChange={onChange} onKeyDown={onKey} placeholder={t('search')} inputMode={kb ? 'text' : 'none'} autoComplete="off" autoCapitalize="characters" aria-label="Scan or type" />
-          <button className="btn" onClick={() => setKb((k) => !k)} title={t('keyboard')}>⌨</button>
-          <button className="btn" onClick={() => setCam(true)}>📷 {t('camera')}</button>
-          <ShiftBar shift={shift} reload={loadShift} store={store} />
+          <button className="btn kbtoggle" onClick={() => setKb((k) => !k)} title={t('keyboard')} aria-label={t('keyboard')}><BI k="keyboard" h={215} /></button>
+          <button className="btn" onClick={() => setCam(true)} aria-label={t('camera')}><BI k="camera" h={150} /><span className="scanlbl">{t('camera')}</span></button>
+          {FEATURES.shifts && <ShiftBar shift={shift} reload={loadShift} store={store} />}
         </div>
         {sw.require_scan_to_sell && <div className="small muted" style={{ marginTop: 6 }}>Scan-to-sell is on: typed items will need a manager PIN.</div>}
         {msg && <div className="error">{msg}</div>}

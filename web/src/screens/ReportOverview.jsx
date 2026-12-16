@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { api, qs } from '../api.js';
 import { usd, usdShort } from '../format.js';
+import { BI } from '../ui.jsx';
 
 const phnom = () => new Date(Date.now() + 7 * 3600000);
 const iso = (d) => d.toISOString().slice(0, 10);
@@ -71,9 +72,9 @@ function Follow({ sel, L, calls }) {
               <div className="small" style={{ color: r.days_late > 0 ? 'var(--bad)' : 'var(--muted)', fontWeight: r.days_late > 0 ? 600 : 400 }}>
                 {r.days_late > 0 ? L(`${r.days_late} days late`, `យឺត ${r.days_late} ថ្ងៃ`) : r.due_date === iso(phnom()) ? L('Pickup today', 'យកថ្ងៃនេះ') : r.due_date ? `${L('Pickup', 'យក')} ${r.due_date.slice(5)}` : L('No pickup date', 'គ្មានកាលបរិច្ឆេទ')} · {r.store_name}</div>
               <div className="row wrap" style={{ gap: 6, marginTop: 6 }}>
-                {r.customer_phone && <a className="btn" href={`tel:${tel(r.customer_phone)}`}>📞 {L('Call', 'ទូរស័ព្ទ')} {r.customer_phone}</a>}
+                {r.customer_phone && <a className="btn" href={`tel:${tel(r.customer_phone)}`}><BI k="phone" h={150} /> {L('Call', 'ទូរស័ព្ទ')} {r.customer_phone}</a>}
                 <button className="btn" onClick={() => copy(r)}>{copied === r.receipt_no ? L('Copied ✓', 'បានចម្លង ✓') : L('Copy Khmer message', 'ចម្លងសារខ្មែរ')}</button>
-                {r.customer_phone && <a className="btn" href={`sms:${tel(r.customer_phone)}?&body=${encodeURIComponent(msg(r))}`}>✉️ SMS</a>}</div></div>))}
+                {r.customer_phone && <a className="btn" href={`sms:${tel(r.customer_phone)}?&body=${encodeURIComponent(msg(r))}`}><BI k="mail" h={215} /> SMS</a>}</div></div>))}
             {rows.length > 10 && <p className="small muted">{L(`+ ${rows.length - 10} more`, `+ ទៀត ${rows.length - 10}`)}</p>}</div>}</div>}
         <div className="card"><div className="row between wrap"><h3>{L('Not selling', 'មិនសូវលក់ដាច់')}</h3>
           <div className="row" style={{ gap: 6 }}>{[30, 60, 90].map((n) => <button key={n} className={`chip ${days === n ? 'on' : ''}`} onClick={() => setDays(n)}>{n} {L('days', 'ថ្ងៃ')}</button>)}</div></div>

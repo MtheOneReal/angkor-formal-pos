@@ -10,7 +10,7 @@ export function Modal({ title, onClose, children, wide }) {
   return (
     <div className="modal-bg" onMouseDown={(e) => e.target === e.currentTarget && onClose?.()}>
       <div className="modal" style={wide ? { width: 'min(860px,100%)' } : null} role="dialog" aria-modal="true">
-        <div className="row between" style={{ marginBottom: 12 }}><h2>{title || ''}</h2><button className="btn" onClick={onClose} aria-label="Close">✕</button></div>
+        <div className="row between" style={{ marginBottom: 12 }}><h2>{title || ''}</h2><button className="btn" onClick={onClose} aria-label="Close"><BI k="x" h={20} /></button></div>
         {children}
       </div>
     </div>
@@ -140,6 +140,11 @@ const NAV_PATHS = {
   bolt: 'M13 2L4 14h7l-1 8 9-12h-7z',
   drop: 'M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z',
   wifi: 'M5 12.5a10 10 0 0 1 14 0 M8.5 16a5 5 0 0 1 7 0 M12 19.5v.01',
+  x: 'M6 6l12 12 M18 6L6 18',
+  keyboard: 'M3 6h18v12H3z M7 10v.01 M11 10v.01 M15 10v.01 M19 10v.01 M7 14h10',
+  phone: 'M6 3h4l2 5-2.5 1.5a11 11 0 0 0 5 5L16 12l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 4 6a2 2 0 0 1 2-3z',
+  mail: 'M3 6h18v12H3z M3 7l9 6 9-6',
+  pin: 'M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11z M12 10v.01',
   flag: 'M5 21V4 M5 4h13l-2.5 4.5L18 13H5',
   sofa: 'M5 11V8a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v3 M2.5 14a2 2 0 0 1 4 0v1.5h11V14a2 2 0 0 1 4 0v5h-19z M6 19v1.5 M18 19v1.5',
   hammer: 'M14 6l4 4 M3 21l9-9 M13 4l7 7-2.5 2.5-7-7z M17 3l4 4',
@@ -180,6 +185,9 @@ export const PAGE_HUE = { register: 67, inventory: 215, jobs: 318, bestsellers: 
 export const pageHue = (k, fb = 210) => (PAGE_HUE[k] ?? fb);
 
 // Small round line icon placed in front of a tab label.
+// Small gradient icon circle placed inside a button, in front of its label.
+export function BI({ k, h = 35 }) { return <span className="bico" style={{ '--h': h }} aria-hidden="true"><NavIcon k={k} /></span>; }
+
 export function MiniIcon({ k, h = 210 }) {
   return <span className="ico mini" style={{ '--h': h }}><NavIcon k={k} /></span>;
 }

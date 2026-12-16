@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../api.js';
-import { useApp, useT, Modal, useToast, Choice, MiniIcon, SUB_ICON } from '../ui.jsx';
+import { useApp, useT, Modal, useToast, Choice, MiniIcon, SUB_ICON, BI } from '../ui.jsx';
 import { dt } from '../format.js';
 import { SOCIALS, SocialIcon } from '../socials.jsx';
 import PhoneDrop from './PhoneDrop.jsx';
@@ -115,7 +115,7 @@ function Users() {
   if (!data) return null;
   return (
     <div>
-      <button className="btn primary" onClick={() => setEdit({ name: '', role: 'cashier', store_ids: [], email: '', password: '', pin: '' })}>＋ Add staff</button>
+      <button className="btn primary" onClick={() => setEdit({ name: '', role: 'cashier', store_ids: [], email: '', password: '', pin: '' })}><BI k="plus" h={150} /> Add staff</button>
       <div className="card stafflist" style={{ marginTop: 12 }}>
         <div className="srow shead"><span>Name</span><span>Role</span><span>Shops</span><span>Phone</span><span className="r">Salary / month</span></div>
         {data.users.map((u) => {

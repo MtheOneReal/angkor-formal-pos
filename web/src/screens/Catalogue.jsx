@@ -2,7 +2,7 @@ import GarmentArt from '../GarmentArt.jsx';
 import React, { useEffect, useRef, useState } from 'react';
 import JsBarcode from 'jsbarcode';
 import { api } from '../api.js';
-import { useApp, useT, useName, Modal, useToast, Choice } from '../ui.jsx';
+import { useApp, useT, useName, Modal, useToast, Choice, BI } from '../ui.jsx';
 import { usd } from '../format.js';
 import ListsManager from './ListsManager.jsx';
 import { groupsFor } from '../sizeGroups.js';
@@ -28,7 +28,7 @@ export default function Catalogue() {
   const shownRows = rows.filter((d) => (!fType || d.type_code === fType) && (!fBrand || String(d.brand_id) === fBrand) && (!fText.trim() || [dcode(d), d.name_en, d.name_km || '', ...d.items.map((i) => i.sku)].join(' ').toLowerCase().includes(fText.trim().toLowerCase())));
   return (
     <div>
-      <div className="row between wrap"><h1>{t('catalogue')}</h1><div className="row wrap">{me.role === 'owner' && <button className="btn" onClick={() => setLists('brands')}>✎ {L('Edit lists', 'កែបញ្ជី')}</button>}<button className="btn primary" onClick={() => setAdd(true)}>＋ {L('New design', 'ម៉ូដែលថ្មី')}</button></div></div>
+      <div className="row between wrap"><h1>{t('catalogue')}</h1><div className="row wrap">{me.role === 'owner' && <button className="btn" onClick={() => setLists('brands')}>✎ {L('Edit lists', 'កែបញ្ជី')}</button>}<button className="btn primary" onClick={() => setAdd(true)}><BI k="plus" h={150} /> {L('New design', 'ម៉ូដែលថ្មី')}</button></div></div>
       <div className="row wrap" style={{ marginTop: 14, gap: 8 }}>
         <Choice value={fType} onChange={(v) => setFType(String(v))} label="Type" small options={[{ value: '', label: L('All types', 'គ្រប់ប្រភេទ') }, ...(meta?.types || []).map((x) => ({ value: x.code, label: lang === 'km' && x.name_km ? x.name_km : x.name_en }))]} />
         <Choice value={fBrand} onChange={(v) => setFBrand(String(v))} label="Brand" small options={[{ value: '', label: L('All brands', 'គ្រប់ម៉ាក') }, ...(meta?.brands || []).map((x) => ({ value: x.id, label: x.name }))]} />

@@ -1,7 +1,7 @@
 import { groupsFor } from '../sizeGroups.js';
 import React, { useEffect, useState } from 'react';
 import { api } from '../api.js';
-import { Modal } from '../ui.jsx';
+import { Modal, BI } from '../ui.jsx';
 
 const TABS = [['brands', 'Brands'], ['types', 'Types'], ['funders', 'Funders'], ['sizes', 'Sizes']];
 
@@ -40,7 +40,7 @@ function Simple({ kind, rows, fields, codeHint, run, done }) {
               <button className="btn danger" onClick={() => { if (window.confirm(`Delete ${r.code} (${r.name_en})?`)) run(() => api.post(`/lists/${kind}/${r.key}/delete`)); }}>Delete</button></td></tr>); })}
         <tr><td><input style={{ width: 70 }} placeholder="Code" title={codeHint} value={add.code} onChange={(e) => setAdd({ ...add, code: e.target.value.toUpperCase() })} /></td>
           {fields.map((f) => <td key={f}>{field(f, add[f], (x) => setAdd({ ...add, [f]: x }))}</td>)}
-          <td style={{ textAlign: 'right' }}><button className="btn primary" disabled={!add.code || !add.name_en} onClick={async () => { if (await run(() => api.post(`/lists/${kind}`, add))) done(); }}>＋ Add</button></td></tr>
+          <td style={{ textAlign: 'right' }}><button className="btn primary" disabled={!add.code || !add.name_en} onClick={async () => { if (await run(() => api.post(`/lists/${kind}`, add))) done(); }}><BI k="plus" h={150} /> Add</button></td></tr>
       </tbody></table>
       <p className="muted small">{codeHint}</p>
     </div>
@@ -75,7 +75,7 @@ function Funders({ run, done }) {
     <div>
       <p className="muted small">Who paid to make a design. Give each combination a short code, for example HHBSK for all five owners or HK for two, and a note. Pick one in New design or Edit design.</p>
       {rows.map((r, i) => <div key={i} className="row" style={{ marginBottom: 8 }}><input style={{ width: 120 }} placeholder="Code" value={r.code} onChange={(e) => upd(i, 'code', e.target.value.toUpperCase())} /><input className="grow" placeholder="Note (e.g. all 5 owners)" value={r.name || ''} onChange={(e) => upd(i, 'name', e.target.value)} /><button className="btn danger" onClick={() => setRows((x) => x.filter((_, j) => j !== i))}>✕</button></div>)}
-      <button className="btn" onClick={() => setRows((x) => [...x, { code: '', name: '' }])}>＋ Add funder</button>
+      <button className="btn" onClick={() => setRows((x) => [...x, { code: '', name: '' }])}><BI k="plus" h={150} /> Add funder</button>
       <div><button className="btn primary" style={{ marginTop: 12 }} onClick={save}>Save funders</button></div>
     </div>
   );

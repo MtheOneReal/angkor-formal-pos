@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { setKhmerDom } from './kmdom.js';
 import { api } from './api.js';
+import { FEATURES } from './features.js';
 import { Ctx, useApp, useT, PinPad, Modal, Spinner, Choice, NavIcon, pageHue } from './ui.jsx';
 import { tr } from './i18n.js';
 import Register from './screens/Register.jsx';
@@ -28,6 +29,15 @@ const NAV = [
 ];
 const SCREENS = { bestsellers: Restock, register: Register, inventory: Inventory, account: Account, jobs: Jobs, checklist: Checklist, report: Report, capital: Capital, transfers: Transfers, sales: Sales, customers: Customers, dashboard: Dashboard, settings: Settings, expenses: Expenses, attendance: Attendance, payroll: Payroll };
 
+// Cash shifts are switched off (see features.js): quietly keep a zero-cash shift open so every screen that records money keeps working.
+function ShiftKeeper({ storeId }) {
+  useEffect(() => {
+    let dead = false;
+    (async () => { try { const cur = await api.get(`/shifts/current?store_id=${storeId}`); if (!dead && !cur) await api.post('/shifts/open', { store_id: storeId, open_usd: 0, open_khr: 0 }); } catch { /* the Register shows any real problem */ } })();
+    return () => { dead = true; };
+  }, [storeId]);
+  return null;
+}
 function BgSync({ dark }) { useEffect(() => { document.documentElement.classList.toggle('bg-dark', dark); return () => document.documentElement.classList.remove('bg-dark'); }, [dark]); return null; }
 
 function Login({ onDone }) {
@@ -209,6 +219,7 @@ export default function App() {
   const setStore = async (id) => { await api.post('/me/store', { store_id: Number(id) }); await load(); };
   const prefs = async (p) => { await api.post('/me/prefs', p); if (p.lang) setLang(p.lang); if (p.theme) setTheme(p.theme); };
   const store = me.stores.find((s) => s.id === me.store_id);
+  const needShift = !FEATURES.shifts && me.perms.includes('shift.use') && store && store.kind !== 'warehouse';
   const t = (k) => tr(lang, k);
 
   return (
@@ -239,6 +250,7 @@ export default function App() {
               <button className="chip" onClick={() => prefs({ lang: lang === 'en' ? 'km' : 'en' })}>{lang === 'en' ? 'ខ្មែរ' : 'EN'}</button>
               <button className="chip" onClick={() => prefs({ theme: effTheme === 'dark' ? 'light' : 'dark' })} aria-label={t('theme')}>{effTheme === 'dark' ? '☀' : '☾'}</button>
             </div>}
+            {needShift && <ShiftKeeper storeId={store.id} />}
             {store && <ErrorBoundary key={`${cur}-${me.store_id}`}><Screen /></ErrorBoundary>}
           </main>
         </div>

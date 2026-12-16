@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { api, qs } from '../api.js';
-import { useApp, useT, useName, Modal, useToast } from '../ui.jsx';
+import { useApp, useT, useName, Modal, useToast, BI } from '../ui.jsx';
 import { usd } from '../format.js';
 import FilterBar, { useFilterConfig, passes } from './FilterBar.jsx';
 
@@ -19,7 +19,7 @@ export default function StockScreen() {
   return (
     <div>
       <div className="row between wrap"><h1>{t('stock')} — {store.name}</h1>
-        <div className="row">{me.perms.includes('stock.in') && <button className="btn primary" onClick={() => setModal({ kind: 'in' })}>＋ Receive delivery</button>}</div></div>
+        <div className="row">{me.perms.includes('stock.in') && <button className="btn primary" onClick={() => setModal({ kind: 'in' })}><BI k="plus" h={150} /> Receive delivery</button>}</div></div>
       <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search code or name" style={{ margin: '12px 0 0' }} />
       <FilterBar scope="stock" items={rows} sel={sel} setSel={setSel} cfg={fcfg} />
       {canCost && <p className="muted small">Stock value at cost (list shown): {usd(value)}</p>}
@@ -73,7 +73,7 @@ function StockIn({ onClose, onDone }) {
       {err && <p className="muted small">{L('Type a few letters of the code or name and click the match that appears. Or type the full code of one item, for example MY-CODE-44, and press Enter. If nothing matches, the owner must first add the design and its sizes in Catalogue.', 'វាយអក្សរខ្លះនៃកូដ ឬឈ្មោះ រួចចុចលើទំនិញដែលបង្ហាញ។ ឬវាយកូដពេញនៃទំនិញមួយ ឧទាហរណ៍ MY-CODE-44 រួចចុច Enter។ បើរកមិនឃើញ ម្ចាស់ត្រូវបន្ថែមម៉ូដែល និងទំហំនៅកាតាឡុកជាមុនសិន។')}</p>}
       <table style={{ marginTop: 10 }}><tbody>{lines.map((l, i) => <tr key={l.it.id}><td>{l.it.sku}<div className="small muted">{l.it.name_en} · {l.it.size}</div></td>
         <td style={{ width: 110 }}><input type="number" min="1" value={l.qty} onChange={(e) => setLines((x) => x.map((y, j) => (j === i ? { ...y, qty: Number(e.target.value) } : y)))} /></td>
-        <td><button className="btn" onClick={() => setLines((x) => x.filter((_, j) => j !== i))}>✕</button></td></tr>)}</tbody></table>
+        <td><button className="btn" onClick={() => setLines((x) => x.filter((_, j) => j !== i))} aria-label="Remove"><BI k="x" h={20} /></button></td></tr>)}</tbody></table>
       <label>Note (optional)</label><input value={ref} placeholder="e.g. from Bokor, 30 Oct" onChange={(e) => setRef(e.target.value)} />
       <button className="btn primary big" disabled={!lines.length} style={{ width: '100%', marginTop: 12 }} onClick={async () => { try { await api.post('/stock/in', { store_id: store.id, reference: ref, lines: lines.map((l) => ({ item_id: l.it.id, qty: l.qty })) }); onDone(); } catch (e) { setErr(e.message); } }}>{L('Add', 'បន្ថែម')} {lines.reduce((a, l) => a + l.qty, 0)} {L('pieces to stock', 'ដុំចូលស្តុក')}</button>
     </Modal>

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../api.js';
-import { useApp, useToast, Modal, Choice } from '../ui.jsx';
+import { useApp, useToast, Modal, Choice, BI } from '../ui.jsx';
 import { usd, todayISO } from '../format.js';
 import ProfitShare from './ProfitShare.jsx';
 
@@ -18,7 +18,7 @@ export default function Capital() {
   return (
     <div>
       <div className="row between wrap"><h1>{L('Capital', 'ដើមទុន')}</h1><Choice value={sel} onChange={(v) => setSel(String(v))} label="Store" options={[{ value: 'all', label: L('All stores combined', 'គ្រប់សាខារួមគ្នា') }, ...d.stores.map((x) => ({ value: x.id, label: x.name }))]} />
-        {edit && <div className="row"><button className="btn" onClick={() => setSh({ name: '', agreed_by_store: {}, note: '' })}>＋ {L('Shareholder', 'អ្នកហ៊ុន')}</button><button className="btn primary" onClick={() => setPay({ shareholder_id: d.all_shareholders.find((q) => q.active)?.id || '', store_id: sel === 'all' ? d.stores[0]?.id : Number(sel), date: todayISO(), amount_usd: '', note: '' })} disabled={!d.all_shareholders.length}>＋ {L('Record payment', 'កត់ត្រាការបង់ប្រាក់')}</button></div>}
+        {edit && <div className="row"><button className="btn" onClick={() => setSh({ name: '', agreed_by_store: {}, note: '' })}><BI k="plus" h={150} /> {L('Shareholder', 'អ្នកហ៊ុន')}</button><button className="btn primary" onClick={() => setPay({ shareholder_id: d.all_shareholders.find((q) => q.active)?.id || '', store_id: sel === 'all' ? d.stores[0]?.id : Number(sel), date: todayISO(), amount_usd: '', note: '' })} disabled={!d.all_shareholders.length}><BI k="plus" h={150} /> {L('Record payment', 'កត់ត្រាការបង់ប្រាក់')}</button></div>}
       </div>
       <p className="muted small">{L('Everything here is shown to the owners and shareholders. Payments cannot be edited; a mistake is fixed by a dated reversal with a reason.', 'ព័ត៌មាននេះបង្ហាញដល់ម្ចាស់ និងអ្នកហ៊ុនទាំងអស់។ ការបង់ប្រាក់មិនអាចកែបានទេ ត្រូវបញ្ច្រាសជាមួយមូលហេតុ។')}</p>
       <div className="grid g4" style={{ margin: '12px 0' }}>
