@@ -1,13 +1,29 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { api, qs } from '../api.js';
-import { useApp, useT, useToast, Choice } from '../ui.jsx';
+import { useApp, useT, useToast, Choice, NavIcon } from '../ui.jsx';
 import { usd, todayISO } from '../format.js';
 
+const CAT_ICON = { rent: 'store', electricity: 'bolt', water: 'drop', internet: 'wifi', salary: 'payroll', supplies: 'inventory', transport: 'car', marketing: 'megaphone', other: 'dots' };
+const iconFor = (name) => CAT_ICON[String(name || '').toLowerCase()] || 'tag';
+const hueFor = (name, list) => { const i = Math.max(0, list.indexOf(name)); return (i * 47 + 20) % 360; };
+const shiftMonth = (m, d) => { const [y, mo] = m.split('-').map(Number); const x = new Date(y, mo - 1 + d, 1); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}`; };
+
+function Donut({ parts, total }) {
+  const R = 42; const C = 2 * Math.PI * R; let off = 0;
+  return (
+    <svg viewBox="0 0 110 110" width="170" height="170" role="img" aria-label="By category">
+      <circle cx="55" cy="55" r={R} fill="none" stroke="var(--surface2)" strokeWidth="14" />
+      {total > 0 && parts.map((p) => { const len = (p.cents / total) * C; const el = <circle key={p.category} cx="55" cy="55" r={R} fill="none" stroke={`hsl(${p.h} 65% 52%)`} strokeWidth="14" strokeDasharray={`${Math.max(len - 1.5, 0)} ${C}`} strokeDashoffset={-off} transform="rotate(-90 55 55)" />; off += len; return el; })}
+    </svg>
+  );
+}
+
 export default function Expenses() {
-  const { me } = useApp(); const t = useT(); const [toast, show] = useToast();
+  const { me, lang } = useApp(); const t = useT(); const [toast, show] = useToast(); const km = lang === 'km'; const L = (en, kh) => (km ? kh : en);
   const [store, setStore] = useState(String(me.store_id)); const [month, setMonth] = useState(todayISO().slice(0, 7));
   const [data, setData] = useState(null); const [cats, setCats] = useState([]); const [err, setErr] = useState('');
   const [f, setF] = useState({ date: todayISO(), category: '', amount: '', currency: 'USD', note: '', photo: null }); const [view, setView] = useState(null);
+  const upRef = useRef(null); const camRef = useRef(null);
   const pick = (file) => { if (!file) return; const r = new FileReader(); r.onload = () => { const img = new Image(); img.onload = () => { const k = Math.min(1, 1100 / Math.max(img.width, img.height)); const c = document.createElement('canvas'); c.width = img.width * k; c.height = img.height * k; c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); setF((x) => ({ ...x, photo: c.toDataURL('image/jpeg', 0.6) })); }; img.src = r.result; }; r.readAsDataURL(file); };
   const showPhoto = async (r) => { try { setView((await api.get(`/expenses/${r.id}/photo`)).photo); } catch (x) { setErr(x.message); } };
   const canAll = me.perms.includes('dashboard.all_stores');
@@ -16,42 +32,99 @@ export default function Expenses() {
   useEffect(() => { api.get('/expense-categories').then((c) => { setCats(c); setF((x) => ({ ...x, category: x.category || c[0]?.name || '' })); }); }, []);
   const add = async (e) => {
     e.preventDefault(); setErr('');
-    try { await api.post('/expenses', { ...f, store_id: store === 'all' ? me.store_id : Number(store) }); setF({ ...f, amount: '', note: '', photo: null }); show('Saved'); load(); } catch (x) { setErr(x.message); }
+    try { await api.post('/expenses', { ...f, store_id: store === 'all' ? me.store_id : Number(store) }); setF({ ...f, amount: '', note: '', photo: null }); show(L('Saved', 'បានរក្សាទុក')); load(); } catch (x) { setErr(x.message); }
   };
   const del = async (r) => { if (!window.confirm(`Delete this ${r.category} expense of ${usd(r.amount_cents)}?`)) return; try { await api.post(`/expenses/${r.id}/delete`); load(); } catch (x) { setErr(x.message); } };
+
+  const names = cats.map((c) => c.name);
+  const byCat = (data?.by_category || []).map((c) => ({ ...c, h: hueFor(c.category, names) }));
+  const total = data?.total_cents || 0;
+  const top = byCat[0];
+  const noInvoice = (data?.rows || []).filter((r) => !r.has_photo).length;
+  const monthLabel = (() => { const [y, m] = month.split('-').map(Number); return new Date(y, m - 1, 1).toLocaleString(km ? 'km-KH' : 'en', { month: 'long', year: 'numeric' }); })();
+
   return (
-    <div>
-      <h1>{t('expenses')}</h1>
-      <div className="row wrap" style={{ margin: '12px 0' }}>
+    <div className="xp">
+      <div className="xp-head">
+        <div className="xp-month">
+          <button className="xp-arrow" aria-label="Previous month" onClick={() => setMonth(shiftMonth(month, -1))}>‹</button>
+          <h1>{monthLabel}</h1>
+          <button className="xp-arrow" aria-label="Next month" onClick={() => setMonth(shiftMonth(month, 1))}>›</button>
+        </div>
         <Choice value={store} onChange={(v) => setStore(String(v))} label="Shop" options={[...(canAll ? [{ value: 'all', label: t('all_stores') }] : []), ...me.stores.filter((s) => s.kind !== 'warehouse').map((s) => ({ value: s.id, label: s.name }))]} />
-        <input type="month" value={month} onChange={(e) => setMonth(e.target.value)} style={{ width: 'auto' }} />
       </div>
-      <form className="card" onSubmit={add}>
-        <div className="row wrap">
-          <input type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} style={{ width: 'auto' }} />
-          <Choice value={f.category} onChange={(v) => setF({ ...f, category: String(v) })} label="Category" options={cats.map((c) => ({ value: c.name, label: c.name }))} />
-          <input type="number" step="0.01" min="0" placeholder="Amount" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} style={{ width: 130 }} />
-          <Choice value={f.currency} onChange={(v) => setF({ ...f, currency: String(v) })} label="Currency" options={[{ value: 'USD', label: 'USD' }, { value: 'KHR', label: '៛ Riel' }]} />
-          <input placeholder="Note (optional)" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} className="grow" />
-          <label className="btn" style={{ cursor: 'pointer' }}>📷 {f.photo ? 'Photo added' : 'Receipt photo'}<input type="file" accept="image/*" capture="environment" style={{ display: 'none' }} onChange={(e) => pick(e.target.files[0])} /></label>
-          {f.photo && <div style={{ width: 40, height: 50, borderRadius: 6, overflow: 'hidden', flex: 'none' }}><img src={f.photo} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} /></div>}
-          <button className="btn primary">Add expense</button>
+
+      <div className="xp-grid">
+        <div className="xp-main">
+          <div className="xp-cards">
+            <div className="xp-card"><div className="muted small">{L('Spent this month', 'ចំណាយខែនេះ')}</div><div className="xp-big">{usd(total)}</div><div className="muted small">{data ? `${data.rows.length} ${L('expenses', 'ចំណាយ')}` : ''}</div></div>
+            <div className="xp-card"><div className="muted small">{L('Biggest category', 'ប្រភេទធំជាងគេ')}</div>{top ? <><div className="xp-big" style={{ fontSize: 22 }}>{top.category}</div><div className="muted small">{usd(top.cents)} · {total ? Math.round((top.cents / total) * 100) : 0}%</div></> : <div className="muted">—</div>}</div>
+            <div className="xp-card"><div className="muted small">{L('Without invoice', 'គ្មានវិក្កយបត្រ')}</div><div className="xp-big" style={noInvoice ? { color: 'var(--warn)' } : null}>{noInvoice}</div><div className="muted small">{L('expenses with no photo', 'ចំណាយគ្មានរូបថត')}</div></div>
+          </div>
+
+          <div className="xp-card">
+            <h3 className="xp-title">{L('By category', 'តាមប្រភេទ')}</h3>
+            {byCat.length ? (
+              <div className="xp-cat">
+                <div className="xp-donut"><Donut parts={byCat} total={total} /><div className="xp-donut-mid"><span className="muted small">{L('Total spent', 'សរុបចំណាយ')}</span><b>{usd(total)}</b></div></div>
+                <div className="xp-bars">
+                  {byCat.map((c) => { const pct = total ? (c.cents / total) * 100 : 0; return (
+                    <div className="xp-bar" key={c.category}>
+                      <span className="ico" style={{ '--h': c.h }}><NavIcon k={iconFor(c.category)} /></span>
+                      <div className="xp-barbody"><div className="xp-barline"><b>{c.category}</b><span className="num">{usd(c.cents)}</span></div><div className="xp-track"><i style={{ width: `${Math.max(pct, 2)}%`, background: `hsl(${c.h} 65% 52%)` }} /></div></div>
+                      <span className="muted small xp-pct">{Math.round(pct)}%</span>
+                    </div>); })}
+                </div>
+              </div>
+            ) : <p className="muted">{L('No expenses this month.', 'គ្មានចំណាយក្នុងខែនេះទេ។')}</p>}
+          </div>
+
+          <div className="xp-card">
+            <h3 className="xp-title">{L('Expenses', 'ចំណាយ')}</h3>
+            {data && data.rows.map((r) => (
+              <div className="xp-row" key={r.id}>
+                <span className="ico" style={{ '--h': hueFor(r.category, names) }}><NavIcon k={iconFor(r.category)} /></span>
+                <div className="xp-rowmain"><b>{r.category}</b><div className="muted small">{r.date}{r.note ? ` · ${r.note}` : ''}{r.input_currency === 'KHR' ? ` · ${Math.round(r.input_amount).toLocaleString()} ៛` : ''}{r.created_by_name ? ` · ${r.created_by_name}` : ''}</div></div>
+                <b className="num">{usd(r.amount_cents)}</b>
+                {r.has_photo ? <button className="xp-ibtn" title={L('View invoice', 'មើលវិក្កយបត្រ')} aria-label="View invoice" onClick={() => showPhoto(r)}><NavIcon k="image" /></button> : <span className="xp-ibtn off" title={L('No invoice', 'គ្មានវិក្កយបត្រ')}><NavIcon k="image" /></span>}
+                <button className="xp-ibtn" title="Delete" aria-label="Delete" onClick={() => del(r)}><NavIcon k="trash" /></button>
+              </div>
+            ))}
+            {data && !data.rows.length && <p className="muted">{L('No expenses this month.', 'គ្មានចំណាយក្នុងខែនេះទេ។')}</p>}
+          </div>
         </div>
-        {data && data.photo_required_cents > 0 && <p className="muted small">A receipt photo is required for expenses of {usd(data.photo_required_cents)} or more.</p>}
-        {store === 'all' && <p className="muted small">New expenses are added to your current store ({me.stores.find((s) => s.id === me.store_id)?.name}).</p>}
-        {err && <div className="error">{err}</div>}
-      </form>
-      {data && <>
-        <div className="grid g3" style={{ marginTop: 12 }}>
-          <div className="card"><div className="muted small">Total this month</div><div style={{ fontSize: 26, fontWeight: 700 }}>{usd(data.total_cents)}</div></div>
-          {data.by_category.slice(0, 2).map((c) => <div className="card" key={c.category}><div className="muted small">{c.category}</div><div style={{ fontSize: 22, fontWeight: 700 }}>{usd(c.cents)}</div></div>)}
-        </div>
-        {data.by_category.length > 2 && <div className="card" style={{ marginTop: 12 }}><div className="row wrap">{data.by_category.map((c) => <span key={c.category} className="badge">{c.category}: {usd(c.cents)}</span>)}</div></div>}
-        <div className="card" style={{ marginTop: 12, overflow: 'auto' }}><table><thead><tr><th>Date</th><th>Category</th><th>Note</th><th>By</th><th className="right">Amount</th><th></th></tr></thead>
-          <tbody>{data.rows.map((r) => <tr key={r.id}><td>{r.date}</td><td>{r.category}</td><td>{r.note}{r.input_currency === 'KHR' && <span className="small muted"> ({Math.round(r.input_amount).toLocaleString()} ៛)</span>}</td><td className="small muted">{r.created_by_name}</td><td className="right num">{usd(r.amount_cents)}</td><td className="row">{r.has_photo && <button className="btn" onClick={() => showPhoto(r)}>📷</button>}<button className="btn" onClick={() => del(r)}>Delete</button></td></tr>)}
-            {!data.rows.length && <tr><td colSpan="6" className="muted">No expenses this month.</td></tr>}</tbody></table></div>
-      </>}
-      {view && <div className="modal-bg" onClick={() => setView(null)}><div className="modal" style={{ maxWidth: 720 }}><img src={view} alt="Receipt" style={{ width: '100%', maxHeight: '78vh', objectFit: 'contain', borderRadius: 8 }} /><button className="btn" style={{ marginTop: 10 }} onClick={() => setView(null)}>Close</button></div></div>}
+
+        <form className="xp-card xp-add" onSubmit={add}>
+          <h3 className="xp-title">{L('Add expense', 'បន្ថែមចំណាយ')}</h3>
+          <div className="xp-amount">
+            <span className="xp-cur">{f.currency === 'KHR' ? '៛' : '$'}</span>
+            <input type="number" inputMode="decimal" step="0.01" min="0" placeholder="0.00" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} aria-label="Amount" />
+            <Choice small value={f.currency} onChange={(v) => setF({ ...f, currency: String(v) })} label="Currency" options={[{ value: 'USD', label: 'USD $' }, { value: 'KHR', label: '៛ Riel' }]} />
+          </div>
+          <div className="xp-tiles" role="radiogroup" aria-label="Category">
+            {cats.map((c) => { const on = f.category === c.name; return (
+              <button type="button" key={c.id ?? c.name} role="radio" aria-checked={on} className={`xp-tile${on ? ' on' : ''}`} onClick={() => setF({ ...f, category: c.name })}>
+                <span className="ico" style={{ '--h': hueFor(c.name, names) }}><NavIcon k={iconFor(c.name)} /></span>{c.name}
+              </button>); })}
+          </div>
+          <div className="xp-two">
+            <input placeholder={L('Add a note (optional)', 'កំណត់ចំណាំ (ជាជម្រើស)')} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} />
+            <input type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} aria-label="Date" />
+          </div>
+          <div className="xp-inv">
+            <button type="button" className="xp-up" onClick={() => upRef.current && upRef.current.click()}><span className="ico" style={{ '--h': 200 }}><NavIcon k="upload" /></span>{f.photo ? L('Change invoice', 'ប្តូរវិក្កយបត្រ') : L('Upload invoice', 'ផ្ទុកឡើងវិក្កយបត្រ')}</button>
+            <button type="button" className="xp-up" onClick={() => camRef.current && camRef.current.click()}><span className="ico" style={{ '--h': 150 }}><NavIcon k="camera" /></span>{L('Take photo', 'ថតរូប')}</button>
+            <input ref={upRef} type="file" accept="image/*" style={{ display: 'none' }} onChange={(e) => { pick(e.target.files[0]); e.target.value = ''; }} />
+            <input ref={camRef} type="file" accept="image/*" capture="environment" style={{ display: 'none' }} onChange={(e) => { pick(e.target.files[0]); e.target.value = ''; }} />
+          </div>
+          {f.photo && <div className="xp-thumb"><img src={f.photo} alt="Invoice" /><span className="muted small">{L('Invoice added', 'បានភ្ជាប់វិក្កយបត្រ')}</span><button type="button" className="xp-ibtn" aria-label="Remove invoice" onClick={() => setF({ ...f, photo: null })}>✕</button></div>}
+          {data && data.photo_required_cents > 0 && <p className="muted small">{L(`An invoice photo is required for expenses of ${usd(data.photo_required_cents)} or more.`, `ត្រូវភ្ជាប់រូបវិក្កយបត្រ បើចំណាយ ${usd(data.photo_required_cents)} ឡើងទៅ។`)}</p>}
+          {store === 'all' && <p className="muted small">New expenses are added to your current store ({me.stores.find((s) => s.id === me.store_id)?.name}).</p>}
+          {err && <div className="error">{err}</div>}
+          <button className="btn primary xp-save">{L('Save expense', 'រក្សាទុកចំណាយ')}</button>
+        </form>
+      </div>
+      {view && <div className="modal-bg" onClick={() => setView(null)}><div className="modal" style={{ maxWidth: 720 }}><img src={view} alt="Invoice" style={{ width: '100%', maxHeight: '78vh', objectFit: 'contain', borderRadius: 8 }} /><button className="btn" style={{ marginTop: 10 }} onClick={() => setView(null)}>Close</button></div></div>}
       {toast}
     </div>
   );
