@@ -446,3 +446,6 @@ body { min-height:100vh; min-height:100dvh; }
   .shell { height:100% !important; }
   .main { overscroll-behavior-y:contain; -webkit-overflow-scrolling:touch; }
 }
+.xp-savebar .xp-inv { margin-bottom:8px; }
+.xp-savebar { position:sticky; bottom:-20px; z-index:30; }
+.xp-savebar .xp-up { background:var(--surface); }

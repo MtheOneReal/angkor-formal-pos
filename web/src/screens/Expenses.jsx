@@ -86,7 +86,7 @@ export default function Expenses() {
             {data && data.rows.map((r) => (
               <div className="xp-row" key={r.id}>
                 <span className="ico" style={{ '--h': hueFor(r.category, names) }}><NavIcon k={iconFor(r.category)} /></span>
-                <div className="xp-rowmain"><b>{r.category}{r.sub_category ? <span className="muted" style={{ fontWeight: 400 }}> · {r.sub_category}</span> : null}</b><div className="muted small">{r.date}{r.note ? ` · ${r.note}` : ''}{r.input_currency === 'KHR' ? ` · ${Math.round(r.input_amount).toLocaleString()} ៛` : ''}{r.pay_method ? ` · ${{ bank: L('Bank', 'ធនាគារ'), cash: L('Cash', 'សាច់ប្រាក់'), card: L('Credit card', 'កាតឥណទាន') }[r.pay_method]}` : ''}{r.paid_by ? ` · ${L('Paid by', 'បង់ដោយ')} ${r.paid_by}` : (r.created_by_name ? ` · ${r.created_by_name}` : '')}</div></div>
+                <div className="xp-rowmain"><b>{r.category}{r.sub_category ? <span className="muted" style={{ fontWeight: 400 }}> · {r.sub_category}</span> : null}</b><div className="muted small">{r.date}{r.note ? ` · ${r.note}` : ''}{r.input_currency === 'KHR' ? ` · ${Math.round(r.input_amount).toLocaleString()} ៛` : ''}{r.pay_method ? ` · ${{ bank: L('Bank', 'ធនាគារ'), cash: L('Cash', 'សាច់ប្រាក់'), card: L('Card', 'កាត') }[r.pay_method]}` : ''}{r.paid_by ? ` · ${L('Paid by', 'បង់ដោយ')} ${r.paid_by}` : (r.created_by_name ? ` · ${r.created_by_name}` : '')}</div></div>
                 <b className="num">{usd(r.amount_cents)}</b>
                 {r.has_photo ? <button className="xp-ibtn" title={L('View invoice', 'មើលវិក្កយបត្រ')} aria-label="View invoice" onClick={() => showPhoto(r)}><NavIcon k="image" /></button> : <span className="xp-ibtn off" title={L('No invoice', 'គ្មានវិក្កយបត្រ')}><NavIcon k="image" /></span>}
                 <button className="xp-ibtn" title="Delete" aria-label="Delete" onClick={() => del(r)}><NavIcon k="trash" /></button>
@@ -116,7 +116,7 @@ export default function Expenses() {
             </div>
           )}
           <div className="xp-pay"><span className="muted small">{L('Paid with', 'បង់ដោយ')}</span>
-            <Choice small value={f.method} onChange={(v) => setF({ ...f, method: String(v) })} label="Paid with" options={[{ value: 'bank', label: L('Bank', 'ធនាគារ') }, { value: 'cash', label: L('Cash', 'សាច់ប្រាក់') }, { value: 'card', label: L('Credit card', 'កាតឥណទាន') }]} />
+            <Choice small value={f.method} onChange={(v) => setF({ ...f, method: String(v) })} label="Paid with" options={[{ value: 'bank', label: L('Bank', 'ធនាគារ') }, { value: 'cash', label: L('Cash', 'សាច់ប្រាក់') }, { value: 'card', label: L('Card', 'កាត') }]} />
           </div>
           <div className="xp-pay"><span className="muted small">{L('Paid by', 'អ្នកបង់')}</span>
             <Choice small value={f.paid_by} onChange={(v) => setF({ ...f, paid_by: String(v) })} label="Paid by" options={[...new Set([me.name, ...payers].filter(Boolean))].map((n) => ({ value: n, label: n }))} />
@@ -124,17 +124,18 @@ export default function Expenses() {
           <div className="xp-two">
             <input placeholder={L('Add a note (optional)', 'កំណត់ចំណាំ (ជាជម្រើស)')} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} />
           </div>
+          {f.photo && <div className="xp-thumb"><img src={f.photo} alt="Invoice" /><span className="muted small">{L('Invoice added', 'បានភ្ជាប់វិក្កយបត្រ')}</span><button type="button" className="xp-ibtn" aria-label="Remove invoice" onClick={() => setF({ ...f, photo: null })}>✕</button></div>}
+          {store === 'all' && <p className="muted small">New expenses are added to your current store ({me.stores.find((s) => s.id === me.store_id)?.name}).</p>}
+          {err && <div className="error">{err}</div>}
+          <div className="xp-savebar">
           <div className="xp-inv">
             <button type="button" className="xp-up" onClick={() => upRef.current && upRef.current.click()}><span className="ico" style={{ '--h': 200 }}><NavIcon k="upload" /></span>{f.photo ? L('Change invoice', 'ប្តូរវិក្កយបត្រ') : L('Upload invoice', 'ផ្ទុកឡើងវិក្កយបត្រ')}</button>
             <button type="button" className="xp-up" onClick={() => camRef.current && camRef.current.click()}><span className="ico" style={{ '--h': 150 }}><NavIcon k="camera" /></span>{L('Take photo', 'ថតរូប')}</button>
             <input ref={upRef} type="file" accept="image/*" style={{ display: 'none' }} onChange={(e) => { pick(e.target.files[0]); e.target.value = ''; }} />
             <input ref={camRef} type="file" accept="image/*" capture="environment" style={{ display: 'none' }} onChange={(e) => { pick(e.target.files[0]); e.target.value = ''; }} />
           </div>
-          {f.photo && <div className="xp-thumb"><img src={f.photo} alt="Invoice" /><span className="muted small">{L('Invoice added', 'បានភ្ជាប់វិក្កយបត្រ')}</span><button type="button" className="xp-ibtn" aria-label="Remove invoice" onClick={() => setF({ ...f, photo: null })}>✕</button></div>}
-          {data && data.photo_required_cents > 0 && <p className="muted small">{L(`An invoice photo is required for expenses of ${usd(data.photo_required_cents)} or more.`, `ត្រូវភ្ជាប់រូបវិក្កយបត្រ បើចំណាយ ${usd(data.photo_required_cents)} ឡើងទៅ។`)}</p>}
-          {store === 'all' && <p className="muted small">New expenses are added to your current store ({me.stores.find((s) => s.id === me.store_id)?.name}).</p>}
-          {err && <div className="error">{err}</div>}
-          <div className="xp-savebar"><button className="btn primary xp-save">{L('Save expense', 'រក្សាទុកចំណាយ')}</button></div>
+          <button className="btn primary xp-save">{L('Save expense', 'រក្សាទុកចំណាយ')}</button>
+          </div>
         </form>
       </div>
       {view && <div className="modal-bg" onClick={() => setView(null)}><div className="modal" style={{ maxWidth: 720 }}><img src={view} alt="Invoice" style={{ width: '100%', maxHeight: '78vh', objectFit: 'contain', borderRadius: 8 }} /><button className="btn" style={{ marginTop: 10 }} onClick={() => setView(null)}>Close</button></div></div>}
