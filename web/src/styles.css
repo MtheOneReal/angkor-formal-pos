@@ -469,7 +469,7 @@ body { min-height:100vh; min-height:100dvh; }
 .chip.tab.on { background:var(--brandGrad); }
 /* round icon circles: hue -> neighbour hue */
 .nav .ico, .ico.mini, .bottomnav .ico, .xp-up .ico, .xp-more .ico, .xp-tile .ico, .xp-row .ico, .xp-bar .ico, .moregrid .ico {
-  background:linear-gradient(135deg, hsl(var(--h,210) 88% 80%), hsl(calc(var(--h,210) + 50) 90% 74%)); }
+  background:linear-gradient(135deg, hsl(var(--h,210) 88% 80%), hsl(calc(var(--h,210) + 60) 90% 72%)); }
 .theme-dark .nav .ico, .theme-dark .ico.mini, .theme-dark .bottomnav .ico, .theme-dark .xp-tile .ico, .theme-dark .xp-row .ico, .theme-dark .xp-bar .ico {
   background:linear-gradient(135deg, hsl(var(--h,210) 50% 32%), hsl(calc(var(--h,210) + 50) 55% 26%)); }
 /* selected = deep gradient circle */

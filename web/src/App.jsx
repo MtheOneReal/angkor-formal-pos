@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { setKhmerDom } from './kmdom.js';
 import { api } from './api.js';
-import { Ctx, useApp, useT, PinPad, Modal, Spinner, Choice, NavIcon } from './ui.jsx';
+import { Ctx, useApp, useT, PinPad, Modal, Spinner, Choice, NavIcon, pageHue } from './ui.jsx';
 import { tr } from './i18n.js';
 import Register from './screens/Register.jsx';
 import Clock from './screens/Clock.jsx';
@@ -141,7 +141,7 @@ function BottomNav({ allowed, cur, go, t, lang, logout }) {
   const [open, setOpen] = useState(false);
   const keys = allowed.map(([k]) => k);
   const main = [...PRIMARY.filter((k) => keys.includes(k)), ...keys.filter((k) => !PRIMARY.includes(k))].slice(0, 4);
-  const hue = (k) => (Math.max(0, keys.indexOf(k)) * 47 + 210) % 360;
+  const hue = (k) => pageHue(k, (Math.max(0, keys.indexOf(k)) * 47 + 210) % 360);
   const icon = (k) => allowed.find(([x]) => x === k)?.[2];
   const pick = (k) => { setOpen(false); go(k); };
   const km = lang === 'km';
@@ -219,7 +219,7 @@ export default function App() {
         <div className="shell" style={{ flex: 1, minHeight: 0 }}>
           <aside className="side">
             <img className="logo" src={`./brand/angkor-formal-logo-${effTheme === 'dark' ? 'gold' : 'bronze'}.svg`} alt="Angkor Formal" role="link" tabIndex={0} title="Register" style={{ cursor: 'pointer' }} onClick={() => go(home)} onKeyDown={(e) => { if (e.key === 'Enter') go(home); }} />
-            {allowed.map(([k, , ic], i) => <button key={k} className={`nav ${cur === k ? 'on' : ''}`} onClick={() => go(k)}><span className="ico" style={{ '--h': (i * 47 + 210) % 360 }}><NavIcon k={k} fallback={ic} /></span>{t(k)}</button>)}
+            {allowed.map(([k, , ic], i) => <button key={k} className={`nav ${cur === k ? 'on' : ''}`} onClick={() => go(k)}><span className="ico" style={{ '--h': pageHue(k, (i * 47 + 210) % 360) }}><NavIcon k={k} fallback={ic} /></span>{t(k)}</button>)}
             <div style={{ flex: 1 }} />
             <button className={`nav ${cur === 'account' ? 'on' : ''}`} onClick={() => go('account')} style={{ fontSize: 13 }}><span className="ico" style={{ '--h': 150 }}><NavIcon k="account" /></span>{me.name} · {me.role}</button>
             <div className="row" style={{ padding: 8 }}>
