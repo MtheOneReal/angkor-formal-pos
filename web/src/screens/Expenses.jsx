@@ -23,7 +23,7 @@ export default function Expenses() {
   const [store, setStore] = useState(String(me.store_id)); const [month, setMonth] = useState(todayISO().slice(0, 7));
   const [data, setData] = useState(null); const [cats, setCats] = useState([]); const [err, setErr] = useState('');
   const [f, setF] = useState({ date: todayISO(), category: '', sub: '', method: 'bank', paid_by: me.name || '', amount: '', currency: 'USD', note: '', photo: null }); const [view, setView] = useState(null);
-  const [payers, setPayers] = useState([]);
+  const [payers, setPayers] = useState([]); const [allCats, setAllCats] = useState(false);
   const upRef = useRef(null); const camRef = useRef(null);
   const pick = (file) => { if (!file) return; const r = new FileReader(); r.onload = () => { const img = new Image(); img.onload = () => { const k = Math.min(1, 1100 / Math.max(img.width, img.height)); const c = document.createElement('canvas'); c.width = img.width * k; c.height = img.height * k; c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); setF((x) => ({ ...x, photo: c.toDataURL('image/jpeg', 0.6) })); }; img.src = r.result; }; r.readAsDataURL(file); };
   const showPhoto = async (r) => { try { setView((await api.get(`/expenses/${r.id}/photo`)).photo); } catch (x) { setErr(x.message); } };
@@ -103,12 +103,13 @@ export default function Expenses() {
             <input type="number" inputMode="decimal" step="0.01" min="0" placeholder="0.00" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} aria-label="Amount" />
             <Choice small value={f.currency} onChange={(v) => setF({ ...f, currency: String(v) })} label="Currency" options={[{ value: 'USD', label: 'USD $' }, { value: 'KHR', label: '៛ Riel' }]} />
           </div>
-          <div className="xp-tiles" role="radiogroup" aria-label="Category">
-            {cats.map((c) => { const on = f.category === c.name; return (
-              <button type="button" key={c.id ?? c.name} role="radio" aria-checked={on} className={`xp-tile${on ? ' on' : ''}`} onClick={() => setF({ ...f, category: c.name, sub: '' })}>
+          <div className={`xp-tiles${allCats ? ' all' : ''}`} role="radiogroup" aria-label="Category">
+            {cats.map((c, i) => { const on = f.category === c.name; return (
+              <button type="button" key={c.id ?? c.name} role="radio" aria-checked={on} className={`xp-tile${on ? ' on' : ''}${i >= 6 && !on ? ' xp-extra' : ''}`} onClick={() => setF({ ...f, category: c.name, sub: '' })}>
                 <span className="ico" style={{ '--h': hueFor(c.name, names) }}><NavIcon k={iconFor(c.name)} /></span>{c.name}
               </button>); })}
           </div>
+          {cats.length > 6 && <button type="button" className="xp-more" onClick={() => setAllCats(!allCats)}>{allCats ? L('Fewer categories', 'ប្រភេទតិចជាង') : L(`More categories (${cats.length - 6})`, `ប្រភេទផ្សេងទៀត (${cats.length - 6})`)}<span className="ico" style={{ '--h': 260 }}><NavIcon k={allCats ? 'up' : 'down'} /></span></button>}
           {(cats.find((c) => c.name === f.category)?.subs || []).length > 0 && (
             <div className="xp-sub"><span className="muted small">↳ {f.category}</span>
               <Choice small value={f.sub} onChange={(v) => setF({ ...f, sub: String(v) })} label="Sub-category" max={30} options={[{ value: '', label: L('None', 'គ្មាន') }, ...cats.find((c) => c.name === f.category).subs.map((x) => ({ value: x, label: x }))]} />
