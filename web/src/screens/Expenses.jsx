@@ -97,7 +97,7 @@ export default function Expenses() {
         </div>
 
         <form className="xp-card xp-add" onSubmit={add}>
-          <h3 className="xp-title">{L('Add expense', 'បន្ថែមចំណាយ')}</h3>
+          <div className="xp-titlerow"><h3 className="xp-title">{L('Add expense', 'បន្ថែមចំណាយ')}</h3><input type="date" className="xp-date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} aria-label="Date" /></div>
           <div className="xp-amount">
             <span className="xp-cur">{f.currency === 'KHR' ? '៛' : '$'}</span>
             <input type="number" inputMode="decimal" step="0.01" min="0" placeholder="0.00" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} aria-label="Amount" />
@@ -123,7 +123,6 @@ export default function Expenses() {
           </div>
           <div className="xp-two">
             <input placeholder={L('Add a note (optional)', 'កំណត់ចំណាំ (ជាជម្រើស)')} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} />
-            <input type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} aria-label="Date" />
           </div>
           <div className="xp-inv">
             <button type="button" className="xp-up" onClick={() => upRef.current && upRef.current.click()}><span className="ico" style={{ '--h': 200 }}><NavIcon k="upload" /></span>{f.photo ? L('Change invoice', 'ប្តូរវិក្កយបត្រ') : L('Upload invoice', 'ផ្ទុកឡើងវិក្កយបត្រ')}</button>

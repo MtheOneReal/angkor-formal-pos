@@ -418,3 +418,8 @@ body { min-height:100vh; min-height:100dvh; }
   .xp-more { display:flex; align-items:center; justify-content:center; gap:8px; padding:6px 12px; border-radius:999px; border:1px dashed var(--line); background:transparent; color:var(--text); font-size:13px; }
   .xp-more .ico { width:24px; height:24px; } .xp-more .ico svg { width:15px; height:15px; }
 }
+.xp-titlerow { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:12px; } .xp-titlerow .xp-title { margin:0; }
+.xp-date { width:auto; min-height:38px; padding:4px 10px; border-radius:999px; font-size:14px; }
+.xp-two { grid-template-columns:1fr; }
+.xp-inv { grid-template-columns:1fr 1fr !important; }
+@media (max-width:640px) { .xp-up { gap:6px; padding:6px 10px 6px 6px; font-size:13px; justify-content:flex-start; } .xp-up .ico { width:30px; height:30px; } .xp-up .ico svg { width:16px; height:16px; } }
