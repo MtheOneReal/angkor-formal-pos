@@ -166,6 +166,10 @@ export function NavIcon({ k, fallback }) {
   return <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>;
 }
 
+// One distinct starting colour per page, so every menu circle looks different.
+export const PAGE_HUE = { register: 8, inventory: 215, jobs: 318, bestsellers: 38, checklist: 140, transfers: 182, sales: 268, customers: 96, expenses: 348, attendance: 165, payroll: 52, report: 238, capital: 292, dashboard: 198, settings: 250, account: 125, logout: 20 };
+export const pageHue = (k, fb = 210) => (PAGE_HUE[k] ?? fb);
+
 // Small round line icon placed in front of a tab label.
 export function MiniIcon({ k, h = 210 }) {
   return <span className="ico mini" style={{ '--h': h }}><NavIcon k={k} /></span>;

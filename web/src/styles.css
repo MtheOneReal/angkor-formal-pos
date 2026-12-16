@@ -496,3 +496,13 @@ body { min-height:100vh; min-height:100dvh; }
 @media (max-width:860px) { .bottomnav { border:2px solid transparent; background:linear-gradient(var(--surface),var(--surface)) padding-box, linear-gradient(90deg,#E5603C,#F0B13C 35%,#4CAF8A 65%,#4C8DF5) border-box; } }
 /* logo-adjacent accents & save bar */
 .xp-savebar .xp-save { background:linear-gradient(135deg,#C9553A,#E08A3A 50%,#E9B94E); color:#fff; }
+
+/* ===== Vivid, distinct circles: each page has its own colour pair, white line icon ===== */
+.nav .ico, .ico.mini, .bottomnav .ico, .moregrid .ico, .xp-up .ico, .xp-more .ico, .xp-tile .ico, .xp-row .ico, .xp-bar .ico,
+.nav.on .ico, .chip.tab.on .ico.mini, .bottomnav .on .ico, .theme-dark .nav .ico, .theme-dark .ico.mini, .theme-dark .bottomnav .ico, .theme-dark .xp-tile .ico, .theme-dark .xp-row .ico, .theme-dark .xp-bar .ico, .theme-dark .nav.on .ico, .theme-dark .chip.tab.on .ico.mini {
+  background:linear-gradient(135deg, hsl(var(--h,210) 92% 55%), hsl(calc(var(--h,210) + 62) 96% 60%)); color:#fff;
+  box-shadow:0 3px 8px hsl(var(--h,210) 80% 45% / .35); }
+.nav.on .ico, .bottomnav .on .ico, .chip.tab.on .ico.mini { box-shadow:0 0 0 3px hsl(var(--h,210) 90% 80%), 0 4px 10px hsl(var(--h,210) 80% 40% / .4); }
+.theme-dark .nav.on .ico, .theme-dark .bottomnav .on .ico { box-shadow:0 0 0 3px hsl(var(--h,210) 60% 35%), 0 4px 10px rgba(0,0,0,.5); }
+.ico svg { stroke:#fff; }
+.xp-up .ico svg, .xp-more .ico svg { stroke:#fff; }
