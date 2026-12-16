@@ -135,6 +135,36 @@ function LockScreen({ onUnlock, onLogout }) {
   );
 }
 
+// Phone menu: 4 main pages + a "More" arrow that opens every page in a sheet.
+const PRIMARY = ['register', 'inventory', 'jobs', 'sales', 'checklist', 'expenses', 'customers'];
+function BottomNav({ allowed, cur, go, t, lang, logout }) {
+  const [open, setOpen] = useState(false);
+  const keys = allowed.map(([k]) => k);
+  const main = [...PRIMARY.filter((k) => keys.includes(k)), ...keys.filter((k) => !PRIMARY.includes(k))].slice(0, 4);
+  const hue = (k) => (Math.max(0, keys.indexOf(k)) * 47 + 210) % 360;
+  const icon = (k) => allowed.find(([x]) => x === k)?.[2];
+  const pick = (k) => { setOpen(false); go(k); };
+  const km = lang === 'km';
+  return (
+    <>
+      {open && <div className="moresheet-bg" onClick={() => setOpen(false)}>
+        <div className="moresheet" role="dialog" aria-label="Menu" onClick={(e) => e.stopPropagation()}>
+          <div className="moresheet-grip" />
+          <div className="moregrid">
+            {allowed.map(([k, , ic]) => <button key={k} className={cur === k ? 'on' : ''} onClick={() => pick(k)}><span className="ico" style={{ '--h': hue(k) }}><NavIcon k={k} fallback={ic} /></span>{t(k)}</button>)}
+            <button className={cur === 'account' ? 'on' : ''} onClick={() => pick('account')}><span className="ico" style={{ '--h': 150 }}><NavIcon k="account" /></span>{km ? 'គណនី' : 'Account'}</button>
+            <button onClick={() => { setOpen(false); logout(); }}><span className="ico" style={{ '--h': 20 }}><NavIcon k="logout" /></span>{t('logout')}</button>
+          </div>
+        </div>
+      </div>}
+      <nav className="bottomnav">
+        {main.map((k) => <button key={k} className={cur === k && !open ? 'on' : ''} onClick={() => pick(k)}><span className="ico" style={{ '--h': hue(k) }}><NavIcon k={k} fallback={icon(k)} /></span>{t(k)}</button>)}
+        <button className={open || (!main.includes(cur)) ? 'on' : ''} onClick={() => setOpen(!open)} aria-expanded={open}><span className="ico" style={{ '--h': 260 }}><NavIcon k={open ? 'down' : 'up'} /></span>{open ? (km ? 'បិទ' : 'Close') : (km ? 'ផ្សេងទៀត' : 'More')}</button>
+      </nav>
+    </>
+  );
+}
+
 export default function App() {
   const [me, setMe] = useState(undefined);
   const [lang, setLang] = useState(localStorage.getItem('af_lang') || 'en');
@@ -212,11 +242,7 @@ export default function App() {
             {store && <ErrorBoundary key={`${cur}-${me.store_id}`}><Screen /></ErrorBoundary>}
           </main>
         </div>
-        <nav className="bottomnav">
-          {allowed.map(([k, , ic], i) => <button key={k} className={cur === k ? 'on' : ''} onClick={() => go(k)}><span className="ico" style={{ '--h': (i * 47 + 210) % 360 }}><NavIcon k={k} fallback={ic} /></span>{t(k)}</button>)}
-          <button className={cur === 'account' ? 'on' : ''} onClick={() => go('account')}><span className="ico" style={{ '--h': 150 }}><NavIcon k="account" /></span>{lang === 'km' ? 'គណនី' : 'Account'}</button>
-          <button onClick={logout}><span className="ico" style={{ '--h': 20 }}><NavIcon k="logout" /></span>{t('logout')}</button>
-        </nav>
+        <BottomNav allowed={allowed} cur={cur} go={go} t={t} lang={lang} logout={logout} />
         {locked && <LockScreen onUnlock={() => { idle.current = Date.now(); setLocked(false); }} onLogout={logout} />}
       </div>
     </Ctx.Provider>
