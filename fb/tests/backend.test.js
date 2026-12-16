@@ -200,6 +200,13 @@ test('expenses: add, list, categories, delete; cashier cannot', async () => {
   assert.equal(r.total_cents, 50000 + 10000); assert.equal(r.rows.length, 2);
   await api.post(`/expenses/${e1.id}/delete`);
   assert.equal((await api.get('/expenses?store_id=1&month=2026-10')).total_cents, 10000);
+  await api.post('/expense-categories/cleaning/subs', { name: 'Floor' });
+  assert.deepEqual((await api.get('/expense-categories')).find((c) => c.id === 'cleaning').subs, ['Floor']);
+  await fails(api.post('/expense-categories/cleaning/subs', { name: 'floor' }), 'DUPLICATE');
+  const es = await api.post('/expenses', { store_id: 1, date: '2026-10-21', category: 'Cleaning', sub: 'Floor', amount: 5, currency: 'USD', note: 'mop' });
+  assert.equal((await api.get('/expenses?store_id=1&month=2026-10')).rows.find((r) => r.id === es.id).sub_category, 'Floor');
+  await api.post('/expense-categories/cleaning/subs/delete', { name: 'Floor' });
+  assert.deepEqual((await api.get('/expense-categories')).find((c) => c.id === 'cleaning').subs, []);
   await api.post('/expense-categories/cleaning/delete');
   await fails(api.post('/expense-categories/salary/delete'), 'PROTECTED');
   // manager may add for own store only

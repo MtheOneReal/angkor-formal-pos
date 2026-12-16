@@ -145,6 +145,7 @@ const NAV_PATHS = {
   trash: 'M4 7h16 M9 7V4h6v3 M6 7l1 13h10l1-13',
   image: 'M4 5h16v14H4z M8 10a1.5 1.5 0 1 0 0-3 M4 17l5-5 4 4 3-3 4 4',
   plus: 'M12 5v14 M5 12h14',
+  bag: 'M5 8h14l-1 12H6z M9 8a3 3 0 0 1 6 0',
   search: 'M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16z M21 21l-4.3-4.3',
   catalogue: 'M8 3l-5 3 2 4 3-1v12h8V9l3 1 2-4-5-3a4 4 0 0 1-8 0z',
   telegram: 'M22 2L11 13 M22 2l-7 20-4-9-9-4z',

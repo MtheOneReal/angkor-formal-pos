@@ -180,18 +180,35 @@ function UserForm({ u, stores, onClose, onSaved }) {
   );
 }
 
+function CatBlock({ c, run }) {
+  const [sub, setSub] = useState('');
+  return (
+    <div style={{ border: '1px solid var(--line)', borderRadius: 14, padding: '10px 12px' }}>
+      <div className="row" style={{ justifyContent: 'space-between' }}>
+        <b>{c.name}</b>
+        {c.name !== 'Salary' && <button className="btn" style={{ padding: '0 10px', minHeight: 30 }} onClick={() => window.confirm(`Delete category “${c.name}”? Old expenses keep their label.`) && run(() => api.post(`/expense-categories/${c.id}/delete`))}>✕</button>}
+      </div>
+      <div className="row wrap" style={{ margin: '8px 0' }}>
+        {(c.subs || []).map((x) => <span key={x} className="chip" style={{ minHeight: 32, padding: '2px 4px 2px 12px' }}>{x}<button className="btn" style={{ marginLeft: 6, padding: '0 8px', minHeight: 0, border: 0 }} onClick={() => window.confirm(`Remove sub-category “${x}”?`) && run(() => api.post(`/expense-categories/${c.id}/subs/delete`, { name: x }))}>✕</button></span>)}
+        {!(c.subs || []).length && <span className="muted small">No sub-categories yet.</span>}
+      </div>
+      <div className="row"><input placeholder={`Add sub-category to ${c.name}`} value={sub} onChange={(e) => setSub(e.target.value)} className="grow" /><button className="btn" onClick={() => run(async () => { await api.post(`/expense-categories/${c.id}/subs`, { name: sub }); setSub(''); })}>Add</button></div>
+    </div>
+  );
+}
+
 function Categories() {
   const [rows, setRows] = useState([]); const [name, setName] = useState(''); const [err, setErr] = useState(''); const [req, setReq] = useState('50');
   const load = () => { api.get('/expense-categories').then(setRows); api.get('/expense-settings').then((d) => setReq(String(d.photo_required_cents / 100))).catch(() => {}); };
   useEffect(() => { load(); }, []);
   const run = async (fn) => { setErr(''); try { await fn(); load(); } catch (e) { setErr(e.message); } };
   return (
-    <div className="card" style={{ maxWidth: 520 }}>
+    <div className="card" style={{ maxWidth: 620 }}>
       <h3>Receipt photo rule</h3><p className="muted small">Expenses at or above this amount must have a receipt photo (0 = never required).</p>
       <div className="row" style={{ margin: '8px 0 18px' }}><span>$</span><input type="number" min="0" value={req} onChange={(e) => setReq(e.target.value)} style={{ width: 120 }} /><button className="btn" onClick={() => run(() => api.post('/expense-settings', { photo_required_usd: Number(req) }))}>Save</button></div>
-      <h3>Expense categories</h3><p className="muted small">These appear in the Expenses screen. “Salary” is needed by payroll and stays.</p>
-      <div className="row wrap" style={{ margin: '10px 0' }}>{rows.map((c) => <span key={c.id} className="chip">{c.name}{c.name !== 'Salary' && <button className="btn" style={{ marginLeft: 8, padding: '0 8px', minHeight: 0 }} onClick={() => window.confirm(`Delete category “${c.name}”? Old expenses keep their label.`) && run(() => api.post(`/expense-categories/${c.id}/delete`))}>✕</button>}</span>)}</div>
-      <div className="row"><input placeholder="New category" value={name} onChange={(e) => setName(e.target.value)} className="grow" /><button className="btn primary" onClick={() => run(async () => { await api.post('/expense-categories', { name }); setName(''); })}>Add</button></div>
+      <h3>Expense categories</h3><p className="muted small">These appear in the Expenses screen. Add sub-categories under a category (for example Delivery → Grab). “Salary” is needed by payroll and stays.</p>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 10, margin: '10px 0' }}>{rows.map((c) => <CatBlock key={c.id} c={c} run={run} />)}</div>
+      <div className="row"><input placeholder="New category" value={name} onChange={(e) => setName(e.target.value)} className="grow" /><button className="btn primary" onClick={() => run(async () => { await api.post('/expense-categories', { name }); setName(''); })}>Add category</button></div>
       {err && <div className="error">{err}</div>}
     </div>
   );

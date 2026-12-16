@@ -386,3 +386,4 @@ body { min-height:100vh; min-height:100dvh; }
 @media (max-width:1100px) { .xp-grid { grid-template-columns:minmax(0,1fr); } .xp-add { position:static; order:-1; } }
 @media (max-width:640px) { .xp-cards { grid-template-columns:minmax(0,1fr); } .xp-inv { grid-template-columns:1fr; } .xp-month h1 { font-size:22px; } }
 .xp-amount input::-webkit-outer-spin-button, .xp-amount input::-webkit-inner-spin-button { -webkit-appearance:none; margin:0; } .xp-amount input { -moz-appearance:textfield; }
+.xp-sub { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }

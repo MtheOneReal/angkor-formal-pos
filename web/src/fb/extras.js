@@ -1,7 +1,7 @@
 // Expenses, attendance and payroll. Same pattern as routes.js: talks to Firestore, rules are the real gatekeeper.
 import { ApiErr, khrToUsdCents, dateOf } from './backend.js';
 
-export const DEFAULT_CATEGORIES = ['Rent', 'Electricity', 'Water', 'Internet', 'Salary', 'Supplies', 'Transport', 'Marketing', 'Other'];
+export const DEFAULT_CATEGORIES = ['Delivery', 'Plastic Bag', 'Electricity', 'Water', 'Rental', 'Salary', 'Internet', 'Other'];
 const PP = 7 * 3600 * 1000;
 export const localMinutes = (ts) => Math.floor((((ts + PP) % 86400000) + 86400000) % 86400000 / 60000);
 const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'x';
@@ -18,20 +18,33 @@ export function createExtras(B) {
   const dateOk = (d) => (/^\d{4}-\d{2}-\d{2}$/.test(String(d || '')) ? d : null);
 
   // ---------- expense categories ----------
+  const catSort = (x, y) => (x.name === 'Other') - (y.name === 'Other') || (x.ord ?? 999) - (y.ord ?? 999) || x.name.localeCompare(y.name);
   async function categories() {
     const rows = await list('expenseCategories');
-    if (!rows.length) return DEFAULT_CATEGORIES.map((name) => ({ id: slug(name), name, builtin: true }));
-    return rows.sort((a, b) => a.name.localeCompare(b.name)).map((r) => ({ id: r.id, name: r.name }));
+    if (!rows.length) return DEFAULT_CATEGORIES.map((name, ord) => ({ id: slug(name), name, ord, subs: [], builtin: true }));
+    return rows.sort(catSort).map((r) => ({ id: r.id, name: r.name, subs: Array.isArray(r.subs) ? r.subs : [] }));
   }
   async function seedIfEmpty() {
     if ((await list('expenseCategories')).length) return;
-    const wb = writeBatch(db); DEFAULT_CATEGORIES.forEach((name) => wb.set(ref('expenseCategories', slug(name)), { name })); await wb.commit();
+    const wb = writeBatch(db); DEFAULT_CATEGORIES.forEach((name, ord) => wb.set(ref('expenseCategories', slug(name)), { name, ord, subs: [] })); await wb.commit();
+  }
+  async function addSub(id, b) {
+    need('settings.manage'); await seedIfEmpty(); const c = await read('expenseCategories', id); if (!c) throw notFound('Category not found.');
+    const name = txt(b.name, 40).trim(); if (name.length < 1) throw bad('BAD_INPUT', 'Enter a sub-category name.');
+    const subs = Array.isArray(c.subs) ? c.subs : []; if (subs.some((x) => x.toLowerCase() === name.toLowerCase())) throw bad('DUPLICATE', 'This sub-category already exists.');
+    await fs.updateDoc(ref('expenseCategories', id), { subs: [...subs, name] }); await audit(null, 'expense_sub.add', 'expense_category', id, { category: c.name, name }); return { ok: true };
+  }
+  async function deleteSub(id, b) {
+    need('settings.manage'); await seedIfEmpty(); const c = await read('expenseCategories', id); if (!c) throw notFound('Category not found.');
+    const name = txt(b.name, 40).trim(); await fs.updateDoc(ref('expenseCategories', id), { subs: (Array.isArray(c.subs) ? c.subs : []).filter((x) => x !== name) });
+    await audit(null, 'expense_sub.delete', 'expense_category', id, { category: c.name, name }); return { ok: true };
   }
   async function addCategory(b) {
     need('settings.manage'); const name = txt(b.name, 40).trim(); if (name.length < 2) throw bad('BAD_INPUT', 'Enter a category name.');
     await seedIfEmpty(); const id = slug(name);
     if ((await read('expenseCategories', id))) throw bad('DUPLICATE', 'This category already exists.');
-    await setDoc(ref('expenseCategories', id), { name }); await audit(null, 'expense_category.add', 'expense_category', id, { name }); return { id };
+    const ord = Math.max(-1, ...(await list('expenseCategories')).filter((x) => x.name !== 'Other').map((x) => x.ord ?? 0)) + 1;
+    await setDoc(ref('expenseCategories', id), { name, ord, subs: [] }); await audit(null, 'expense_category.add', 'expense_category', id, { name }); return { id };
   }
   async function deleteCategory(id) {
     need('settings.manage'); await seedIfEmpty();
@@ -41,7 +54,7 @@ export function createExtras(B) {
   }
 
   // ---------- expenses ----------
-  const expView = (e) => ({ id: e.id, store_id: e.storeId, date: e.date, category: e.category, amount_cents: e.amountCents, input_currency: e.inputCurrency, input_amount: e.inputAmount, note: e.note || '', has_photo: !!e.hasPhoto, created_by_name: e.createdByName, created_ts: e.createdTs });
+  const expView = (e) => ({ id: e.id, store_id: e.storeId, date: e.date, category: e.category, sub_category: e.subCategory || '', amount_cents: e.amountCents, input_currency: e.inputCurrency, input_amount: e.inputAmount, note: e.note || '', has_photo: !!e.hasPhoto, created_by_name: e.createdByName, created_ts: e.createdTs });
   async function storesInScope(sel) {
     if (String(sel) === 'all') { if (!can('dashboard.all_stores')) return S().stores; return (await B.loadStores()).filter((s) => s.active !== false).map((s) => s.id); }
     return [assertStore(sel)];
@@ -81,7 +94,7 @@ export function createExtras(B) {
     const need$ = await photoThreshold(); if (need$ > 0 && cents >= need$ && !photo) throw bad('PHOTO_REQUIRED', `Expenses of $${(need$ / 100).toFixed(2)} or more need a photo of the receipt or invoice.`);
     const wb = writeBatch(db); const r = doc(collection(db, 'expenses'));
     if (photo) wb.set(ref('expensePhotos', r.id), { storeId, photo });
-    wb.set(r, { hasPhoto: !!photo, storeId, date, month: date.slice(0, 7), category, amountCents: cents, inputCurrency: currency, inputAmount: currency === 'USD' ? Math.round(amount * 100) / 100 : Math.round(amount), rate, note: txt(b.note, 200), createdBy: S().uid, createdByName: S().user.name, createdTs: now() });
+    wb.set(r, { hasPhoto: !!photo, storeId, date, month: date.slice(0, 7), category, subCategory: txt(b.sub, 40).trim(), amountCents: cents, inputCurrency: currency, inputAmount: currency === 'USD' ? Math.round(amount * 100) / 100 : Math.round(amount), rate, note: txt(b.note, 200), createdBy: S().uid, createdByName: S().user.name, createdTs: now() });
     auditIn(wb, storeId, 'expense.add', 'expense', r.id, { category, cents, date }); await wb.commit().catch(wrap('Could not save the expense'));
     return { id: r.id };
   }
@@ -314,6 +327,8 @@ export function createExtras(B) {
     if (method === 'POST' && (m = path.match(/^\/capital\/payments\/([^/]+)\/reverse$/))) return paymentReverse(m[1], b);
     if (method === 'GET' && path === '/expense-categories') { need('expenses.manage'); return categories(); }
     if (method === 'POST' && path === '/expense-categories') return addCategory(b);
+    if (method === 'POST' && (m = path.match(/^\/expense-categories\/([^/]+)\/subs$/))) return addSub(m[1], b);
+    if (method === 'POST' && (m = path.match(/^\/expense-categories\/([^/]+)\/subs\/delete$/))) return deleteSub(m[1], b);
     if (method === 'POST' && (m = path.match(/^\/expense-categories\/([^/]+)\/delete$/))) return deleteCategory(m[1]);
     if (method === 'GET' && path === '/expenses') return expensesList(q);
     if (method === 'GET' && path === '/expense-settings') { need('expenses.manage'); return { photo_required_cents: await photoThreshold() }; }
