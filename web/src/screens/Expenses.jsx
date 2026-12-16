@@ -22,13 +22,15 @@ export default function Expenses() {
   const { me, lang } = useApp(); const t = useT(); const [toast, show] = useToast(); const km = lang === 'km'; const L = (en, kh) => (km ? kh : en);
   const [store, setStore] = useState(String(me.store_id)); const [month, setMonth] = useState(todayISO().slice(0, 7));
   const [data, setData] = useState(null); const [cats, setCats] = useState([]); const [err, setErr] = useState('');
-  const [f, setF] = useState({ date: todayISO(), category: '', sub: '', amount: '', currency: 'USD', note: '', photo: null }); const [view, setView] = useState(null);
+  const [f, setF] = useState({ date: todayISO(), category: '', sub: '', method: 'bank', paid_by: me.name || '', amount: '', currency: 'USD', note: '', photo: null }); const [view, setView] = useState(null);
+  const [payers, setPayers] = useState([]);
   const upRef = useRef(null); const camRef = useRef(null);
   const pick = (file) => { if (!file) return; const r = new FileReader(); r.onload = () => { const img = new Image(); img.onload = () => { const k = Math.min(1, 1100 / Math.max(img.width, img.height)); const c = document.createElement('canvas'); c.width = img.width * k; c.height = img.height * k; c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); setF((x) => ({ ...x, photo: c.toDataURL('image/jpeg', 0.6) })); }; img.src = r.result; }; r.readAsDataURL(file); };
   const showPhoto = async (r) => { try { setView((await api.get(`/expenses/${r.id}/photo`)).photo); } catch (x) { setErr(x.message); } };
   const canAll = me.perms.includes('dashboard.all_stores');
   const load = () => api.get(`/expenses${qs({ store_id: store, month })}`).then(setData).catch((e) => setErr(e.message));
   useEffect(() => { load(); }, [store, month]);
+  useEffect(() => { api.get(`/expense-payers${qs({ store_id: store === 'all' ? me.store_id : store })}`).then((p) => setPayers(p.map((x) => x.name))).catch(() => setPayers([])); }, [store]);
   useEffect(() => { api.get('/expense-categories').then((c) => { setCats(c); setF((x) => ({ ...x, category: x.category || c[0]?.name || '' })); }); }, []);
   const add = async (e) => {
     e.preventDefault(); setErr('');
@@ -84,7 +86,7 @@ export default function Expenses() {
             {data && data.rows.map((r) => (
               <div className="xp-row" key={r.id}>
                 <span className="ico" style={{ '--h': hueFor(r.category, names) }}><NavIcon k={iconFor(r.category)} /></span>
-                <div className="xp-rowmain"><b>{r.category}{r.sub_category ? <span className="muted" style={{ fontWeight: 400 }}> · {r.sub_category}</span> : null}</b><div className="muted small">{r.date}{r.note ? ` · ${r.note}` : ''}{r.input_currency === 'KHR' ? ` · ${Math.round(r.input_amount).toLocaleString()} ៛` : ''}{r.created_by_name ? ` · ${r.created_by_name}` : ''}</div></div>
+                <div className="xp-rowmain"><b>{r.category}{r.sub_category ? <span className="muted" style={{ fontWeight: 400 }}> · {r.sub_category}</span> : null}</b><div className="muted small">{r.date}{r.note ? ` · ${r.note}` : ''}{r.input_currency === 'KHR' ? ` · ${Math.round(r.input_amount).toLocaleString()} ៛` : ''}{r.pay_method ? ` · ${{ bank: L('Bank', 'ធនាគារ'), cash: L('Cash', 'សាច់ប្រាក់'), card: L('Credit card', 'កាតឥណទាន') }[r.pay_method]}` : ''}{r.paid_by ? ` · ${L('Paid by', 'បង់ដោយ')} ${r.paid_by}` : (r.created_by_name ? ` · ${r.created_by_name}` : '')}</div></div>
                 <b className="num">{usd(r.amount_cents)}</b>
                 {r.has_photo ? <button className="xp-ibtn" title={L('View invoice', 'មើលវិក្កយបត្រ')} aria-label="View invoice" onClick={() => showPhoto(r)}><NavIcon k="image" /></button> : <span className="xp-ibtn off" title={L('No invoice', 'គ្មានវិក្កយបត្រ')}><NavIcon k="image" /></span>}
                 <button className="xp-ibtn" title="Delete" aria-label="Delete" onClick={() => del(r)}><NavIcon k="trash" /></button>
@@ -112,6 +114,12 @@ export default function Expenses() {
               <Choice small value={f.sub} onChange={(v) => setF({ ...f, sub: String(v) })} label="Sub-category" max={30} options={[{ value: '', label: L('None', 'គ្មាន') }, ...cats.find((c) => c.name === f.category).subs.map((x) => ({ value: x, label: x }))]} />
             </div>
           )}
+          <div className="xp-pay"><span className="muted small">{L('Paid with', 'បង់ដោយ')}</span>
+            <Choice small value={f.method} onChange={(v) => setF({ ...f, method: String(v) })} label="Paid with" options={[{ value: 'bank', label: L('Bank', 'ធនាគារ') }, { value: 'cash', label: L('Cash', 'សាច់ប្រាក់') }, { value: 'card', label: L('Credit card', 'កាតឥណទាន') }]} />
+          </div>
+          <div className="xp-pay"><span className="muted small">{L('Paid by', 'អ្នកបង់')}</span>
+            <Choice small value={f.paid_by} onChange={(v) => setF({ ...f, paid_by: String(v) })} label="Paid by" options={[...new Set([me.name, ...payers].filter(Boolean))].map((n) => ({ value: n, label: n }))} />
+          </div>
           <div className="xp-two">
             <input placeholder={L('Add a note (optional)', 'កំណត់ចំណាំ (ជាជម្រើស)')} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} />
             <input type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} aria-label="Date" />

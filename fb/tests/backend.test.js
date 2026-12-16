@@ -203,8 +203,9 @@ test('expenses: add, list, categories, delete; cashier cannot', async () => {
   await api.post('/expense-categories/cleaning/subs', { name: 'Floor' });
   assert.deepEqual((await api.get('/expense-categories')).find((c) => c.id === 'cleaning').subs, ['Floor']);
   await fails(api.post('/expense-categories/cleaning/subs', { name: 'floor' }), 'DUPLICATE');
-  const es = await api.post('/expenses', { store_id: 1, date: '2026-10-21', category: 'Cleaning', sub: 'Floor', amount: 5, currency: 'USD', note: 'mop' });
+  const es = await api.post('/expenses', { store_id: 1, date: '2026-10-21', category: 'Cleaning', sub: 'Floor', method: 'card', paid_by: 'Sokha', amount: 5, currency: 'USD', note: 'mop' });
   assert.equal((await api.get('/expenses?store_id=1&month=2026-10')).rows.find((r) => r.id === es.id).sub_category, 'Floor');
+  const esr = (await api.get('/expenses?store_id=1&month=2026-10')).rows.find((r) => r.id === es.id); assert.equal(esr.pay_method, 'card'); assert.equal(esr.paid_by, 'Sokha');
   await api.post('/expense-categories/cleaning/subs/delete', { name: 'Floor' });
   assert.deepEqual((await api.get('/expense-categories')).find((c) => c.id === 'cleaning').subs, []);
   await api.post('/expense-categories/cleaning/delete');

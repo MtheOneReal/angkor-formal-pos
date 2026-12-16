@@ -81,6 +81,9 @@ export const Spinner = () => <div className="muted" style={{ padding: 20 }}>Load
 // Tap-to-pick buttons shown from the start. A long list (more than `max`) falls back to a dropdown.
 export function Choice({ value, onChange, options, label, max = 10, small, style }) {
   const cur = String(value ?? '');
+  const ref = useRef(null);
+  const strip = ['Store', 'Shop', 'Branch'].includes(label); // shop pickers become one slim row on phones
+  useEffect(() => { const el = ref.current; const on = el && el.querySelector('.chip.on'); if (strip && on) el.scrollLeft = on.offsetLeft - (el.clientWidth - on.offsetWidth) / 2; }, [cur, strip]);
   if (options.length > max) {
     return (
       <select value={cur} onChange={(e) => { const o = options.find((x) => String(x.value) === e.target.value); if (o) onChange(o.value); }} aria-label={label} style={{ width: 'auto', minWidth: 160, ...style }}>
@@ -89,7 +92,7 @@ export function Choice({ value, onChange, options, label, max = 10, small, style
     );
   }
   return (
-    <div className={`choice${small ? ' sm' : ''}`} role="radiogroup" aria-label={label} style={style}>
+    <div ref={ref} className={`choice${small ? ' sm' : ''}${strip ? ' strip' : ''}`} role="radiogroup" aria-label={label} style={style}>
       {options.map((o) => {
         const on = String(o.value) === cur;
         return <button type="button" key={String(o.value)} role="radio" aria-checked={on} className={`chip${on ? ' on' : ''}`} onClick={() => onChange(o.value)}>{o.label}</button>;

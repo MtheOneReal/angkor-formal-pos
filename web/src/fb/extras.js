@@ -54,7 +54,7 @@ export function createExtras(B) {
   }
 
   // ---------- expenses ----------
-  const expView = (e) => ({ id: e.id, store_id: e.storeId, date: e.date, category: e.category, sub_category: e.subCategory || '', amount_cents: e.amountCents, input_currency: e.inputCurrency, input_amount: e.inputAmount, note: e.note || '', has_photo: !!e.hasPhoto, created_by_name: e.createdByName, created_ts: e.createdTs });
+  const expView = (e) => ({ id: e.id, store_id: e.storeId, date: e.date, category: e.category, sub_category: e.subCategory || '', pay_method: e.payMethod || '', paid_by: e.paidBy || '', amount_cents: e.amountCents, input_currency: e.inputCurrency, input_amount: e.inputAmount, note: e.note || '', has_photo: !!e.hasPhoto, created_by_name: e.createdByName, created_ts: e.createdTs });
   async function storesInScope(sel) {
     if (String(sel) === 'all') { if (!can('dashboard.all_stores')) return S().stores; return (await B.loadStores()).filter((s) => s.active !== false).map((s) => s.id); }
     return [assertStore(sel)];
@@ -94,7 +94,7 @@ export function createExtras(B) {
     const need$ = await photoThreshold(); if (need$ > 0 && cents >= need$ && !photo) throw bad('PHOTO_REQUIRED', `Expenses of $${(need$ / 100).toFixed(2)} or more need a photo of the receipt or invoice.`);
     const wb = writeBatch(db); const r = doc(collection(db, 'expenses'));
     if (photo) wb.set(ref('expensePhotos', r.id), { storeId, photo });
-    wb.set(r, { hasPhoto: !!photo, storeId, date, month: date.slice(0, 7), category, subCategory: txt(b.sub, 40).trim(), amountCents: cents, inputCurrency: currency, inputAmount: currency === 'USD' ? Math.round(amount * 100) / 100 : Math.round(amount), rate, note: txt(b.note, 200), createdBy: S().uid, createdByName: S().user.name, createdTs: now() });
+    wb.set(r, { hasPhoto: !!photo, storeId, date, month: date.slice(0, 7), category, subCategory: txt(b.sub, 40).trim(), payMethod: ['bank', 'cash', 'card'].includes(b.method) ? b.method : '', paidBy: txt(b.paid_by, 60).trim(), amountCents: cents, inputCurrency: currency, inputAmount: currency === 'USD' ? Math.round(amount * 100) / 100 : Math.round(amount), rate, note: txt(b.note, 200), createdBy: S().uid, createdByName: S().user.name, createdTs: now() });
     auditIn(wb, storeId, 'expense.add', 'expense', r.id, { category, cents, date }); await wb.commit().catch(wrap('Could not save the expense'));
     return { id: r.id };
   }
@@ -201,6 +201,10 @@ export function createExtras(B) {
     const off = b.day_off === '' || b.day_off == null ? null : Number(b.day_off); if (off != null && !(Number.isInteger(off) && off >= 0 && off <= 6)) throw bad('BAD_INPUT', 'Choose a day off.');
     await updateDoc(ref('staffDirectory', b.user_id), { workStartMin: st, workEndMin: en, dayOff: off }).catch(wrap('Could not save'));
     await audit(storeId, 'attendance.hours', 'staff', b.user_id, { start: b.start || null, end: b.end || null, dayOff: off }); return { ok: true };
+  }
+  async function expPayers(q) {
+    need('expenses.manage'); const storeId = assertStore(q.store_id || S().storeId);
+    return (await list('staffDirectory')).filter((r) => r.active !== false && (r.storeIds || []).map(Number).includes(storeId)).map((r) => ({ id: r.id, name: r.name }));
   }
   async function attStaff(q) {
     need('attendance.manage'); const storeId = assertStore(q.store_id || S().storeId);
@@ -344,6 +348,7 @@ export function createExtras(B) {
     if (method === 'POST' && path === '/attendance/clock-in') return clockIn(b);
     if (method === 'POST' && path === '/attendance/clock-out') return clockOut(b);
     if (method === 'GET' && path === '/attendance/staff') return attStaff(q);
+    if (method === 'GET' && path === '/expense-payers') return expPayers(q);
     if (method === 'GET' && path === '/attendance') return attList(q);
     if (method === 'POST' && path === '/attendance/manual') return attManual(b);
     if (method === 'POST' && path === '/attendance/hours') return attHours(b);
