@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../api.js';
-import { useApp, useT, Modal, useToast, Choice, MiniIcon } from '../ui.jsx';
+import { useApp, useT, Modal, useToast, Choice, MiniIcon, SUB_ICON } from '../ui.jsx';
 import { dt } from '../format.js';
 import { SOCIALS, SocialIcon } from '../socials.jsx';
 import PhoneDrop from './PhoneDrop.jsx';
@@ -189,7 +189,7 @@ function CatBlock({ c, run }) {
         {c.name !== 'Salary' && <button className="btn" style={{ padding: '0 10px', minHeight: 30 }} onClick={() => window.confirm(`Delete category “${c.name}”? Old expenses keep their label.`) && run(() => api.post(`/expense-categories/${c.id}/delete`))}>✕</button>}
       </div>
       <div className="row wrap" style={{ margin: '8px 0' }}>
-        {(c.subs || []).map((x) => <span key={x} className="chip" style={{ minHeight: 32, padding: '2px 4px 2px 12px' }}>{x}<button className="btn" style={{ marginLeft: 6, padding: '0 8px', minHeight: 0, border: 0 }} onClick={() => window.confirm(`Remove sub-category “${x}”?`) && run(() => api.post(`/expense-categories/${c.id}/subs/delete`, { name: x }))}>✕</button></span>)}
+        {(c.subs || []).map((x) => <span key={x} className="chip" style={{ minHeight: 32, padding: '2px 4px 2px 6px' }}>{SUB_ICON[String(x).toLowerCase()] && <MiniIcon k={SUB_ICON[String(x).toLowerCase()][0]} h={SUB_ICON[String(x).toLowerCase()][1]} />}<span style={{ marginLeft: 6 }}>{x}</span><button className="btn" style={{ marginLeft: 6, padding: '0 8px', minHeight: 0, border: 0 }} onClick={() => window.confirm(`Remove sub-category “${x}”?`) && run(() => api.post(`/expense-categories/${c.id}/subs/delete`, { name: x }))}>✕</button></span>)}
         {!(c.subs || []).length && <span className="muted small">No sub-categories yet.</span>}
       </div>
       <div className="row"><input placeholder={`Add sub-category to ${c.name}`} value={sub} onChange={(e) => setSub(e.target.value)} className="grow" /><button className="btn" onClick={() => run(async () => { await api.post(`/expense-categories/${c.id}/subs`, { name: sub }); setSub(''); })}>Add</button></div>

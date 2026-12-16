@@ -1,9 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { api, qs } from '../api.js';
-import { useApp, useT, useToast, Choice, NavIcon } from '../ui.jsx';
+import { useApp, useT, useToast, Choice, NavIcon, SUB_ICON } from '../ui.jsx';
 import { usd, todayISO } from '../format.js';
 
-const CAT_ICON = { delivery: 'moto', 'plastic bag': 'bag', rental: 'building', rent: 'building', electricity: 'bolt', water: 'drop', internet: 'wifi', salary: 'payroll', supplies: 'inventory', transport: 'car', marketing: 'megaphone', other: 'dots' };
+const CAT_ICON = { delivery: 'moto', 'startup cost': 'flag', 'plastic bag': 'bag', rental: 'building', rent: 'building', electricity: 'bolt', water: 'drop', internet: 'wifi', salary: 'payroll', supplies: 'inventory', transport: 'car', marketing: 'megaphone', other: 'dots' };
 const iconFor = (name) => CAT_ICON[String(name || '').toLowerCase()] || 'tag';
 const hueFor = (name, list) => { const i = Math.max(0, list.indexOf(name)); return (i * 47 + 20) % 360; };
 const shiftMonth = (m, d) => { const [y, mo] = m.split('-').map(Number); const x = new Date(y, mo - 1 + d, 1); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}`; };
@@ -113,7 +113,7 @@ export default function Expenses() {
           {cats.length > 6 && <button type="button" className="xp-more" onClick={() => setAllCats(!allCats)}>{allCats ? L('Fewer categories', 'ប្រភេទតិចជាង') : L(`More categories (${cats.length - 6})`, `ប្រភេទផ្សេងទៀត (${cats.length - 6})`)}<span className="ico" style={{ '--h': 260 }}><NavIcon k={allCats ? 'up' : 'down'} /></span></button>}
           {(cats.find((c) => c.name === f.category)?.subs || []).length > 0 && (
             <div className="xp-sub"><span className="muted small">↳ {f.category}</span>
-              <Choice small value={f.sub} onChange={(v) => setF({ ...f, sub: String(v) })} label="Sub-category" max={30} options={[{ value: '', label: L('None', 'គ្មាន') }, ...cats.find((c) => c.name === f.category).subs.map((x) => ({ value: x, label: x }))]} />
+              <Choice small value={f.sub} onChange={(v) => setF({ ...f, sub: String(v) })} label="Sub-category" max={30} options={[{ value: '', label: L('None', 'គ្មាន') }, ...cats.find((c) => c.name === f.category).subs.map((x) => { const si = SUB_ICON[String(x).toLowerCase()]; return { value: x, label: x, icon: si && si[0], h: si && si[1] }; })]} />
             </div>
           )}
           <div className="xp-payrow">

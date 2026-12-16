@@ -496,3 +496,5 @@ body { min-height:100vh; min-height:100dvh; }
 @media (max-width:860px) { .bottomnav { border:2px solid transparent; background:linear-gradient(var(--surface),var(--surface)) padding-box, linear-gradient(90deg,#E5603C,#F0B13C 35%,#4CAF8A 65%,#4C8DF5) border-box; } }
 /* logo-adjacent accents & save bar */
 .xp-savebar .xp-save { background:linear-gradient(135deg,#C9553A,#E08A3A 50%,#E9B94E); color:#fff; }
+.chip.withico { display:inline-flex; align-items:center; gap:6px; padding-left:6px; }
+.chip.withico .ico.mini { width:24px; height:24px; flex:none; } .chip.withico .ico.mini svg { width:14px; height:14px; }

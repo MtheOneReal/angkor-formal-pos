@@ -95,7 +95,7 @@ export function Choice({ value, onChange, options, label, max = 10, small, style
     <div ref={ref} className={`choice${small ? ' sm' : ''}${strip ? ' strip' : ''}`} role="radiogroup" aria-label={label} style={style}>
       {options.map((o) => {
         const on = String(o.value) === cur;
-        return <button type="button" key={String(o.value)} role="radio" aria-checked={on} className={`chip${on ? ' on' : ''}`} onClick={() => onChange(o.value)}>{o.label}</button>;
+        return <button type="button" key={String(o.value)} role="radio" aria-checked={on} className={`chip${on ? ' on' : ''}${o.icon ? ' withico' : ''}`} onClick={() => onChange(o.value)}>{o.icon && <span className="ico mini" style={{ '--h': o.h ?? 210 }}><NavIcon k={o.icon} /></span>}{o.label}</button>;
       })}
     </div>
   );
@@ -140,6 +140,11 @@ const NAV_PATHS = {
   bolt: 'M13 2L4 14h7l-1 8 9-12h-7z',
   drop: 'M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z',
   wifi: 'M5 12.5a10 10 0 0 1 14 0 M8.5 16a5 5 0 0 1 7 0 M12 19.5v.01',
+  flag: 'M5 21V4 M5 4h13l-2.5 4.5L18 13H5',
+  sofa: 'M5 11V8a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v3 M2.5 14a2 2 0 0 1 4 0v1.5h11V14a2 2 0 0 1 4 0v5h-19z M6 19v1.5 M18 19v1.5',
+  hammer: 'M14 6l4 4 M3 21l9-9 M13 4l7 7-2.5 2.5-7-7z M17 3l4 4',
+  key: 'M4 12a4 4 0 1 0 8 0a4 4 0 1 0-8 0 M12 12h9 M18 12v3 M15 12v2.5',
+  monitor: 'M3 5h18v11H3z M8 20h8 M12 16v4',
   moto: 'M2.5 18.5a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0 M16.5 18.5a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0 M7.5 18.5h6.5l2.5-11h-2.5 M16.5 7.5h2.5 M3 7h6.5v5.5H3z M9.5 12.5h5',
   building: 'M5 21V4h9v17 M14 9h5v12 M3 21h18 M8 8h2 M8 12h2 M8 16h2 M16.5 13v.01 M16.5 17v.01',
   car: 'M5 16l1.5-6h11L19 16 M3 16h18v3H3z M7 19.5v.01 M17 19.5v.01',
@@ -169,6 +174,8 @@ export function NavIcon({ k, fallback }) {
 }
 
 // One distinct starting colour per page, so every menu circle looks different.
+// Icons and colours for the sub-categories we suggest.
+export const SUB_ICON = { decor: ['sofa', 30], renovation: ['hammer', 200], equipment: ['monitor', 260], deposit: ['key', 150] };
 export const PAGE_HUE = { register: 67, inventory: 215, jobs: 318, bestsellers: 335, checklist: 352, transfers: 182, sales: 268, customers: 28, expenses: 161, attendance: 8, payroll: 45, report: 238, capital: 292, dashboard: 198, settings: 250, account: 125, logout: 20 };
 export const pageHue = (k, fb = 210) => (PAGE_HUE[k] ?? fb);
 

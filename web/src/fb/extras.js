@@ -19,7 +19,22 @@ export function createExtras(B) {
 
   // ---------- expense categories ----------
   const catSort = (x, y) => (x.name === 'Other') - (y.name === 'Other') || (x.ord ?? 999) - (y.ord ?? 999) || x.name.localeCompare(y.name);
+  // One-time: add the "Startup cost" category (with its sub-categories) the first time an owner opens the app after this release.
+  async function ensureStartupCost() {
+    try {
+      if (!can('settings.manage') || localStorage.getItem('af_startup_cost') === '1') return;
+      await seedIfEmpty();
+      const rows = await list('expenseCategories');
+      if (!rows.some((r) => String(r.name).toLowerCase() === 'startup cost')) {
+        const ord = Math.max(-1, ...rows.filter((x) => x.name !== 'Other').map((x) => x.ord ?? 0)) + 1;
+        await setDoc(ref('expenseCategories', slug('Startup cost')), { name: 'Startup cost', ord, subs: ['Decor', 'Renovation', 'Equipment', 'Deposit'] });
+        await audit(null, 'expense_category.add', 'expense_category', slug('Startup cost'), { name: 'Startup cost' });
+      }
+      localStorage.setItem('af_startup_cost', '1');
+    } catch { /* not allowed or offline: try again next time */ }
+  }
   async function categories() {
+    await ensureStartupCost();
     const rows = await list('expenseCategories');
     if (!rows.length) return DEFAULT_CATEGORIES.map((name, ord) => ({ id: slug(name), name, ord, subs: [], builtin: true }));
     return rows.sort(catSort).map((r) => ({ id: r.id, name: r.name, subs: Array.isArray(r.subs) ? r.subs : [] }));
