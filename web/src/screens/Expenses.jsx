@@ -134,7 +134,7 @@ export default function Expenses() {
           {data && data.photo_required_cents > 0 && <p className="muted small">{L(`An invoice photo is required for expenses of ${usd(data.photo_required_cents)} or more.`, `ត្រូវភ្ជាប់រូបវិក្កយបត្រ បើចំណាយ ${usd(data.photo_required_cents)} ឡើងទៅ។`)}</p>}
           {store === 'all' && <p className="muted small">New expenses are added to your current store ({me.stores.find((s) => s.id === me.store_id)?.name}).</p>}
           {err && <div className="error">{err}</div>}
-          <button className="btn primary xp-save">{L('Save expense', 'រក្សាទុកចំណាយ')}</button>
+          <div className="xp-savebar"><button className="btn primary xp-save">{L('Save expense', 'រក្សាទុកចំណាយ')}</button></div>
         </form>
       </div>
       {view && <div className="modal-bg" onClick={() => setView(null)}><div className="modal" style={{ maxWidth: 720 }}><img src={view} alt="Invoice" style={{ width: '100%', maxHeight: '78vh', objectFit: 'contain', borderRadius: 8 }} /><button className="btn" style={{ marginTop: 10 }} onClick={() => setView(null)}>Close</button></div></div>}
