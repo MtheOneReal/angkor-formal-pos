@@ -7,7 +7,7 @@ import { getAuth } from 'firebase-admin/auth';
 import { getFirestore } from 'firebase-admin/firestore';
 import { GoogleAuth } from 'google-auth-library';
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { INVOICE_PROMPT, parseAiJson, decideInvoice, pickPhotoSize, buildApprovalNotice, buildReminder, buildShopTotal, buildOwnerTotal } from './invoice.js';
+import { INVOICE_PROMPT, parseAiJson, decideInvoice, pickPhotoSize, buildApprovalNotice, buildReminder, buildShopTotal, buildOwnerTotal, buildTasksNudge } from './invoice.js';
 import { WATCHED, describeChange } from './changelog.js';
 import { buildSummary, buildChecklistMorning, buildChecklistEvening, DEFAULT_TASKS, phnomPenhDate, tillPassword, validPin } from './logic.js';
 
@@ -233,6 +233,16 @@ async function postShopTotals(prefix) {
 export const shopTotals = onSchedule({ schedule: '0 22 * * *', timeZone: 'Asia/Phnom_Penh', region: REGION, secrets: [TELEGRAM_BOT_TOKEN] }, async () => {
   const cfg = await invoiceCfg(); if (!cfg.enabled || cfg.totals === false) return; await postShopTotals('');
 });
+// This week's (Monday-based) task counts per person, sent to the owner team group.
+async function postTasksNudge(prefix) {
+  const cfg = await invoiceCfg(); const owner = /^-?\d{5,20}$/.test(String(cfg.ownerGroup || '')) ? String(cfg.ownerGroup) : ''; if (!owner) return 0;
+  const d = new Date(`${phnomPenhDate()}T00:00:00Z`); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); const week = d.toISOString().slice(0, 10);
+  const by = new Map(); for (const x of (await db.collection('weeklyTasks').where('weekStart', '==', week).get()).docs.map((q) => q.data())) { const k = x.assigneeId || x.assigneeName; if (!by.has(k)) by.set(k, { name: x.assigneeName || '?', open: 0, total: 0 }); const r = by.get(k); r.total += 1; if (x.status !== 'done') r.open += 1; }
+  const text = buildTasksNudge({ rows: [...by.values()].sort((a, b) => b.open - a.open || a.name.localeCompare(b.name)) }); if (!text) return 0;
+  await sendTelegram(TELEGRAM_BOT_TOKEN.value(), owner, `${prefix}${text}`); return 1;
+}
+// Tuesday 20:00: nudge before the Wednesday meeting.
+export const tasksNudge = onSchedule({ schedule: '0 20 * * 2', timeZone: 'Asia/Phnom_Penh', region: REGION, secrets: [TELEGRAM_BOT_TOKEN] }, async () => { await postTasksNudge(''); });
 // Owner presses "Connect Telegram" in Settings: registers the invoice webhook with Telegram (or, with check:true, just reports its status).
 export const invoiceConnect = onCall({ region: REGION, secrets: [TELEGRAM_BOT_TOKEN] }, async (req) => {
   await requireOwner(req); const token = TELEGRAM_BOT_TOKEN.value(); const api = (m, body) => fetch(`https://api.telegram.org/bot${token}/${m}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) }).then((r) => r.json());
@@ -245,7 +255,7 @@ export const invoiceConnect = onCall({ region: REGION, secrets: [TELEGRAM_BOT_TO
 });
 // Owner presses "Send a test total now" in Settings so managers can check the wording.
 export const invoiceTotalsTest = onCall({ region: REGION, secrets: [TELEGRAM_BOT_TOKEN] }, async (req) => {
-  await requireOwner(req); try { const n = await postShopTotals('Test ✔\n\n'); if (!n) throw new Error('No group is linked to a shop yet.'); } catch (e) { throw new HttpsError('internal', String(e.message || e)); }
+  await requireOwner(req); try { const n = await postShopTotals('Test ✔\n\n'); await postTasksNudge('Test ✔\n\n'); if (!n) throw new Error('No group is linked to a shop yet.'); } catch (e) { throw new HttpsError('internal', String(e.message || e)); }
   return { ok: true };
 });
 

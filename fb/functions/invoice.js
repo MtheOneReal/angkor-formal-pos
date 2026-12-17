@@ -79,3 +79,10 @@ export function buildOwnerTotal({ date, rows }) {
 export function buildShopTotal({ shop, date, count, totalCents }) {
   return [`📊 សរុបការលក់ថ្ងៃទី ${kmDate(date)}`, `🏬 ${shop}`, `🧾 ចំនួនការលក់៖ ${count}`, `💵 សរុប៖ ${usd(totalCents)}`].join('\n');
 }
+
+// Tuesday night, owner team group: who still has unfinished Weekly tasks before the Wednesday meeting.
+export function buildTasksNudge({ rows }) {
+  if (!rows.length) return '';
+  const open = rows.filter((r) => r.open > 0); const lines = (open.length ? open : rows).map((r) => (r.open > 0 ? `• ${r.name}៖ នៅសល់ ${r.open} / ${r.total}` : `• ${r.name}៖ ចប់ទាំងអស់ ✅ (${r.total})`));
+  return [`📋 ការងារប្រចាំសប្តាហ៍ — ថ្ងៃស្អែកជាថ្ងៃប្រជុំ`, '', open.length ? 'ការងារមិនទាន់ចប់៖' : 'ការងារទាំងអស់ចប់ហើយ 🎉', ...lines].join('\n');
+}
