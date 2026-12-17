@@ -564,3 +564,4 @@ input[type=password]::placeholder { letter-spacing:0; font-size:15px; }
 
 .xp-row > b.num { flex:0 0 100px; width:100px; text-align:right; white-space:nowrap; }
 @media (max-width:600px){ .xp-date-col { flex-basis:48px; width:48px; } .xp-row > b.num { flex-basis:76px; width:76px; font-size:15px; } }
+.xp-date-col { border-left:0 !important; padding-left:0 !important; }
