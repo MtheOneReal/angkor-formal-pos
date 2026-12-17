@@ -82,6 +82,8 @@ export function createExtras(B) {
     }
     return out;
   }
+  // Photo is optional for now: the app never blocks saving an expense without one. Set true to enforce the Settings amount again.
+  const ENFORCE_EXPENSE_PHOTO = false;
   const photoThreshold = async () => (await read('settings', 'expenses'))?.photoRequiredCents ?? 5000;
   async function expenseSettings(b) {
     need('settings.manage'); const c = Math.round(Number(b.photo_required_usd) * 100); if (!(c >= 0 && c <= 10000000)) throw bad('BAD_INPUT', 'Enter an amount in dollars (0 means never required).');
@@ -106,7 +108,7 @@ export function createExtras(B) {
     if (!(cents > 0)) throw bad('BAD_INPUT', 'That amount is too small.');
     const photo = typeof b.photo === 'string' && b.photo.startsWith('data:image/') ? b.photo : null;
     if (photo && photo.length > 260000) throw bad('PHOTO_TOO_BIG', 'The photo is too large. Try a smaller picture.');
-    const need$ = await photoThreshold(); if (need$ > 0 && cents >= need$ && !photo) throw bad('PHOTO_REQUIRED', `Expenses of $${(need$ / 100).toFixed(2)} or more need a photo of the receipt or invoice.`);
+    const need$ = await photoThreshold(); if (ENFORCE_EXPENSE_PHOTO && need$ > 0 && cents >= need$ && !photo) throw bad('PHOTO_REQUIRED', `Expenses of $${(need$ / 100).toFixed(2)} or more need a photo of the receipt or invoice.`);
     const wb = writeBatch(db); const r = doc(collection(db, 'expenses'));
     if (photo) wb.set(ref('expensePhotos', r.id), { storeId, photo });
     wb.set(r, { hasPhoto: !!photo, storeId, date, month: date.slice(0, 7), category, subCategory: txt(b.sub, 40).trim(), payMethod: ['bank', 'cash', 'card'].includes(b.method) ? b.method : '', paidBy: txt(b.paid_by, 60).trim(), amountCents: cents, inputCurrency: currency, inputAmount: currency === 'USD' ? Math.round(amount * 100) / 100 : Math.round(amount), rate, note: txt(b.note, 200), createdBy: S().uid, createdByName: S().user.name, createdTs: now() });

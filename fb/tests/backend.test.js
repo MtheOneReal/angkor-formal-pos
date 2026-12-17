@@ -300,11 +300,11 @@ test('deleting a store, product or customer works only when there is no history'
   await fails(api.post('/admin/stores/1/delete'), 'HAS_HISTORY');
 });
 
-test('expense receipt photo is required above the limit and can be viewed', async () => {
+test('expense receipt photo is optional (never blocks saving) and can be viewed', async () => {
   const { api } = await setup();
   const photo = 'data:image/jpeg;base64,AAAA';
   await api.post('/expenses', { store_id: 1, date: '2026-10-21', category: 'Water', amount: 10, currency: 'USD' }); // under $50
-  await fails(api.post('/expenses', { store_id: 1, date: '2026-10-21', category: 'Rent', amount: 500, currency: 'USD' }), 'PHOTO_REQUIRED');
+  await api.post('/expenses', { store_id: 1, date: '2026-10-21', category: 'Rent', amount: 500, currency: 'USD' }); // no photo: allowed
   const e = await api.post('/expenses', { store_id: 1, date: '2026-10-21', category: 'Rent', amount: 500, currency: 'USD', photo });
   assert.equal((await api.get(`/expenses/${e.id}/photo`)).photo, photo);
   assert.equal((await api.get('/expenses?store_id=1&month=2026-10')).rows.find((r) => r.id === e.id).has_photo, true);
