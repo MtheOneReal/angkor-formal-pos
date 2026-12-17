@@ -6,6 +6,7 @@ import { initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore } from 'firebase-admin/firestore';
 import { GoogleAuth } from 'google-auth-library';
+import { createHmac, timingSafeEqual } from 'node:crypto';
 import { INVOICE_PROMPT, parseAiJson, decideInvoice, pickPhotoSize, buildApprovalNotice, buildReminder, buildShopTotal } from './invoice.js';
 import { WATCHED, describeChange } from './changelog.js';
 import { buildSummary, buildChecklistMorning, buildChecklistEvening, DEFAULT_TASKS, phnomPenhDate, tillPassword, validPin } from './logic.js';
@@ -14,7 +15,9 @@ initializeApp();
 const db = getFirestore();
 const REGION = 'asia-southeast1';
 const TELEGRAM_BOT_TOKEN = defineSecret('TELEGRAM_BOT_TOKEN');
-const INVOICE_WEBHOOK_SECRET = defineSecret('INVOICE_WEBHOOK_SECRET');
+// The webhook secret is worked out from the bot token (nothing extra to type or store). Telegram sends it back on every update and we compare.
+const webhookSecret = () => createHmac('sha256', TELEGRAM_BOT_TOKEN.value()).update('angkor-invoice-webhook-v1').digest('hex');
+const sameSecret = (a, b) => { const x = Buffer.from(String(a || '')); const y = Buffer.from(String(b || '')); return x.length === y.length && timingSafeEqual(x, y); };
 
 async function sendTelegram(token, chatId, text) {
   const r = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
@@ -135,8 +138,8 @@ async function downloadPhoto(token, fileId) {
 }
 
 // Telegram calls this for every new message in the groups the bot is in. Keep it quick: save the photo, answer 200.
-export const invoiceHook = onRequest({ region: REGION, secrets: [TELEGRAM_BOT_TOKEN, INVOICE_WEBHOOK_SECRET], memory: '512MiB', timeoutSeconds: 60 }, async (req, res) => {
-  if (req.get('x-telegram-bot-api-secret-token') !== INVOICE_WEBHOOK_SECRET.value()) { res.status(403).send('no'); return; }
+export const invoiceHook = onRequest({ region: REGION, secrets: [TELEGRAM_BOT_TOKEN], memory: '512MiB', timeoutSeconds: 60 }, async (req, res) => {
+  if (!sameSecret(req.get('x-telegram-bot-api-secret-token'), webhookSecret())) { res.status(403).send('no'); return; }
   try {
     const m = req.body && req.body.message; if (!m || !m.chat || m.chat.type === 'private') { res.send('ok'); return; }
     const chatId = String(m.chat.id);
@@ -226,6 +229,16 @@ async function postShopTotals(prefix) {
 // 22:00: each shop's group gets its own total of approved sales for the day.
 export const shopTotals = onSchedule({ schedule: '0 22 * * *', timeZone: 'Asia/Phnom_Penh', region: REGION, secrets: [TELEGRAM_BOT_TOKEN] }, async () => {
   const cfg = await invoiceCfg(); if (!cfg.enabled || cfg.totals === false) return; await postShopTotals('');
+});
+// Owner presses "Connect Telegram" in Settings: registers the invoice webhook with Telegram (or, with check:true, just reports its status).
+export const invoiceConnect = onCall({ region: REGION, secrets: [TELEGRAM_BOT_TOKEN] }, async (req) => {
+  await requireOwner(req); const token = TELEGRAM_BOT_TOKEN.value(); const api = (m, body) => fetch(`https://api.telegram.org/bot${token}/${m}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) }).then((r) => r.json());
+  const url = `https://${REGION}-${process.env.GCLOUD_PROJECT}.cloudfunctions.net/invoiceHook`;
+  try {
+    if (!req.data?.check) { const r = await api('setWebhook', { url, secret_token: webhookSecret(), allowed_updates: ['message'] }); if (!r.ok) throw new Error(r.description || 'Telegram refused'); }
+    const info = (await api('getWebhookInfo')).result || {};
+    return { ok: true, connected: info.url === url, pending: info.pending_update_count || 0, last_error: info.last_error_message || '' };
+  } catch (e) { throw new HttpsError('internal', String(e.message || e).replace(token, '***')); }
 });
 // Owner presses "Send a test total now" in Settings so managers can check the wording.
 export const invoiceTotalsTest = onCall({ region: REGION, secrets: [TELEGRAM_BOT_TOKEN] }, async (req) => {

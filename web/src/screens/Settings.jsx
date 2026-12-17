@@ -316,7 +316,9 @@ function Telegram() {
 
 // Which Telegram group belongs to which shop, which AI reads the invoice photos, and the 10 PM totals.
 function InvoiceSettings() {
-  const { me } = useApp(); const [f, setF] = useState(null); const [msg, setMsg] = useState(''); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
+  const { me } = useApp(); const [f, setF] = useState(null); const [msg, setMsg] = useState(''); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false); const [conn, setConn] = useState(null);
+  const connect = async (check) => { setBusy(true); setErr(''); try { setConn(await api.post('/invoice-settings/connect', { check })); } catch (e) { if (!check) setErr(e.message); } finally { setBusy(false); } };
+  useEffect(() => { connect(true); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const shops = me.stores.filter((s) => s.kind !== 'warehouse');
   const load = () => api.get('/invoice-settings').then(setF).catch((e) => setErr(e.message));
   useEffect(() => { load(); }, []);
@@ -330,6 +332,7 @@ function InvoiceSettings() {
     <div className="card" style={{ maxWidth: 680 }}>
       <h3>Invoices from the shop Telegram groups</h3>
       <p className="muted small">The bot reads invoice photos posted in each shop’s group. Each one waits on the Income page (“Waiting for approval”) until a manager or owner approves it. At 9:45 PM approvers are reminded, and at 10:00 PM each group gets its own shop’s total of approved sales.</p>
+      <div className="row" style={{ alignItems: 'center', gap: 12, marginBottom: 12 }}><button className="btn primary" disabled={busy} onClick={() => connect(false)}>{conn && conn.connected ? 'Reconnect Telegram' : 'Connect Telegram'}</button><span className="muted small">{conn ? (conn.connected ? `Connected ✔${conn.pending ? ` · ${conn.pending} waiting` : ''}${conn.last_error ? ` · last error: ${conn.last_error}` : ''}` : 'Not connected yet') : 'One press links the bot to the app. Nothing to type.'}</span></div>
       <label style={{ display: 'flex', gap: 10, alignItems: 'center', textTransform: 'none', fontSize: 15, color: 'var(--text)' }}><input type="checkbox" checked={f.enabled} onChange={(e) => setF({ ...f, enabled: e.target.checked })} style={{ width: 22, height: 22 }} />Read invoices from the groups</label>
       <label style={{ display: 'flex', gap: 10, alignItems: 'center', textTransform: 'none', fontSize: 15, color: 'var(--text)' }}><input type="checkbox" checked={f.totals} onChange={(e) => setF({ ...f, totals: e.target.checked })} style={{ width: 22, height: 22 }} />Send reminder and 10 PM shop totals</label>
       <label>Which AI reads the photos</label>
