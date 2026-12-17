@@ -1,4 +1,5 @@
 import { onSchedule } from 'firebase-functions/v2/scheduler';
+import { onDocumentWrittenWithAuthContext } from 'firebase-functions/v2/firestore';
 import { onCall, onRequest, HttpsError } from 'firebase-functions/v2/https';
 import { defineSecret } from 'firebase-functions/params';
 import { initializeApp } from 'firebase-admin/app';
@@ -6,6 +7,7 @@ import { getAuth } from 'firebase-admin/auth';
 import { getFirestore } from 'firebase-admin/firestore';
 import { GoogleAuth } from 'google-auth-library';
 import { INVOICE_PROMPT, parseAiJson, decideInvoice, pickPhotoSize, buildApprovalNotice, buildReminder, buildShopTotal } from './invoice.js';
+import { WATCHED, describeChange } from './changelog.js';
 import { buildSummary, buildChecklistMorning, buildChecklistEvening, DEFAULT_TASKS, phnomPenhDate, tillPassword, validPin } from './logic.js';
 
 initializeApp();
@@ -229,4 +231,17 @@ export const shopTotals = onSchedule({ schedule: '0 22 * * *', timeZone: 'Asia/P
 export const invoiceTotalsTest = onCall({ region: REGION, secrets: [TELEGRAM_BOT_TOKEN] }, async (req) => {
   await requireOwner(req); try { const n = await postShopTotals('Test ✔\n\n'); if (!n) throw new Error('No group is linked to a shop yet.'); } catch (e) { throw new HttpsError('internal', String(e.message || e)); }
   return { ok: true };
+});
+
+
+// ====================================================================================
+// Change log: who added, edited or deleted a record, written by the server so it cannot be faked or erased from the app.
+// ====================================================================================
+// One trigger for every top-level collection; only the WATCHED ones are logged (the log itself is not watched, so there is no loop).
+export const logChanges = onDocumentWrittenWithAuthContext({ document: '{col}/{id}', region: REGION }, async (event) => {
+  const col = event.params.col; if (!WATCHED.includes(col)) return;
+  const before = event.data?.before?.exists ? event.data.before.data() : null; const after = event.data?.after?.exists ? event.data.after.data() : null;
+  const e = describeChange({ col, id: event.params.id, before, after, authType: event.authType, authId: event.authId, ts: Date.now() }); if (!e) return;
+  if (e.userId) { try { e.userName = ((await db.doc(`users/${e.userId}`).get()).data() || {}).name || ''; } catch { e.userName = ''; } }
+  await db.collection('changeLog').add(e);
 });

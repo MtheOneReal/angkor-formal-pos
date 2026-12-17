@@ -120,6 +120,7 @@ export function useName() {
 
 // Line icons for the side menu (one colour, drawn with strokes).
 const NAV_PATHS = {
+  edit: 'M4 20h4L19 9l-4-4L4 16z M13.5 6.5l4 4',
   register: 'M6 3h12v18l-3-2-3 2-3-2-3 2z M9 8h6 M9 12h6',
   inventory: 'M3 7l9-4 9 4v10l-9 4-9-4z M3 7l9 4 9-4 M12 11v10',
   bestsellers: 'M8 4h8v5a4 4 0 0 1-8 0z M8 6H5a2 2 0 0 0 0 4h3 M16 6h3a2 2 0 0 1 0 4h-3 M12 13v4 M8 21h8 M10 17h4',

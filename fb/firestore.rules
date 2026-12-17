@@ -375,6 +375,8 @@ service cloud.firestore {
     }
 
     // ---------- activity log ----------
+    // Written only by the server (Cloud Function). Only owners read it, and nobody can edit or delete it from the app.
+    match /changeLog/{id} { allow read: if isOwner(); allow write: if false; }
     match /auditLog/{id} {
       allow read: if isLead();
       allow create: if active() && request.resource.data.userId == request.auth.uid;

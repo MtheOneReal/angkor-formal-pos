@@ -199,6 +199,14 @@ export function createExtras(B) {
     const wb = writeBatch(db); wb.update(ref('incomePending', id), { status: 'rejected', rejectedBy: S().uid, rejectedTs: now() }); wb.delete(ref('incomePendingPhotos', id));
     auditIn(wb, storeId, 'income.reject', 'income_pending', id, {}); await wb.commit().catch(wrap('Could not reject')); return { ok: true };
   }
+  // The server-written change log (who added, edited or deleted what). Owners only.
+  async function changeLogList(q) {
+    need('settings.manage'); const t = dateOf(now()); const from = dateOk(q.from) || t; const to = dateOk(q.to) || t;
+    const a = Date.parse(`${from}T00:00:00+07:00`); const z = Date.parse(`${to}T23:59:59.999+07:00`);
+    const rows = (await list('changeLog', where('ts', '>=', a), where('ts', '<=', z))).sort((x, y) => y.ts - x.ts).slice(0, 500);
+    const users = new Map((await list('users')).map((u) => [u.id, u.name]));
+    return { rows: rows.map((r) => ({ id: r.id, ts: r.ts, col: r.col, doc_id: r.docId, action: r.action, user_id: r.userId, user_name: r.userName || users.get(r.userId) || (r.userId ? String(r.userId).slice(0, 6) : 'system'), store_id: r.storeId, summary: r.summary, changes: r.changes || [] })) };
+  }
   // Owner settings for the Telegram invoice reader: which group belongs to which shop, and which AI reads the photos.
   async function invoiceSettingsGet() {
     need('settings.manage'); const x = (await read('settings', 'invoice')) || {}; const seen = await list('telegramGroups');
@@ -449,6 +457,7 @@ export function createExtras(B) {
     if (method === 'GET' && (m = path.match(/^\/income-pending\/([^/]+)\/photos$/))) return pendingPhotos(m[1]);
     if (method === 'POST' && (m = path.match(/^\/income-pending\/([^/]+)\/approve$/))) return pendingApprove(m[1], b);
     if (method === 'POST' && (m = path.match(/^\/income-pending\/([^/]+)\/reject$/))) return pendingReject(m[1]);
+    if (method === 'GET' && path === '/change-log') return changeLogList(q);
     if (method === 'GET' && path === '/invoice-settings') return invoiceSettingsGet();
     if (method === 'POST' && path === '/invoice-settings') return invoiceSettingsSave(b);
     if (method === 'GET' && path === '/income') return incomeList(q);

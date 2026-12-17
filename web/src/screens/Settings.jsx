@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../api.js';
-import { useApp, useT, Modal, useToast, Choice, MiniIcon, SUB_ICON, BI, MoneyInput } from '../ui.jsx';
+import { useApp, useT, Modal, useToast, Choice, MiniIcon, SUB_ICON, BI, MoneyInput, NavIcon } from '../ui.jsx';
 import { dt } from '../format.js';
 import { SOCIALS, SocialIcon } from '../socials.jsx';
 import PhoneDrop from './PhoneDrop.jsx';
+import { RANGES, rangeOf, addDays } from './Expenses.jsx';
+import { todayISO } from '../format.js';
 
 const SWITCHES = [
   ['require_scan_to_sell', 'Require scan to sell', 'Typed items need a manager PIN.'], ['blind_counts', 'Blind cash count', 'Cashier does not see the difference at shift close.'],
@@ -220,11 +222,56 @@ function Rate() {
     <button className="btn primary" style={{ marginTop: 12 }} disabled={!me.perms.includes('rates.set')} onClick={async () => { try { await api.post('/rates', { khr_per_usd: Number(v) }); show('Rate saved'); reload(); } catch (e) { setErr(e.message); } }}>Save rate</button>{toast}</div>);
 }
 
-function Audit() {
+function AuditActions() {
   const [rows, setRows] = useState(null); const { me } = useApp();
   useEffect(() => { api.get('/admin/audit?limit=200').then(setRows).catch(() => setRows([])); }, []);
   if (!me.perms.includes('audit.view')) return <p className="muted">Not available for your role.</p>;
   return (<div className="card" style={{ overflow: 'auto' }}><table><thead><tr><th>When</th><th>Who</th><th>What</th></tr></thead><tbody>{(rows || []).map((r) => <tr key={r.id}><td>{dt(r.ts)}</td><td>{r.user_name}</td><td>{r.action}<div className="small muted">{r.detail && String(r.detail).slice(0, 120)}</div></td></tr>)}</tbody></table></div>);
+}
+
+const COL = { sales: 'sale', returns: 'return', expenses: 'expense', income: 'income entry', incomePending: 'invoice waiting for approval', attendance: 'attendance record', shifts: 'cash shift', transfers: 'stock transfer', approvals: 'approval', customers: 'customer', alterations: 'alteration job', balances: 'customer balance', balancePayments: 'balance payment', designs: 'product', items: 'product size/colour', costs: 'product cost', users: 'staff account', staffDirectory: 'staff profile', stores: 'shop', settings: 'setting', expenseCategories: 'expense category', shareholders: 'shareholder', capitalPayments: 'capital payment', profitPayouts: 'profit payout', profitCloses: 'profit close', brands: 'brand', types: 'type', colours: 'colour', stocktakes: 'stock count' };
+const ACT = { delete: { verb: 'deleted', icon: 'trash', h: 5 }, update: { verb: 'edited', icon: 'edit', h: 45 }, create: { verb: 'added', icon: 'plus', h: 140 } };
+// Written by the server itself, so nobody can fake it or erase it from the app. Owners only.
+function ChangeLog() {
+  const { me } = useApp(); const [rkey, setRkey] = useState('today'); const [custom, setCustom] = useState({ from: addDays(todayISO(), -6), to: todayISO() });
+  const [act, setAct] = useState('all'); const [who, setWho] = useState('all'); const [rows, setRows] = useState(null); const [err, setErr] = useState('');
+  const rng = rangeOf(rkey, todayISO().slice(0, 7), custom); const stores = me.stores;
+  useEffect(() => { if (rkey === 'custom' && !(rng.from && rng.to && rng.from <= rng.to)) return; setRows(null); api.get(`/change-log?from=${rng.from}&to=${rng.to}`).then((d) => setRows(d.rows)).catch((e) => { setErr(e.message); setRows([]); }); }, [rkey, rng.from, rng.to]); // eslint-disable-line react-hooks/exhaustive-deps
+  const names = [...new Set((rows || []).map((r) => r.user_name))];
+  const shown = (rows || []).filter((r) => (act === 'all' || r.action === act) && (who === 'all' || r.user_name === who));
+  const count = (k) => (rows || []).filter((r) => r.action === k).length;
+  return (
+    <div className="card">
+      <p className="muted small">Every record that was added, edited or deleted, with who did it and when. The server writes this, so it cannot be changed or removed from the app.</p>
+      <div className="xp-ranges"><div className="xp-seg"><Choice small value={rkey} onChange={(v) => setRkey(String(v))} label="Period" options={RANGES.filter((x) => ['today', 'yesterday', 'week', 'month', 'custom'].includes(x[0])).map(([k, en]) => ({ value: k, label: en }))} /></div>
+        {rkey === 'custom' && <div className="row xp-custom"><span className="muted small">From</span><input type="date" value={custom.from} max={custom.to} onChange={(e) => setCustom({ ...custom, from: e.target.value })} /><span className="muted small">To</span><input type="date" value={custom.to} min={custom.from} onChange={(e) => setCustom({ ...custom, to: e.target.value })} /></div>}</div>
+      <div className="row" style={{ gap: 12, flexWrap: 'wrap', margin: '4px 0 10px' }}>
+        <Choice small value={act} onChange={(v) => setAct(String(v))} label="What" options={[{ value: 'all', label: `All (${(rows || []).length})` }, { value: 'delete', label: `Deleted (${count('delete')})`, icon: 'trash', h: 5 }, { value: 'update', label: `Edited (${count('update')})`, icon: 'edit', h: 45 }, { value: 'create', label: `Added (${count('create')})`, icon: 'plus', h: 140 }]} />
+        {names.length > 1 && <Choice small value={who} onChange={(v) => setWho(String(v))} label="Person" options={[{ value: 'all', label: 'Everyone' }, ...names.map((n) => ({ value: n, label: n }))]} />}
+      </div>
+      {err && <div className="error">{err}</div>}
+      {rows === null && !err && <p className="muted">Loading…</p>}
+      {shown.map((r) => { const a = ACT[r.action] || ACT.update; const shop = stores.find((x) => x.id === r.store_id)?.name; return (
+        <div className="xp-row" key={r.id} style={{ alignItems: 'flex-start' }}>
+          <span className="ico" style={{ '--h': a.h, flex: 'none' }}><NavIcon k={a.icon} /></span>
+          <div className="xp-rowmain"><div><b>{r.user_name}</b> <span style={r.action === 'delete' ? { color: 'var(--danger, #c0392b)', fontWeight: 600 } : undefined}>{a.verb}</span> {COL[r.col] || r.col}</div>
+            <div className="muted small">{r.summary}{shop ? ` · ${shop}` : ''}</div>
+            {r.changes.length > 0 && <details className="small"><summary>{r.changes.length} change{r.changes.length > 1 ? 's' : ''}</summary>{r.changes.map((c) => <div key={c.f}><b>{c.f}</b>: <span className="muted">{c.b ?? '—'}</span> → {c.a ?? '—'}</div>)}</details>}
+          </div>
+          <span className="muted small" style={{ whiteSpace: 'nowrap' }}>{dt(r.ts)}</span>
+        </div>); })}
+      {rows && !shown.length && !err && <p className="muted">Nothing in this period.</p>}
+    </div>
+  );
+}
+
+function Audit() {
+  const { me } = useApp(); const [view, setView] = useState('changes'); const owner = me.perms.includes('settings.manage');
+  if (!me.perms.includes('audit.view')) return <p className="muted">Not available for your role.</p>;
+  return (<div>
+    {owner && <div style={{ margin: '0 0 10px' }}><Choice small value={view} onChange={(v) => setView(String(v))} label="Log" options={[{ value: 'changes', label: 'Edits & deletes', icon: 'edit', h: 45 }, { value: 'actions', label: 'All actions', icon: 'history', h: 210 }]} /></div>}
+    {owner && view === 'changes' ? <ChangeLog /> : <AuditActions />}
+  </div>);
 }
 
 // TESTING ONLY: remove this tab, the /admin/reset-test route and the testReset() rule when the app goes live.

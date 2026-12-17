@@ -252,6 +252,15 @@ test('income: list by date range as well as by month', async () => {
   assert.equal((await api.get('/income?store_id=1&from=2026-09-01&to=2026-10-31')).rows.length, 4);
 });
 
+test('change log: owners can read the server-written log; managers cannot', async () => {
+  const { api, F } = await setup(); const { doc, setDoc } = F.fs;
+  const put = (id, o) => setDoc(doc(F.db, 'changeLog', id), { ts: Date.parse('2026-10-21T05:00:00Z'), col: 'expenses', docId: 'e1', action: 'delete', userId: 'u1', userName: 'Sokha', storeId: 1, summary: 'Water · $15.00', changes: [], ...o });
+  await put('c1', {}); await put('c2', { action: 'update', changes: [{ f: 'amountCents', b: '1500', a: '500' }] }); await put('c3', { ts: Date.parse('2026-09-01T05:00:00Z') });
+  const r = await api.get('/change-log?from=2026-10-21&to=2026-10-21'); assert.equal(r.rows.length, 2); assert.equal(r.rows.find((x) => x.id === 'c2').changes[0].a, '500'); assert.equal(r.rows[0].user_name, 'Sokha');
+  await api.post('/auth/logout'); await api.post('/auth/login', { email: 'mgr@x.com', password: 'Mgr-pass-123' });
+  await fails(api.get('/change-log?from=2026-10-21&to=2026-10-21'), 'FORBIDDEN');
+});
+
 test('telegram invoices: waiting list, managers approve into Income, cashiers cannot, reject removes the photos', async () => {
   const { api, F } = await setup(); const { doc, setDoc } = F.fs; const put = (id, x) => setDoc(doc(F.db, 'incomePending', id), { storeId: 1, status: 'pending', date: '2026-10-21', amountCents: 12000, totalCents: 12000, createdTs: 1, questions: [], warnings: [], photoCount: 2, ...x });
   await put('p1', {}); await put('p2', { amountCents: 2500, totalCents: 12500, paidCents: 2500 }); await put('p3', { storeId: 2 });
