@@ -70,6 +70,12 @@ export function buildReminder(rows) {
   return ['⏰ មានវិក្កយបត្ររង់ចាំអនុម័ត', ...list.map((r) => `• ${r.name}៖ ${r.count}`), 'សូមអនុម័តមុនម៉ោង ១០ យប់ ដើម្បីឱ្យសរុបការលក់ត្រឹមត្រូវ។', APP_URL].join('\n');
 }
 
+// Owner team group: one message, the date once, a line per shop and the grand total.
+export function buildOwnerTotal({ date, rows }) {
+  const lines = rows.map((r) => `🏬 ${r.shop}\n🧾 ${r.count} · 💵 ${usd(r.totalCents)}`);
+  const count = rows.reduce((n, r) => n + r.count, 0); const total = rows.reduce((n, r) => n + r.totalCents, 0);
+  return [`📊 សរុបការលក់ថ្ងៃទី ${kmDate(date)}`, '', lines.join('\n\n'), '', `━━━━━━━━`, `🧾 ចំនួនការលក់សរុប៖ ${count}`, `💵 សរុបទាំងអស់៖ ${usd(total)}`].join('\n');
+}
 export function buildShopTotal({ shop, date, count, totalCents }) {
   return [`📊 សរុបការលក់ថ្ងៃទី ${kmDate(date)}`, `🏬 ${shop}`, `🧾 ចំនួនការលក់៖ ${count}`, `💵 សរុប៖ ${usd(totalCents)}`].join('\n');
 }
