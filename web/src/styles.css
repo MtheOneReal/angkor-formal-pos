@@ -644,3 +644,5 @@ input[type=password]::placeholder { letter-spacing:0; font-size:15px; }
   .wk-trow .wk-cell { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:14px; } .wk-cell.late { color:#a33a32; font-weight:600; }
   .wk-narrow { display:none; } .wk-trow .wk-pill { justify-self:start; }
 }
+
+.sname-in { display:flex; align-items:center; gap:10px; min-width:0; } .sname-txt { min-width:0; }
