@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../api.js';
-import { useApp, useT, Modal, useToast, Choice, MiniIcon, SUB_ICON, BI, MoneyInput, NavIcon } from '../ui.jsx';
+import { useApp, useT, Modal, useToast, Choice, MiniIcon, SUB_ICON, BI, MoneyInput, NavIcon, Avatar } from '../ui.jsx';
 import { dt } from '../format.js';
 import { SOCIALS, SocialIcon } from '../socials.jsx';
 import PhoneDrop from './PhoneDrop.jsx';
@@ -137,6 +137,13 @@ function Users() {
   );
 }
 
+// Resize a chosen picture to a small square JPEG (centre crop) so it stays tiny.
+function squarePhoto(file, px = 160) {
+  return new Promise((ok, no) => { const img = new Image(); const url = URL.createObjectURL(file);
+    img.onload = () => { const m = Math.min(img.width, img.height); const c = document.createElement('canvas'); c.width = px; c.height = px; c.getContext('2d').drawImage(img, (img.width - m) / 2, (img.height - m) / 2, m, m, 0, 0, px, px); URL.revokeObjectURL(url); ok(c.toDataURL('image/jpeg', 0.82)); };
+    img.onerror = () => { URL.revokeObjectURL(url); no(new Error('Could not read that picture.')); }; img.src = url; });
+}
+
 function UserForm({ u, stores, onClose, onSaved }) {
   const { me } = useApp();
   const remove = async () => { if (!window.confirm(`Delete ${u.name} for good?`)) return; try { await api.post(`/admin/users/${u.id}/delete`); onSaved(); } catch (e) { setErr(e.message); } };
@@ -153,6 +160,11 @@ function UserForm({ u, stores, onClose, onSaved }) {
     <Modal title={isNew ? 'Add staff' : u.name} onClose={onClose}>
       {f.is_super && <p className="small muted">👑 Super admin: the one account that can never be removed, switched off or changed by anyone else.</p>}
       <label>Name</label><input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
+      {!isNew && <div className="row" style={{ alignItems: 'center', gap: 12, margin: '10px 0' }}>
+        <Avatar name={f.name} photo={f.photo} hue={[...String(f.name || '?')].reduce((h, c) => (h * 31 + c.codePointAt(0)) % 360, 0)} size={56} />
+        <label className="btn" style={{ cursor: 'pointer', textTransform: 'none', margin: 0 }}>{f.photo ? 'Change photo' : 'Add photo'}<input type="file" accept="image/*" hidden onChange={async (e) => { const file = e.target.files && e.target.files[0]; e.target.value = ''; if (!file) return; setErr(''); try { const photo = await squarePhoto(file); await api.post(`/admin/users/${u.id}/photo`, { photo }); setF({ ...f, photo }); } catch (x) { setErr(x.message); } }} /></label>
+        {f.photo && <button type="button" className="btn" onClick={async () => { setErr(''); try { await api.post(`/admin/users/${u.id}/photo`, { photo: null }); setF({ ...f, photo: null }); } catch (x) { setErr(x.message); } }}>Remove</button>}
+      </div>}
       <label>Role</label><Choice value={f.role} onChange={(v) => setF({ ...f, role: String(v) })} label="Role" options={[{ value: 'cashier', label: 'Cashier' }, { value: 'manager', label: 'Store manager' }, ...((me.is_super || f.role === 'owner') ? [{ value: 'owner', label: 'Owner' }] : []), { value: 'shareholder', label: 'Shareholder (view capital only)' }]} />
       {!['owner', 'shareholder'].includes(f.role) && <><label>Stores</label><div className="row wrap">{stores.map((s) => <button key={s.id} className={`chip ${f.store_ids.includes(s.id) ? 'on' : ''}`} onClick={() => setF({ ...f, store_ids: f.store_ids.includes(s.id) ? f.store_ids.filter((x) => x !== s.id) : [...f.store_ids, s.id] })} title={s.code}>{s.name}</button>)}</div></>}
       {isNew && f.role !== 'cashier' && <><label>Email</label><input value={f.email || ''} onChange={(e) => setF({ ...f, email: e.target.value })} /><label>Password (8+ characters)</label><input type="password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} /></>}

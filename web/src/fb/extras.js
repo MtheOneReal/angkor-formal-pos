@@ -141,7 +141,15 @@ export function createExtras(B) {
     // Earlier task titles (last 12 weeks) so typing the first letters can suggest the full text.
     const seen = new Map(); for (const r of await list('weeklyTasks', where('weekStart', '>=', dayAdd(week, -84)))) { const k = String(r.title || '').trim(); if (k) seen.set(k.toLowerCase(), { t: k, n: (seen.get(k.toLowerCase()) || { n: 0 }).n + 1 }); }
     const titles = [...seen.values()].sort((a, b) => b.n - a.n || a.t.localeCompare(b.t)).slice(0, 150).map((x) => x.t);
-    return { week, titles, week_end: dayAdd(week, 6), meeting: dayAdd(week, 2), prev_open: prevRows.filter((r) => r.status !== 'done' && !carried.has(r.id)).length, people, rows: rows.map(taskView) };
+    return { week, titles, week_end: dayAdd(week, 6), meeting: dayAdd(week, 2), prev_open: prevRows.filter((r) => r.status !== 'done' && !carried.has(r.id)).length, people, photos: await staffPhotos(), rows: rows.map(taskView) };
+  }
+  // Small staff pictures live in their own collection (not in the public staff list, not in the change log).
+  async function staffPhotos() { const m = {}; for (const r of await list('staffPhotos').catch(() => [])) if (r.photo) m[r.id] = r.photo; return m; }
+  async function staffPhotoSet(id, b) {
+    need('users.manage'); if (!(await read('users', id))) throw bad('NOT_FOUND', 'Person not found.');
+    if (b.photo === null || b.photo === '') { await fs.deleteDoc(ref('staffPhotos', id)).catch(() => {}); return { ok: true }; }
+    const ph = String(b.photo || ''); if (!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(ph) || ph.length > 60000) throw bad('BAD_INPUT', 'Choose a smaller picture.');
+    await setDoc(ref('staffPhotos', id), { photo: ph, ts: now(), setBy: S().uid }); return { ok: true };
   }
   // Last 4 weeks, per person: how many tasks were finished (for the little bars at the bottom of Weekly tasks).
   async function tasksHistory(q) {
@@ -551,6 +559,7 @@ export function createExtras(B) {
     if (method === 'GET' && path === '/change-log') return changeLogList(q);
     if (method === 'GET' && path === '/invoice-settings') return invoiceSettingsGet();
     if (method === 'POST' && path === '/invoice-settings') return invoiceSettingsSave(b);
+    { const pm = method === 'POST' && path.match(/^\/admin\/users\/([^/]+)\/photo$/); if (pm) return staffPhotoSet(pm[1], b); }
     if (method === 'GET' && path === '/tasks') return tasksList(q);
     if (method === 'GET' && path === '/tasks/history') return tasksHistory(q);
     if (method === 'POST' && path === '/tasks') return tasksAdd(b);

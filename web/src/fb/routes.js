@@ -878,7 +878,7 @@ export function createApi(B, extra = {}) {
   const phonesIn = (v) => (Array.isArray(v) ? v : []).map((x) => txt(String(x || ''), 30).trim()).filter(Boolean).slice(0, 6);
   const phonesOfUser = (u) => (Array.isArray(u.phones) && u.phones.length ? u.phones : u.phone ? [u.phone] : []);
   const userView = (u) => ({ is_super: !!S().superUid && u.id === S().superUid, id: u.id, name: u.name, email: u.email || null, role: u.role, active: u.active === true, lang: u.lang || 'en', demo: !!u.demo, perms: u.perms || {}, store_ids: (u.storeIds || []).map(Number), has_pin: !!u.hasPin, has_password: !!u.email, salary_usd: (u.salaryCents || 0) / 100, phone: phonesOfUser(u)[0] || '', phones: phonesOfUser(u) });
-  async function adminUsers() { need('users.manage'); const rows = await list('users'); return { users: rows.sort((a, b) => (a.active === b.active ? 0 : a.active ? -1 : 1) || a.role.localeCompare(b.role) || a.name.localeCompare(b.name)).map(userView), all_perms: Object.keys(ROLE_PERMS).length ? [...new Set(Object.values(ROLE_PERMS).flat())] : [], role_perms: ROLE_PERMS }; }
+  async function adminUsers() { need('users.manage'); const rows = await list('users'); const ph = new Map((await list('staffPhotos').catch(() => [])).map((r) => [r.id, r.photo])); return { users: rows.sort((a, b) => (a.active === b.active ? 0 : a.active ? -1 : 1) || a.role.localeCompare(b.role) || a.name.localeCompare(b.name)).map((u) => ({ ...userView(u), photo: ph.get(u.id) || null })), all_perms: Object.keys(ROLE_PERMS).length ? [...new Set(Object.values(ROLE_PERMS).flat())] : [], role_perms: ROLE_PERMS }; }
   const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 12) || 'staff';
   async function adminUserCreate(b) {
     need('users.manage');

@@ -220,3 +220,9 @@ export function MiniIcon({ k, h = 210 }) {
 }
 
 export function shortDate(d) { try { const [y, m, day] = String(d).split('-').map(Number); const mon = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][m - 1]; return `${day} ${mon}${y !== new Date().getFullYear() ? ' ' + String(y).slice(2) : ''}`; } catch { return d; } }
+
+// Round person picture; without a photo it shows their first letter in their colour.
+export function Avatar({ name, photo, hue = 210, size = 28 }) {
+  const first = String(name || '?').trim(); const ch = first ? String.fromCodePoint(first.codePointAt(0)).toUpperCase() : '?';
+  return <span className="ico wk-av" style={{ '--h': hue, width: size, height: size, fontSize: Math.round(size * 0.42) }}>{photo ? <img src={photo} alt="" /> : ch}</span>;
+}

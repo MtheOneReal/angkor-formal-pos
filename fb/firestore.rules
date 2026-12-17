@@ -284,6 +284,13 @@ service cloud.firestore {
       allow delete: if active() && !isPartner();
     }
 
+    // Small staff pictures for the Weekly tasks page; only owners change them.
+    match /staffPhotos/{id} {
+      allow read: if active();
+      allow create, update: if isOwner() && request.resource.data.photo.size() < 60000;
+      allow delete: if isOwner();
+    }
+
     match /incomePending/{id} {
       allow read: if active() && isLead() && inStore(resource.data.storeId);
       allow create, delete: if false;

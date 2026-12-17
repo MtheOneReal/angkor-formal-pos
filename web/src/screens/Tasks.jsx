@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { api, qs } from '../api.js';
-import { useApp, useToast, Choice, NavIcon, shortDate } from '../ui.jsx';
+import { useApp, useToast, Choice, NavIcon, shortDate, Avatar } from '../ui.jsx';
 import { todayISO } from '../format.js';
 import { addDays } from './Expenses.jsx';
 
@@ -8,7 +8,6 @@ import { addDays } from './Expenses.jsx';
 const mondayOf = (d) => { const x = new Date(`${d}T00:00:00Z`); return addDays(d, -((x.getUTCDay() + 6) % 7)); };
 const hueOf = (name) => { let h = 0; for (const c of String(name || '?')) h = (h * 31 + c.codePointAt(0)) % 360; return h; };
 const fmt = (d) => { const [, m, day] = d.split('-').map(Number); return `${day} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][m - 1]}`; };
-const initial = (n) => (String(n || '?').trim().codePointAt(0) ? String.fromCodePoint(String(n).trim().codePointAt(0)).toUpperCase() : '?');
 
 function Ring({ done, total }) {
   const r = 38; const c = 2 * Math.PI * r; const f = total ? done / total : 0;
@@ -25,13 +24,13 @@ function Ring({ done, total }) {
 export default function Tasks() {
   const { me, lang } = useApp(); const [toast, show] = useToast(); const km = lang === 'km'; const L = (en, kh) => (km ? kh : en);
   const [week, setWeek] = useState(mondayOf(todayISO())); const [data, setData] = useState(null); const [hist, setHist] = useState(null); const [err, setErr] = useState('');
-  const [showAdd, setShowAdd] = useState(false); const [who, setWho] = useState('all'); const [open, setOpen] = useState(null); const [busy, setBusy] = useState(false);
+  const [showAdd, setShowAdd] = useState(false); const [who, setWho] = useState('all'); const [open, setOpen] = useState(null); const [busy, setBusy] = useState(false); const [shut, setShut] = useState({});
   const blank = { title: '', assignee_id: me.id || me.uid || '', store_id: '', due: '' }; const [f, setF] = useState(blank); const [edit, setEdit] = useState(null);
   const load = () => api.get(`/tasks${qs({ week })}`).then((d) => { setData(d); setErr(''); }).catch((e) => setErr(e.message));
   useEffect(() => { api.get(`/tasks/history${qs({ week })}`).then(setHist).catch(() => setHist(null)); }, [week, data]);
   useEffect(() => { setData(null); load(); }, [week]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const people = data ? data.people : []; const rows = data ? data.rows : [];
+  const people = data ? data.people : []; const rows = data ? data.rows : []; const photos = (data && data.photos) || {};
   const meId = (people.find((p) => p.name === me.name) || {}).id || '';
   useEffect(() => { if (data && !f.assignee_id) setF((x) => ({ ...x, assignee_id: meId || (people[0] && people[0].id) || '' })); }, [data]); // eslint-disable-line react-hooks/exhaustive-deps
   const shops = me.stores.filter((s) => s.kind !== 'warehouse'); const shopName = (id) => (shops.find((s) => Number(s.id) === Number(id)) || {}).name || '';
@@ -78,7 +77,7 @@ export default function Tasks() {
               {groups.length > 0 && <div className="wk-people">
                 {groups.map((g) => { const d = g.list.filter((x) => x.status === 'done').length; const h = hueOf(g.name); return (
                   <button type="button" key={g.id} className={`wk-pchip${who === g.id ? ' on' : ''}`} onClick={() => setWho(who === g.id ? 'all' : g.id)} aria-pressed={who === g.id}>
-                    <span className="ico" style={{ '--h': h }}>{initial(g.name)}</span><span>{g.name.split(' ')[0]} <b>{d}/{g.list.length}</b></span>
+                    <Avatar name={g.name} photo={photos[g.id]} hue={h} /><span>{g.name.split(' ')[0]} <b>{d}/{g.list.length}</b></span>
                   </button>); })}
               </div>}
             </div>
@@ -88,43 +87,55 @@ export default function Tasks() {
           {!data && !err && <p className="muted">{L('Loading…', 'កំពុងផ្ទុក…')}</p>}
           {data && !rows.length && <div className="xp-card"><p className="muted" style={{ margin: 0 }}>{L('No tasks for this week yet. Add the first one.', 'មិនទាន់មានការងារសប្តាហ៍នេះទេ។ បន្ថែមមួយដំបូង។')}</p></div>}
 
-          {shown.map((g) => { const d = g.list.filter((x) => x.status === 'done').length; const h = hueOf(g.name); return (
-            <div className="xp-card" key={g.id}>
-              <div className="wk-ghead"><span className="ico" style={{ '--h': h }}>{initial(g.name)}</span><b>{g.name}</b><span className="muted small">{d}/{g.list.length}</span>
-                <div className="xp-track wk-gtrack"><i style={{ width: `${g.list.length ? Math.max((d / g.list.length) * 100, 3) : 0}%`, background: `linear-gradient(90deg, hsl(${h} 75% 55%), hsl(${(h + 55) % 360} 85% 58%))` }} /></div></div>
-              {g.list.map((r) => (
-                <React.Fragment key={r.id}>
-                  <div className={`wk-task tap${open === r.id ? ' open' : ''}${r.status === 'done' ? ' done' : ''}`} role="button" tabIndex={0} aria-expanded={open === r.id} onClick={() => tap(r)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tap(r); } }}>
-                    <button type="button" className={`wk-check ${r.status}`} aria-label={r.status === 'done' ? 'Mark not done' : 'Mark done'} onClick={(e) => { e.stopPropagation(); setStatus(r, r.status === 'done' ? 'todo' : 'done'); }}>{r.status === 'done' && <NavIcon k="check" />}</button>
-                    <div className="wk-body"><div className="wk-title">{r.title}</div>
-                      <div className="wk-tags">
-                        {r.status === 'doing' && <span className="wk-tag doing">{L('Doing', 'កំពុងធ្វើ')}</span>}
-                        {r.store_id != null && shopName(r.store_id) && <span className="wk-tag">{shopName(r.store_id)}</span>}
-                        {r.due && <span className={`wk-tag${r.due < todayISO() && r.status !== 'done' ? ' late' : ''}`}>{L('Due', 'ត្រូវចប់')} {shortDate(r.due)}</span>}
-                        {r.carried && <span className="wk-tag">{L('Carried over', 'យកមកពីមុន')}</span>}
+          {shown.length > 0 && <div className="xp-card wk-table">
+            <div className="wk-thead" aria-hidden="true"><span /><span>{L('Task', 'ការងារ')}</span><span>{L('Who', 'អ្នកធ្វើ')}</span><span>{L('Shop', 'ហាង')}</span><span>{L('Due', 'ត្រូវចប់')}</span><span>{L('Status', 'ស្ថានភាព')}</span></div>
+            {shown.map((g) => { const d = g.list.filter((x) => x.status === 'done').length; const h = hueOf(g.name); const pct = g.list.length ? Math.round((d / g.list.length) * 100) : 0; const closed = !!shut[g.id]; return (
+              <div className="wk-group" key={g.id} style={{ '--h': h }}>
+                <div className="wk-grow" role="button" tabIndex={0} aria-expanded={!closed} onClick={() => setShut({ ...shut, [g.id]: !closed })} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setShut({ ...shut, [g.id]: !closed }); } }}>
+                  <span className={`wk-chev${closed ? ' shut' : ''}`} aria-hidden="true">⌄</span>
+                  <span className="wk-sq" aria-hidden="true" />
+                  <Avatar name={g.name} photo={photos[g.id]} hue={h} size={36} />
+                  <b className="wk-gname">{g.name}</b>
+                  <span className="muted small wk-gcount">{d}/{g.list.length}</span>
+                  <span className="wk-pbar" title={`${d}/${g.list.length}`}><i style={{ width: `${pct}%` }} /><em>{pct}%</em></span>
+                </div>
+                {!closed && g.list.map((r) => (
+                  <React.Fragment key={r.id}>
+                    <div className={`wk-task wk-trow tap${open === r.id ? ' open' : ''}${r.status === 'done' ? ' done' : ''}`} role="button" tabIndex={0} aria-expanded={open === r.id} onClick={() => tap(r)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tap(r); } }}>
+                      <button type="button" className={`wk-check ${r.status}`} aria-label={r.status === 'done' ? 'Mark not done' : 'Mark done'} onClick={(e) => { e.stopPropagation(); setStatus(r, r.status === 'done' ? 'todo' : 'done'); }}>{r.status === 'done' && <NavIcon k="check" />}</button>
+                      <div className="wk-body"><div className="wk-title">{r.title}</div>
+                        <div className="wk-tags">
+                          {r.store_id != null && shopName(r.store_id) && <span className="wk-tag wk-narrow">{shopName(r.store_id)}</span>}
+                          {r.due && <span className={`wk-tag wk-narrow${r.due < todayISO() && r.status !== 'done' ? ' late' : ''}`}>{L('Due', 'ត្រូវចប់')} {shortDate(r.due)}</span>}
+                          {r.carried && <span className="wk-tag">{L('Carried over', 'យកមកពីមុន')}</span>}
+                        </div>
+                        {r.note && <div className="muted small">{r.note}</div>}
                       </div>
-                      {r.note && <div className="muted small">{r.note}</div>}
+                      <span className="wk-who"><Avatar name={g.name} photo={photos[g.id]} hue={h} size={26} /><span>{g.name.split(' ')[0]}</span></span>
+                      <span className="wk-cell">{r.store_id != null && shopName(r.store_id) ? shopName(r.store_id) : <span className="muted">–</span>}</span>
+                      <span className={`wk-cell${r.due && r.due < todayISO() && r.status !== 'done' ? ' late' : ''}`}>{r.due ? shortDate(r.due) : <span className="muted">–</span>}</span>
+                      <span className={`wk-pill ${r.status}`}>{(stOpts.find((o) => o.value === r.status) || {}).label}</span>
                     </div>
-                  </div>
-                  {open === r.id && (edit && edit.id === r.id ? (
-                    <div className="wk-edit">
-                      <input value={edit.title} onChange={(e) => setEdit({ ...edit, title: e.target.value })} aria-label="Task" />
-                      <Choice value={edit.assignee_id} onChange={(v) => setEdit({ ...edit, assignee_id: v })} label="Person" options={people.map((p) => ({ value: p.id, label: p.name.split(' ')[0] }))} />
-                      <Choice value={edit.store_id} onChange={(v) => setEdit({ ...edit, store_id: v })} label="Shop" options={[{ value: '', label: L('No shop', 'គ្មានហាង') }, ...shops.map((s) => ({ value: s.id, label: s.name }))]} />
-                      <div className="row"><span className="muted small">{L('Due', 'ត្រូវចប់')}</span><input type="date" className="xp-date" value={edit.due} onChange={(e) => setEdit({ ...edit, due: e.target.value })} aria-label="Due" /></div>
-                      <input value={edit.note} placeholder={L('Note (optional)', 'កំណត់ចំណាំ (ជាជម្រើស)')} onChange={(e) => setEdit({ ...edit, note: e.target.value })} />
-                      <div className="wk-actions"><button type="button" className="chip" onClick={() => setEdit(null)}>{L('Cancel', 'បោះបង់')}</button><button type="button" className="chip on" disabled={busy} onClick={saveEdit}>{L('Save', 'រក្សាទុក')}</button></div>
-                    </div>
-                  ) : (
-                    <div className="wk-actions">
-                      <Choice small value={r.status} onChange={(v) => setStatus(r, v)} label="Status" options={stOpts} />
-                      <button type="button" className="chip" onClick={() => setEdit({ id: r.id, title: r.title, assignee_id: r.assignee_id, store_id: r.store_id == null ? '' : String(r.store_id), due: r.due || '', note: r.note || '' })}><NavIcon k="edit" />{L('Edit', 'កែ')}</button>
-                      <button type="button" className="xp-delbtn" onClick={() => del(r)}><NavIcon k="trash" />{L('Delete', 'លុប')}</button>
-                    </div>
-                  ))}
-                </React.Fragment>
-              ))}
-            </div>); })}
+                    {open === r.id && (edit && edit.id === r.id ? (
+                      <div className="wk-edit">
+                        <input value={edit.title} onChange={(e) => setEdit({ ...edit, title: e.target.value })} aria-label="Task" />
+                        <Choice value={edit.assignee_id} onChange={(v) => setEdit({ ...edit, assignee_id: v })} label="Person" options={people.map((p) => ({ value: p.id, label: p.name.split(' ')[0] }))} />
+                        <Choice value={edit.store_id} onChange={(v) => setEdit({ ...edit, store_id: v })} label="Shop" options={[{ value: '', label: L('No shop', 'គ្មានហាង') }, ...shops.map((s) => ({ value: s.id, label: s.name }))]} />
+                        <div className="row"><span className="muted small">{L('Due', 'ត្រូវចប់')}</span><input type="date" className="xp-date" value={edit.due} onChange={(e) => setEdit({ ...edit, due: e.target.value })} aria-label="Due" /></div>
+                        <input value={edit.note} placeholder={L('Note (optional)', 'កំណត់ចំណាំ (ជាជម្រើស)')} onChange={(e) => setEdit({ ...edit, note: e.target.value })} />
+                        <div className="wk-actions"><button type="button" className="chip" onClick={() => setEdit(null)}>{L('Cancel', 'បោះបង់')}</button><button type="button" className="chip on" disabled={busy} onClick={saveEdit}>{L('Save', 'រក្សាទុក')}</button></div>
+                      </div>
+                    ) : (
+                      <div className="wk-actions">
+                        <Choice small value={r.status} onChange={(v) => setStatus(r, v)} label="Status" options={stOpts} />
+                        <button type="button" className="chip" onClick={() => setEdit({ id: r.id, title: r.title, assignee_id: r.assignee_id, store_id: r.store_id == null ? '' : String(r.store_id), due: r.due || '', note: r.note || '' })}><NavIcon k="edit" />{L('Edit', 'កែ')}</button>
+                        <button type="button" className="xp-delbtn" onClick={() => del(r)}><NavIcon k="trash" />{L('Delete', 'លុប')}</button>
+                      </div>
+                    ))}
+                  </React.Fragment>
+                ))}
+              </div>); })}
+          </div>}
 
           {hist && hist.people.length > 0 && (
             <div className="xp-card">
@@ -133,7 +144,7 @@ export default function Tasks() {
                 <div className="wk-hrow wk-hhead"><span />{hist.weeks.map((w) => <span key={w} className="muted small">{fmt(w)}</span>)}</div>
                 {hist.people.map((p) => { const h = hueOf(p.name); return (
                   <div className="wk-hrow" key={p.id}>
-                    <span className="wk-hname"><span className="ico" style={{ '--h': h }}>{initial(p.name)}</span>{p.name.split(' ')[0]}</span>
+                    <span className="wk-hname"><Avatar name={p.name} photo={photos[p.id]} hue={h} size={26} />{p.name.split(' ')[0]}</span>
                     {p.weeks.map((w, i) => (
                       <span className="wk-hcell" key={i} title={`${w.done}/${w.total}`}>{w.total ? <><span className="xp-track"><i style={{ width: `${Math.max((w.done / w.total) * 100, 4)}%`, background: `linear-gradient(90deg, hsl(${h} 75% 55%), hsl(${(h + 55) % 360} 85% 58%))` }} /></span><span className="muted small">{w.done}/{w.total}</span></> : <span className="muted small">–</span>}</span>
                     ))}

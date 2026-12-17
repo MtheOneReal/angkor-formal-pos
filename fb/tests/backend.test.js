@@ -866,3 +866,15 @@ test('weekly tasks: last 4 weeks per person', async () => {
   const h = await api.get('/tasks/history?week=2026-10-21'); assert.deepEqual(h.weeks, ['2026-09-28', '2026-10-05', '2026-10-12', '2026-10-19']);
   assert.equal(h.people.length, 1); assert.deepEqual(h.people[0].weeks.map((w) => `${w.done}/${w.total}`), ['0/0', '1/2', '0/0', '1/1']);
 });
+
+test('staff pictures: owner sets one, Weekly tasks and staff list show it, bad pictures refused, remove works', async () => {
+  const { api } = await setup(); const me = (await api.get('/me')).id; const jpg = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ==';
+  await fails(api.post(`/admin/users/${me}/photo`, { photo: 'data:text/html;base64,PGI+' }), 'BAD_INPUT');
+  await fails(api.post(`/admin/users/${me}/photo`, { photo: `data:image/jpeg;base64,${'A'.repeat(70000)}` }), 'BAD_INPUT');
+  await api.post(`/admin/users/${me}/photo`, { photo: jpg });
+  await api.post('/tasks', { week: '2026-10-05', title: 'A' });
+  assert.equal((await api.get('/tasks?week=2026-10-05')).photos[me], jpg);
+  assert.equal((await api.get('/admin/users')).users.find((x) => x.id === me).photo, jpg);
+  await api.post(`/admin/users/${me}/photo`, { photo: null });
+  assert.equal((await api.get('/tasks?week=2026-10-05')).photos[me], undefined);
+});
