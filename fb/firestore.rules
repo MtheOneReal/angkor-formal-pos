@@ -275,6 +275,14 @@ service cloud.firestore {
     }
 
     // ---------- invoices read from the shop Telegram groups. Only the server writes them; managers and owners of that shop approve or reject ----------
+    // Weekly tasks for the Wednesday meeting: everyone on the team can see them and add their own; the person it is for, the person who wrote it, and managers/owners can change it.
+    match /weeklyTasks/{id} {
+      allow read: if active();
+      allow create: if active() && !isPartner() && request.resource.data.createdBy == request.auth.uid;
+      allow update: if active() && !isPartner() && (isLead() || resource.data.assigneeId == request.auth.uid || resource.data.createdBy == request.auth.uid);
+      allow delete: if active() && !isPartner() && (isLead() || resource.data.createdBy == request.auth.uid);
+    }
+
     match /incomePending/{id} {
       allow read: if active() && isLead() && inStore(resource.data.storeId);
       allow create, delete: if false;

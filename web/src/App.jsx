@@ -23,12 +23,13 @@ import Attendance from './screens/Attendance.jsx';
 import Payroll from './screens/Payroll.jsx';
 import Checklist from './screens/Checklist.jsx';
 import Income from './screens/Income.jsx';
+import Tasks from './screens/Tasks.jsx';
 
 const NAV = [
-  ['register', 'pos.sell', '🧾'], ['inventory', 'stock.view', '📦'], ['bestsellers', 'rank.view', '🏆'], ['jobs', 'pos.sell', '✂️'], ['checklist', 'checklist.use', '✅'], ['transfers', 'transfer.request', '🔁'],
+  ['register', 'pos.sell', '🧾'], ['inventory', 'stock.view', '📦'], ['bestsellers', 'rank.view', '🏆'], ['jobs', 'pos.sell', '✂️'], ['checklist', 'checklist.use', '✅'], ['tasks', 'tasks.use', '📋'], ['transfers', 'transfer.request', '🔁'],
   ['sales', 'sales.view', '📄'], ['customers', 'customers.manage', '👥'], ['income', 'income.add', '💵'], ['expenses', 'expenses.manage', '💸'], ['attendance', 'attendance.use', '🕘'], ['payroll', 'payroll.view', '💰'], ['report', 'report.view', '📈'], ['capital', 'capital.view', '🤝'], ['dashboard', 'dashboard.view', '📊'], ['settings', 'users.manage', '⚙️'],
 ];
-const SCREENS = { bestsellers: Restock, register: Register, inventory: Inventory, account: Account, jobs: Jobs, checklist: Checklist, report: Report, capital: Capital, transfers: Transfers, sales: Sales, customers: Customers, dashboard: Dashboard, settings: Settings, expenses: Expenses, income: Income, attendance: Attendance, payroll: Payroll };
+const SCREENS = { bestsellers: Restock, register: Register, inventory: Inventory, account: Account, jobs: Jobs, checklist: Checklist, report: Report, capital: Capital, transfers: Transfers, sales: Sales, customers: Customers, dashboard: Dashboard, settings: Settings, expenses: Expenses, income: Income, tasks: Tasks, attendance: Attendance, payroll: Payroll };
 
 // Cash shifts are switched off (see features.js): quietly keep a zero-cash shift open so every screen that records money keeps working.
 function ShiftKeeper({ storeId }) {
@@ -252,7 +253,7 @@ export default function App() {
             <button className="nav" onClick={logout}><span className="ico" style={{ '--h': 20 }}><NavIcon k="logout" /></span>{t('logout')}</button>
           </aside>
           <main className="main">
-            {(me.stores.length > 1 || cur === 'register') && !['dashboard', 'capital', 'report', 'account', 'income', 'expenses', 'payroll', 'attendance', 'settings'].includes(cur) && (
+            {(me.stores.length > 1 || cur === 'register') && !['dashboard', 'capital', 'report', 'account', 'income', 'expenses', 'payroll', 'attendance', 'settings', 'tasks'].includes(cur) && (
               <div className="topbar" style={cur === 'register' ? { flexWrap: 'nowrap' } : undefined}>
                 {me.stores.length > 1 && <Choice value={me.store_id} onChange={(v) => setStore(String(v))} label="Store" options={me.stores.map((x) => ({ value: x.id, label: (x.kind === 'warehouse' ? '🏬 ' : '') + x.name }))} />}
                 {cur === 'register' && <span style={{ marginLeft: 'auto', display: 'flex', gap: 8, alignItems: 'center' }}><Clock /></span>}

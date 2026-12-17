@@ -126,6 +126,58 @@ export function createExtras(B) {
 
   // ---------- income: one entry per paper receipt ----------
   const incView = (e) => ({ id: e.id, store_id: e.storeId, date: e.date, receipt_no: e.receiptNo, pay_method: e.payMethod || '', amount_cents: e.amountCents, input_currency: e.inputCurrency, input_amount: e.inputAmount, note: e.note || '', has_photo: !!e.hasPhoto, created_by_name: e.createdByName, created_ts: e.createdTs });
+  // ---------- weekly tasks: the Wednesday meeting tracker ----------
+  const dayAdd = (d, n) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
+  const weekOf = (d) => { const dow = (new Date(`${d}T00:00:00Z`).getUTCDay() + 6) % 7; return dayAdd(d, -dow); }; // Monday of that week
+  const taskView = (t) => ({ id: t.id, week: t.weekStart, title: t.title, assignee_id: t.assigneeId || '', assignee_name: t.assigneeName || '', store_id: t.storeId ?? null, status: t.status || 'todo', due: t.due || '', note: t.note || '', created_by: t.createdBy || '', created_by_name: t.createdByName || '', carried: !!t.carriedFrom, done_ts: t.doneTs || 0 });
+  const TSTATUS = ['todo', 'doing', 'done'];
+  async function tasksList(q) {
+    need('tasks.use'); const week = weekOf(dateOk(q.week) || dateOf(now()));
+    const rows = await list('weeklyTasks', where('weekStart', '==', week));
+    const prevRows = await list('weeklyTasks', where('weekStart', '==', dayAdd(week, -7)));
+    const carried = new Set(rows.map((r) => r.carriedFrom).filter(Boolean));
+    const people = (await list('staffDirectory')).filter((r) => r.active !== false && r.name).map((r) => ({ id: r.id, name: r.name, store_ids: (r.storeIds || []).map(Number) })).sort((a, b) => a.name.localeCompare(b.name));
+    rows.sort((a, b) => (a.createdTs || 0) - (b.createdTs || 0));
+    return { week, week_end: dayAdd(week, 6), meeting: dayAdd(week, 2), prev_open: prevRows.filter((r) => r.status !== 'done' && !carried.has(r.id)).length, people, rows: rows.map(taskView) };
+  }
+  async function tasksAdd(b) {
+    need('tasks.use'); const title = txt(b.title, 200).trim(); if (!title) throw bad('BAD_INPUT', 'Write the task.');
+    const week = weekOf(dateOk(b.week) || dateOf(now())); const people = await list('staffDirectory');
+    const who = people.find((p) => p.id === b.assignee_id) || null; const assigneeId = who ? who.id : S().uid; const assigneeName = who ? who.name : S().user.name;
+    const sid = b.store_id == null || b.store_id === '' ? null : Number(b.store_id);
+    const r = doc(collection(db, 'weeklyTasks'));
+    await setDoc(r, { weekStart: week, title, assigneeId, assigneeName, storeId: Number.isFinite(sid) ? sid : null, status: 'todo', due: dateOk(b.due) || '', note: txt(b.note, 300), createdBy: S().uid, createdByName: S().user.name, createdTs: now() }).catch(wrap('Could not save the task'));
+    return { id: r.id };
+  }
+  async function tasksUpdate(id, b) {
+    need('tasks.use'); const t = await read('weeklyTasks', id); if (!t) throw notFound('Task not found.');
+    if (!(can('settings.manage') || S().user.role === 'manager' || t.assigneeId === S().uid || t.createdBy === S().uid)) throw forbidden();
+    const up = {};
+    if (b.status !== undefined) { if (!TSTATUS.includes(b.status)) throw bad('BAD_INPUT', 'Unknown status.'); up.status = b.status; up.doneTs = b.status === 'done' ? now() : 0; }
+    if (b.title !== undefined) { const v = txt(b.title, 200).trim(); if (!v) throw bad('BAD_INPUT', 'Write the task.'); up.title = v; }
+    if (b.note !== undefined) up.note = txt(b.note, 300);
+    if (b.due !== undefined) up.due = dateOk(b.due) || '';
+    if (b.store_id !== undefined) { const sid = b.store_id === null || b.store_id === '' ? null : Number(b.store_id); up.storeId = Number.isFinite(sid) ? sid : null; }
+    if (b.assignee_id !== undefined) { const who = (await list('staffDirectory')).find((p) => p.id === b.assignee_id); if (!who) throw bad('BAD_INPUT', 'Choose a person.'); up.assigneeId = who.id; up.assigneeName = who.name; }
+    if (!Object.keys(up).length) return { ok: true };
+    await updateDoc(ref('weeklyTasks', id), up).catch(wrap('Could not save the task')); return { ok: true };
+  }
+  async function tasksDelete(id) {
+    need('tasks.use'); const t = await read('weeklyTasks', id); if (!t) throw notFound('Task not found.');
+    if (!(can('settings.manage') || S().user.role === 'manager' || t.createdBy === S().uid)) throw forbidden();
+    await B.deps.fs.deleteDoc(ref('weeklyTasks', id)).catch(wrap('Could not delete the task')); return { ok: true };
+  }
+  // Copies every unfinished task of the week before into this week (once; the old ones stay as history).
+  async function tasksCarry(b) {
+    need('tasks.use'); const to = weekOf(dateOk(b.week) || dateOf(now())); const from = dayAdd(to, -7);
+    const [old, cur] = [await list('weeklyTasks', where('weekStart', '==', from)), await list('weeklyTasks', where('weekStart', '==', to))];
+    const done = new Set(cur.map((r) => r.carriedFrom).filter(Boolean)); const open = old.filter((r) => r.status !== 'done' && !done.has(r.id));
+    if (!open.length) return { copied: 0 };
+    const wb = writeBatch(db);
+    for (const t of open) wb.set(doc(collection(db, 'weeklyTasks')), { weekStart: to, title: t.title, assigneeId: t.assigneeId || '', assigneeName: t.assigneeName || '', storeId: t.storeId ?? null, status: 'todo', due: '', note: t.note || '', carriedFrom: t.id, createdBy: S().uid, createdByName: S().user.name, createdTs: now() });
+    await wb.commit().catch(wrap('Could not carry the tasks over')); return { copied: open.length };
+  }
+
   async function incomeList(q) {
     need('income.add'); const ids = await storesInScope(q.store_id || S().storeId); const month = monthOk(q.month); const rows = [];
     // A date range (quick buttons or custom From-To) wins over the month, same as Expenses.
@@ -460,6 +512,11 @@ export function createExtras(B) {
     if (method === 'GET' && path === '/change-log') return changeLogList(q);
     if (method === 'GET' && path === '/invoice-settings') return invoiceSettingsGet();
     if (method === 'POST' && path === '/invoice-settings') return invoiceSettingsSave(b);
+    if (method === 'GET' && path === '/tasks') return tasksList(q);
+    if (method === 'POST' && path === '/tasks') return tasksAdd(b);
+    if (method === 'POST' && path === '/tasks/carry') return tasksCarry(b);
+    if (method === 'POST' && (m = path.match(/^\/tasks\/([^/]+)\/delete$/))) return tasksDelete(m[1]);
+    if (method === 'POST' && (m = path.match(/^\/tasks\/([^/]+)$/))) return tasksUpdate(m[1], b);
     if (method === 'GET' && path === '/income') return incomeList(q);
     if (method === 'POST' && path === '/income') return incomeAdd(b);
     if (method === 'GET' && (m = path.match(/^\/income\/([^/]+)\/photo$/))) return incomePhoto(m[1]);
