@@ -558,6 +558,9 @@ input[type=password]::placeholder { letter-spacing:0; font-size:15px; }
 .xp-rowmain { overflow:hidden; }
 .xp-rowmain > b { font-weight:700; } .xp-sep { color:var(--muted,#9a8f84); margin:0 2px; } .xp-note { color:var(--muted,#9a8f84); font-size:13px; }
 .xp-rowmain .small { display:block; }
-.xp-date-col { flex:0 0 auto; width:56px; text-align:left; white-space:nowrap; border-left:1px solid var(--line); padding-left:10px; }
+.xp-date-col { flex:0 0 76px; width:76px; box-sizing:border-box; overflow:hidden; text-align:left; white-space:nowrap; border-left:1px solid var(--line); padding-left:10px; }
 @media (max-width:600px){ .xp-row { gap:8px; } .xp-date-col { width:44px; font-size:11px; padding-left:6px; white-space:normal; } .xp-row .xp-ibtn { width:30px; height:30px; } }
 @media (max-width:600px){ .xp-rowmain .small { white-space:normal; overflow:visible; } }
+
+.xp-row > b.num { flex:0 0 100px; width:100px; text-align:right; white-space:nowrap; }
+@media (max-width:600px){ .xp-date-col { flex-basis:48px; width:48px; } .xp-row > b.num { flex-basis:76px; width:76px; font-size:15px; } }
