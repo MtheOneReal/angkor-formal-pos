@@ -128,10 +128,13 @@ export function createExtras(B) {
   const incView = (e) => ({ id: e.id, store_id: e.storeId, date: e.date, receipt_no: e.receiptNo, pay_method: e.payMethod || '', amount_cents: e.amountCents, input_currency: e.inputCurrency, input_amount: e.inputAmount, note: e.note || '', has_photo: !!e.hasPhoto, created_by_name: e.createdByName, created_ts: e.createdTs });
   async function incomeList(q) {
     need('income.add'); const ids = await storesInScope(q.store_id || S().storeId); const month = monthOk(q.month); const rows = [];
-    for (const id of ids) rows.push(...(await list('income', where('storeId', '==', id), where('month', '==', month))));
+    // A date range (quick buttons or custom From-To) wins over the month, same as Expenses.
+    let from = `${month}-01`; let to = `${month}-31`; const f = dateOk(q.from); const t = dateOk(q.to);
+    if (f && t && f <= t && Date.parse(t) - Date.parse(f) <= 400 * 86400000) { from = f; to = t; }
+    for (const id of ids) for (const m of monthsBetween(from.slice(0, 7), to.slice(0, 7))) for (const r of await list('income', where('storeId', '==', id), where('month', '==', m))) if (r.date >= from && r.date <= to) rows.push(r);
     rows.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.createdTs - a.createdTs));
     const byMethod = {}; let total = 0; for (const r of rows) { const k = r.payMethod || 'other'; byMethod[k] = (byMethod[k] || 0) + r.amountCents; total += r.amountCents; }
-    return { month, total_cents: total, by_method: Object.entries(byMethod).map(([method, cents]) => ({ method, cents })).sort((a, b) => b.cents - a.cents), rows: rows.map(incView) };
+    return { month, from, to, total_cents: total, by_method: Object.entries(byMethod).map(([method, cents]) => ({ method, cents })).sort((a, b) => b.cents - a.cents), rows: rows.map(incView) };
   }
   async function incomeAdd(b) {
     need('income.add'); const storeId = assertStore(b.store_id); const date = dateOk(b.date); if (!date) throw bad('BAD_INPUT', 'Choose a date.');

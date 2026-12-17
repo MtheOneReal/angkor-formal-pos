@@ -6,11 +6,11 @@ import { usd, todayISO } from '../format.js';
 const CAT_ICON = { delivery: 'moto', 'startup cost': 'flag', 'plastic bag': 'bag', rental: 'building', rent: 'building', electricity: 'bolt', water: 'drop', internet: 'wifi', salary: 'payroll', supplies: 'inventory', transport: 'car', marketing: 'megaphone', other: 'dots' };
 const iconFor = (name) => CAT_ICON[String(name || '').toLowerCase()] || 'tag';
 export const hueFor = (name, list) => { const i = Math.max(0, list.indexOf(name)); return (i * 47 + 20) % 360; };
-const addDays = (iso, n) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
+export const addDays = (iso, n) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
 const endOfMonth = (m) => { const [y, mo] = m.split('-').map(Number); return new Date(Date.UTC(y, mo, 0)).toISOString().slice(0, 10); };
 // Quick ranges for the filter. Weeks run Monday to Sunday.
-const RANGES = [['today', 'Today', 'ថ្ងៃនេះ'], ['yesterday', 'Yesterday', 'ម្សិលមិញ'], ['week', 'This week', 'សប្តាហ៍នេះ'], ['month', 'This month', 'ខែនេះ'], ['lastmonth', 'Last month', 'ខែមុន'], ['year', 'This year', 'ឆ្នាំនេះ'], ['custom', 'Pick dates', 'ជ្រើសកាលបរិច្ឆេទ']];
-function rangeOf(key, month, custom) {
+export const RANGES = [['today', 'Today', 'ថ្ងៃនេះ'], ['yesterday', 'Yesterday', 'ម្សិលមិញ'], ['week', 'This week', 'សប្តាហ៍នេះ'], ['month', 'This month', 'ខែនេះ'], ['lastmonth', 'Last month', 'ខែមុន'], ['year', 'This year', 'ឆ្នាំនេះ'], ['custom', 'Pick dates', 'ជ្រើសកាលបរិច្ឆេទ']];
+export function rangeOf(key, month, custom) {
   const today = todayISO();
   if (key === 'today') return { from: today, to: today };
   if (key === 'yesterday') return { from: addDays(today, -1), to: addDays(today, -1) };

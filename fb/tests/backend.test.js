@@ -244,6 +244,14 @@ test('income: receipt number optional; same shop/day/amount asks to confirm; cas
   assert.equal((await api.get('/income?store_id=1&month=2026-10')).rows.length, 3);
 });
 
+test('income: list by date range as well as by month', async () => {
+  const { api } = await setup();
+  for (const [d, a] of [['2026-10-05', 10], ['2026-10-20', 20], ['2026-10-21', 30], ['2026-09-30', 40]]) await api.post('/income', { store_id: 1, date: d, amount: a, currency: 'USD' });
+  assert.equal((await api.get('/income?store_id=1&month=2026-10')).rows.length, 3);
+  const one = await api.get('/income?store_id=1&from=2026-10-21&to=2026-10-21'); assert.equal(one.rows.length, 1); assert.equal(one.total_cents, 3000);
+  assert.equal((await api.get('/income?store_id=1&from=2026-09-01&to=2026-10-31')).rows.length, 4);
+});
+
 test('telegram invoices: waiting list, managers approve into Income, cashiers cannot, reject removes the photos', async () => {
   const { api, F } = await setup(); const { doc, setDoc } = F.fs; const put = (id, x) => setDoc(doc(F.db, 'incomePending', id), { storeId: 1, status: 'pending', date: '2026-10-21', amountCents: 12000, totalCents: 12000, createdTs: 1, questions: [], warnings: [], photoCount: 2, ...x });
   await put('p1', {}); await put('p2', { amountCents: 2500, totalCents: 12500, paidCents: 2500 }); await put('p3', { storeId: 2 });

@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { api, qs } from '../api.js';
 import { useApp, useT, useToast, Choice, NavIcon, MoneyInput } from '../ui.jsx';
 import { usd, todayISO } from '../format.js';
-import { Donut } from './Expenses.jsx';
+import { Donut, RANGES, rangeOf, addDays } from './Expenses.jsx';
 
 // One entry per paper receipt. Same look as Expenses so people already know it.
 const METHOD = { bank: { icon: 'building', h: 215, en: 'Bank', kh: 'ធនាគារ' }, cash: { icon: 'payroll', h: 130, en: 'Cash', kh: 'សាច់ប្រាក់' }, card: { icon: 'tag', h: 30, en: 'Card', kh: 'កាត' }, other: { icon: 'dots', h: 260, en: 'Other', kh: 'ផ្សេងៗ' } };
@@ -68,12 +68,13 @@ export default function Income() {
   const { me, lang } = useApp(); const t = useT(); const [toast, show] = useToast(); const km = lang === 'km'; const L = (en, kh) => (km ? kh : en);
   const [store, setStore] = useState(String(me.store_id)); const [month, setMonth] = useState(todayISO().slice(0, 7));
   const [data, setData] = useState(null); const [err, setErr] = useState(''); const [view, setView] = useState(null); const [similar, setSimilar] = useState(null);
+  const [rkey, setRkey] = useState('month'); const [custom, setCustom] = useState({ from: addDays(todayISO(), -6), to: todayISO() }); const rng = rangeOf(rkey, month, custom);
   const [f, setF] = useState({ date: todayISO(), receipt_no: '', method: 'cash', amount: '', currency: 'USD', note: '', photo: null });
   const upRef = useRef(null); const camRef = useRef(null);
   const canApprove = me.perms.includes('income.approve'); const canAll = me.perms.includes('dashboard.all_stores'); const canDel = me.perms.includes('expenses.manage');
   const pick = (file) => { if (!file) return; const r = new FileReader(); r.onload = () => { const img = new Image(); img.onload = () => { const k = Math.min(1, 1100 / Math.max(img.width, img.height)); const c = document.createElement('canvas'); c.width = img.width * k; c.height = img.height * k; c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); setF((x) => ({ ...x, photo: c.toDataURL('image/jpeg', 0.6) })); }; img.src = r.result; }; r.readAsDataURL(file); };
-  const load = () => api.get(`/income${qs({ store_id: store, month })}`).then(setData).catch((e) => setErr(e.message));
-  useEffect(() => { load(); }, [store, month]); // eslint-disable-line react-hooks/exhaustive-deps
+  const load = () => api.get(`/income${qs(rkey === 'month' ? { store_id: store, month } : { store_id: store, from: rng.from, to: rng.to })}`).then(setData).catch((e) => setErr(e.message));
+  useEffect(() => { if (rkey === 'custom' && !(rng.from && rng.to && rng.from <= rng.to)) return; load(); }, [store, month, rkey, rng.from, rng.to]); // eslint-disable-line react-hooks/exhaustive-deps
   const add = async (e, confirm = false) => {
     if (e) e.preventDefault(); setErr('');
     try {
@@ -89,16 +90,15 @@ export default function Income() {
   const today = rows.filter((r) => r.date === todayISO()).reduce((a, r) => a + r.amount_cents, 0);
   const parts = (data?.by_method || []).map((m) => ({ category: m.method, cents: m.cents, h: (METHOD[m.method] || METHOD.other).h }));
   const mName = (k) => { const m = METHOD[k] || METHOD.other; return L(m.en, m.kh); };
-  const monthLabel = (() => { const [y, m] = month.split('-').map(Number); return new Date(y, m - 1, 1).toLocaleString(km ? 'km-KH' : 'en', { month: 'long', year: 'numeric' }); })();
+  const fmtD = (d) => new Date(`${d}T00:00:00`).toLocaleDateString(km ? 'km-KH' : 'en', { day: 'numeric', month: 'short', year: 'numeric' });
+  const monthLabel = rkey === 'month' ? (() => { const [y, m] = month.split('-').map(Number); return new Date(y, m - 1, 1).toLocaleString(km ? 'km-KH' : 'en', { month: 'long', year: 'numeric' }); })()
+    : rkey === 'year' ? rng.from.slice(0, 4) : (rng.from && rng.to ? (rng.from === rng.to ? fmtD(rng.from) : `${fmtD(rng.from)} – ${fmtD(rng.to)}`) : L('Pick dates', 'ជ្រើសកាលបរិច្ឆេទ'));
+  const rName = (RANGES.find((x) => x[0] === rkey) || RANGES[3]); const period = km ? rName[2] : ({ today: 'today', yesterday: 'yesterday', week: 'this week', month: 'this month', lastmonth: 'last month', year: 'this year', custom: 'in these dates' })[rkey];
+  const todayIn = rng.from <= todayISO() && todayISO() <= rng.to;
 
   return (
     <div className="xp">
       <div className="xp-head">
-        <div className="xp-month">
-          <button className="xp-arrow" aria-label="Previous month" onClick={() => setMonth(shiftMonth(month, -1))}>‹</button>
-          <h1>{monthLabel}</h1>
-          <button className="xp-arrow" aria-label="Next month" onClick={() => setMonth(shiftMonth(month, 1))}>›</button>
-        </div>
         <Choice value={store} onChange={(v) => setStore(String(v))} label="Shop" options={[...(canAll ? [{ value: 'all', label: t('all_stores') }] : []), ...me.stores.filter((s) => s.kind !== 'warehouse').map((s) => ({ value: s.id, label: s.name }))]} />
       </div>
 
@@ -106,9 +106,18 @@ export default function Income() {
 
       <div className="xp-grid">
         <div className="xp-main">
+        <div className="xp-month">
+          {rkey === 'month' && <button className="xp-arrow" aria-label="Previous month" onClick={() => setMonth(shiftMonth(month, -1))}>‹</button>}
+          <h1>{monthLabel}</h1>
+          {rkey === 'month' && <button className="xp-arrow" aria-label="Next month" onClick={() => setMonth(shiftMonth(month, 1))}>›</button>}
+        </div>
+      <div className="xp-ranges">
+        <div className="xp-seg"><svg className="xp-segico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3" /><path d="M3.5 10h17M8 3v4M16 3v4" /></svg><Choice small value={rkey} onChange={(v) => { const k = String(v); if (k === 'month' && rkey !== 'month') setMonth(todayISO().slice(0, 7)); setRkey(k); }} label="Period" options={RANGES.map(([k, en, kh]) => ({ value: k, label: km ? kh : en }))} /></div>
+        {rkey === 'custom' && <div className="row xp-custom"><span className="muted small">{L('From', 'ពី')}</span><input type="date" value={custom.from} max={custom.to} onChange={(e) => setCustom({ ...custom, from: e.target.value })} aria-label="From" /><span className="muted small">{L('To', 'ដល់')}</span><input type="date" value={custom.to} min={custom.from} onChange={(e) => setCustom({ ...custom, to: e.target.value })} aria-label="To" /></div>}
+      </div>
           <div className="xp-cards">
-            <div className="xp-card"><div className="muted small">{L('Income this month', 'ចំណូលខែនេះ')}</div><div className="xp-big">{usd(total)}</div><div className="muted small">{data ? `${rows.length} ${L('receipts', 'វិក្កយបត្រ')}` : ''}</div></div>
-            <div className="xp-card"><div className="muted small">{L('Today', 'ថ្ងៃនេះ')}</div><div className="xp-big">{usd(today)}</div><div className="muted small">{rows.filter((r) => r.date === todayISO()).length} {L('receipts', 'វិក្កយបត្រ')}</div></div>
+            <div className="xp-card"><div className="muted small">{L(`Income ${period}`, `ចំណូល ${period}`)}</div><div className="xp-big">{usd(total)}</div><div className="muted small">{data ? `${rows.length} ${L('receipts', 'វិក្កយបត្រ')}` : ''}</div></div>
+            <div className="xp-card"><div className="muted small">{L('Today', 'ថ្ងៃនេះ')}</div><div className="xp-big">{todayIn ? usd(today) : '—'}</div><div className="muted small">{todayIn ? `${rows.filter((r) => r.date === todayISO()).length} ${L('receipts', 'វិក្កយបត្រ')}` : L('not in this period', 'មិនស្ថិតក្នុងអំឡុងពេលនេះ')}</div></div>
           </div>
 
           <div className="xp-card">
@@ -125,7 +134,7 @@ export default function Income() {
                     </div>); })}
                 </div>
               </div>
-            ) : <p className="muted">{L('No income entered this month.', 'មិនទាន់មានចំណូលក្នុងខែនេះទេ។')}</p>}
+            ) : <p className="muted">{L('No income in this period.', 'គ្មានចំណូលក្នុងអំឡុងពេលនេះទេ។')}</p>}
           </div>
 
           <div className="xp-card">
@@ -139,7 +148,7 @@ export default function Income() {
                 {canDel && <button className="xp-ibtn" title="Delete" aria-label="Delete" onClick={() => del(r)}><NavIcon k="trash" /></button>}
               </div>
             ))}
-            {data && !rows.length && <p className="muted">{L('No income entered this month.', 'មិនទាន់មានចំណូលក្នុងខែនេះទេ។')}</p>}
+            {data && !rows.length && <p className="muted">{L('No income in this period.', 'គ្មានចំណូលក្នុងអំឡុងពេលនេះទេ។')}</p>}
           </div>
         </div>
 
