@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { api, qs } from '../api.js';
-import { useApp, useT, Modal, useToast, MiniIcon } from '../ui.jsx';
+import { useApp, useT, Modal, useToast, MiniIcon, MoneyInput } from '../ui.jsx';
 import { usd, riel, toRiel, todayISO } from '../format.js';
 
 const COLS = [['received', 'Received', 'ទទួលហើយ'], ['in_progress', 'Being altered', 'កំពុងកែ'], ['ready', 'Ready to collect', 'រួចរាល់'], ['collected', 'Collected', 'បានយក']];
@@ -72,7 +72,7 @@ function Collect({ r, rate, km, onClose, onDone }) {
       <div className="tabs"><button className={`chip ${method === 'cash' ? 'on' : ''}`} onClick={() => { setMethod('cash'); setAmt((r.balance_cents / 100).toFixed(2)); setCur('USD'); }}>Cash USD</button>
         <button className={`chip ${method === 'cash' && cur === 'KHR' ? 'on' : ''}`} onClick={() => { setMethod('cash'); setCur('KHR'); setAmt(String(toRiel(r.balance_cents, rate))); }}>Cash ៛</button>
         <button className={`chip ${method === 'khqr' ? 'on' : ''}`} onClick={() => { setMethod('khqr'); setAmt((r.balance_cents / 100).toFixed(2)); }}>KHQR</button></div>
-      <label>{km ? 'ចំនួនទទួល' : 'Amount received'} ({c === 'USD' ? '$' : '៛'})</label><input inputMode="decimal" value={amt} onChange={(e) => setAmt(e.target.value)} autoFocus />
+      <label>{km ? 'ចំនួនទទួល' : 'Amount received'} ({c === 'USD' ? '$' : '៛'})</label><MoneyInput value={amt} onChange={(e) => setAmt(e.target.value)} autoFocus />
       {err && <div className="error">{err}</div>}
       <button className="btn primary big" style={{ width: '100%', marginTop: 14 }} disabled={busy || !(Number(amt) > 0)} onClick={go}>{km ? 'បញ្ជាក់' : 'Confirm'}</button>
     </Modal>

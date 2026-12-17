@@ -4,7 +4,7 @@ import { api, qs } from '../api.js';
 import GarmentArt from '../GarmentArt.jsx';
 import FilterBar, { useFilterConfig, passes } from './FilterBar.jsx';
 import { FEATURES } from '../features.js';
-import { useApp, useT, Modal, PinPad, ManagerPin, useToast, useName, LevelBadge, Choice, BI } from '../ui.jsx';
+import { useApp, useT, Modal, PinPad, ManagerPin, useToast, useName, LevelBadge, Choice, BI, MoneyInput } from '../ui.jsx';
 import { usd, riel, toRiel } from '../format.js';
 
 const BASE = (import.meta.env?.BASE_URL || '/');
@@ -169,7 +169,7 @@ function PayPanel({ cart, subtotal, rate, store, sw, canDiscount, extra, onCance
       <div className="paysum">
         <div className="row between"><span className="muted">{t('subtotal')}</span><span className="num">{usd(subtotal)}</span></div>
         {canDiscount && <div className="discline"><div className="row between"><span className="muted">{t('discount')}</span>{discCents > 0 && <span className="small muted num">-{usd(discCents)}</span>}</div>
-          <div className="discbox"><input inputMode="decimal" placeholder="0" value={disc.value} onChange={(e) => setDisc({ ...disc, value: e.target.value })} /><Choice small value={disc.type} onChange={(v) => setDisc({ ...disc, type: String(v) })} label="Discount type" options={[{ value: 'percent', label: '%' }, { value: 'amount', label: '$' }, { value: 'riel', label: '៛' }]} /></div></div>}
+          <div className="discbox"><MoneyInput placeholder="0" value={disc.value} onChange={(e) => setDisc({ ...disc, value: e.target.value })} /><Choice small value={disc.type} onChange={(v) => setDisc({ ...disc, type: String(v) })} label="Discount type" options={[{ value: 'percent', label: '%' }, { value: 'amount', label: '$' }, { value: 'riel', label: '៛' }]} /></div></div>}
         {canDiscount && dv > 0 && <input placeholder="Reason (required)" value={disc.reason} onChange={(e) => setDisc({ ...disc, reason: e.target.value })} />}
         {!canDiscount && discCents > 0 && <div className="row between"><span className="muted">{t('discount')}</span><span className="num">-{usd(discCents)}</span></div>}
         <div className="row between big"><b>{t('total')} USD</b><b className="num">{usd(total)}</b></div>
@@ -183,10 +183,10 @@ function PayPanel({ cart, subtotal, rate, store, sw, canDiscount, extra, onCance
         <>
           {dep ? <div className="payrow" style={{ alignItems: 'end' }}>
             <div><label>{t('pickup_date')}</label><input type="date" value={due || (extra && extra.due_date) || ''} onChange={(e) => setDue(e.target.value)} className="datebox" /></div>
-            <div><label>Received</label><input className="grow" inputMode="decimal" placeholder="Received" value={tendered} onChange={(e) => setTendered(e.target.value)} /></div>
+            <div><label>Received</label><MoneyInput className="grow" placeholder="Received" value={tendered} onChange={(e) => setTendered(e.target.value)} /></div>
           </div> : <div className="row">
             <button className="chip" onClick={() => setTendered(cur === 'USD' ? (total / 100).toFixed(2) : String(totalKhr))}>Exact</button>
-            <input className="grow" inputMode="decimal" placeholder="Received" value={tendered} onChange={(e) => setTendered(e.target.value)} />
+            <MoneyInput className="grow" placeholder="Received" value={tendered} onChange={(e) => setTendered(e.target.value)} />
           </div>}
           {!dep && over > 0 && cur === 'USD' && (
             <div className="row" style={{ marginTop: 10 }}>
@@ -214,8 +214,8 @@ function ShiftBar({ shift, reload, store }) {
   if (!shift) return (
     <div className="card" style={{ maxWidth: 420, margin: '40px auto' }}>
       <h2>{t('open_shift')}</h2><p className="muted">Count the cash in the drawer before you start.</p>
-      <label>USD in drawer</label><input inputMode="decimal" value={f.usd} onChange={(e) => setF({ ...f, usd: e.target.value })} />
-      <label>Riel in drawer</label><input inputMode="numeric" value={f.khr} onChange={(e) => setF({ ...f, khr: e.target.value })} />
+      <label>USD in drawer</label><MoneyInput value={f.usd} onChange={(e) => setF({ ...f, usd: e.target.value })} />
+      <label>Riel in drawer</label><MoneyInput decimals={0} value={f.khr} onChange={(e) => setF({ ...f, khr: e.target.value })} />
       {err && <div className="error">{err}</div>}
       <button className="btn primary big" style={{ width: '100%', marginTop: 14 }} onClick={async () => { try { await api.post('/shifts/open', { store_id: store.id, open_usd: Number(f.usd || 0), open_khr: Number(f.khr || 0) }); reload(); } catch (e) { setErr(e.message); } }}>{t('open_shift')}</button>
     </div>
@@ -227,8 +227,8 @@ function ShiftBar({ shift, reload, store }) {
         <Modal title={t('close_shift')} onClose={() => { setClose(false); if (res) reload(); }}>
           {!res ? (<>
             <p className="muted">Count all the cash in the drawer, then enter it here.</p>
-            <label>USD counted</label><input inputMode="decimal" value={f.usd} onChange={(e) => setF({ ...f, usd: e.target.value })} />
-            <label>Riel counted</label><input inputMode="numeric" value={f.khr} onChange={(e) => setF({ ...f, khr: e.target.value })} />
+            <label>USD counted</label><MoneyInput value={f.usd} onChange={(e) => setF({ ...f, usd: e.target.value })} />
+            <label>Riel counted</label><MoneyInput decimals={0} value={f.khr} onChange={(e) => setF({ ...f, khr: e.target.value })} />
             {err && <div className="error">{err}</div>}
             <button className="btn primary big" style={{ width: '100%', marginTop: 14 }} onClick={async () => { try { setRes(await api.post('/shifts/close', { shift_id: shift.id, counted_usd: Number(f.usd || 0), counted_khr: Number(f.khr || 0) })); } catch (e) { setErr(e.message); } }}>{t('confirm')}</button>
           </>) : (

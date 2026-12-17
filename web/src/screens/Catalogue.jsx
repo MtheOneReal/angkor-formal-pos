@@ -2,7 +2,7 @@ import GarmentArt from '../GarmentArt.jsx';
 import React, { useEffect, useRef, useState } from 'react';
 import JsBarcode from 'jsbarcode';
 import { api } from '../api.js';
-import { useApp, useT, useName, Modal, useToast, Choice, BI } from '../ui.jsx';
+import { useApp, useT, useName, Modal, useToast, Choice, BI, MoneyInput } from '../ui.jsx';
 import { usd } from '../format.js';
 import ListsManager from './ListsManager.jsx';
 import { groupsFor } from '../sizeGroups.js';
@@ -92,10 +92,10 @@ function NewDesign({ reload, design, dcode, rows, meta, owner, editLists, onClos
         <div><label>{L('Funder', 'អ្នកចូលហ៊ុន')} {owner && <a href="#" onClick={(e) => { e.preventDefault(); editLists('funders'); }} style={{ textTransform: 'none' }}>✎ {L('edit', 'កែ')}</a>}</label><Choice value={f.funder_code} onChange={(v) => setF({ ...f, funder_code: String(v) })} label="Funder" options={[{ value: '', label: '—' }, ...(meta.funders || []).map((x) => ({ value: x.code, label: x.code + (x.name ? ` · ${x.name}` : '') })), ...(f.funder_code && !(meta.funders || []).some((x) => x.code === f.funder_code) ? [{ value: f.funder_code, label: f.funder_code }] : [])]} /></div>
         <div><label>{L('Code', 'កូដ')}</label><input value={f.code} onChange={(e) => setF({ ...f, code: e.target.value })} />{design && f.code.trim().toUpperCase().replace(/\s+/g, '-') !== dcode(design).toUpperCase() && <div className="small" style={{ color: 'var(--warn)' }}>{L('Changing the code also changes the code of every size of this design.', 'ការប្តូរកូដនឹងប្តូរកូដនៃគ្រប់ទំហំរបស់ម៉ូដែលនេះផងដែរ។')}</div>}</div>
         <div><label>{L('Name', 'ឈ្មោះ')}</label><input value={f.name_en} onChange={(e) => setF({ ...f, name_en: e.target.value })} /></div>
-        <div><label>{L('Full price (USD)', 'តម្លៃដើម (USD)')}</label><input inputMode="decimal" value={f.full} onChange={(e) => setPrices({ full: e.target.value })} /></div>
-        <div><label>{L('Discount (USD)', 'បញ្ចុះតម្លៃ (USD)')}</label><input inputMode="decimal" placeholder="0" value={f.disc} onChange={(e) => setPrices({ disc: e.target.value })} /></div>
-        <div><label>{L('Selling price (USD)', 'តម្លៃលក់ (USD)')}</label><input inputMode="decimal" value={f.price_usd} onChange={(e) => setPrices({ sell: e.target.value })} /></div>
-        {(!design || design.cost_cents != null) && <div><label>{L('Cost (USD)', 'តម្លៃទិញចូល (USD)')}</label><input inputMode="decimal" value={f.cost_usd} onChange={(e) => setF({ ...f, cost_usd: e.target.value })} /></div>}
+        <div><label>{L('Full price (USD)', 'តម្លៃដើម (USD)')}</label><MoneyInput value={f.full} onChange={(e) => setPrices({ full: e.target.value })} /></div>
+        <div><label>{L('Discount (USD)', 'បញ្ចុះតម្លៃ (USD)')}</label><MoneyInput placeholder="0" value={f.disc} onChange={(e) => setPrices({ disc: e.target.value })} /></div>
+        <div><label>{L('Selling price (USD)', 'តម្លៃលក់ (USD)')}</label><MoneyInput value={f.price_usd} onChange={(e) => setPrices({ sell: e.target.value })} /></div>
+        {(!design || design.cost_cents != null) && <div><label>{L('Cost (USD)', 'តម្លៃទិញចូល (USD)')}</label><MoneyInput value={f.cost_usd} onChange={(e) => setF({ ...f, cost_usd: e.target.value })} /></div>}
       </div>
       <label>{L('Photo', 'រូបភាព')}</label><input type="file" accept="image/*" onChange={(e) => pickPhoto(e.target.files[0])} />
       {f.photo && <div style={{ width: 96, height: 120, borderRadius: 8, marginTop: 8, overflow: 'hidden' }}><img src={f.photo} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} /></div>}

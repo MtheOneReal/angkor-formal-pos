@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef, useCallback, useLayoutEffect } from 'react';
 import { tr } from './i18n.js';
 
 export const Ctx = createContext(null);
@@ -185,6 +185,29 @@ export const PAGE_HUE = { register: 67, inventory: 215, jobs: 318, bestsellers: 
 export const pageHue = (k, fb = 210) => (PAGE_HUE[k] ?? fb);
 
 // Small round line icon placed in front of a tab label.
+
+// Money / number box that shows thousands separators while typing (1,250,000 / 1,250.50).
+// onChange gets { target: { value } } with the plain number text (no commas), so callers work as before.
+const fmtMoney = (raw) => { const [i, d] = String(raw).split('.'); const head = i.replace(/\B(?=(\d{3})+(?!\d))/g, ','); return d === undefined ? head : `${head}.${d}`; };
+export function MoneyInput({ value, onChange, decimals = 2, ...rest }) {
+  const ref = useRef(null); const caret = useRef(null);
+  const raw = String(value ?? '');
+  const shown = fmtMoney(raw);
+  useLayoutEffect(() => {
+    const el = ref.current; const n = caret.current; if (!el || n == null || document.activeElement !== el) return;
+    let seen = 0; let pos = 0; while (pos < shown.length && seen < n) { if (/[0-9.]/.test(shown[pos])) seen += 1; pos += 1; }
+    el.setSelectionRange(pos, pos); caret.current = null;
+  });
+  const change = (e) => {
+    const t = e.target.value; const at = e.target.selectionStart ?? t.length;
+    caret.current = (t.slice(0, at).match(/[0-9.]/g) || []).length;
+    let v = t.replace(/[^0-9.]/g, '');
+    if (decimals === 0) v = v.replace(/\./g, ''); else { const k = v.indexOf('.'); if (k >= 0) v = v.slice(0, k + 1) + v.slice(k + 1).replace(/\./g, '').slice(0, decimals); }
+    onChange({ target: { value: v } });
+  };
+  return <input ref={ref} {...rest} type="text" inputMode={decimals > 0 ? 'decimal' : 'numeric'} autoComplete="off" value={shown} onChange={change} />;
+}
+
 // Small gradient icon circle placed inside a button, in front of its label.
 export function BI({ k, h = 35 }) { return <span className="bico" style={{ '--h': h }} aria-hidden="true"><NavIcon k={k} /></span>; }
 

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../api.js';
-import { useApp, useT, Modal, useToast, Choice, MiniIcon, SUB_ICON, BI } from '../ui.jsx';
+import { useApp, useT, Modal, useToast, Choice, MiniIcon, SUB_ICON, BI, MoneyInput } from '../ui.jsx';
 import { dt } from '../format.js';
 import { SOCIALS, SocialIcon } from '../socials.jsx';
 import PhoneDrop from './PhoneDrop.jsx';
@@ -162,7 +162,7 @@ function UserForm({ u, stores, onClose, onSaved }) {
           {arr.length > 1 && <button type="button" className="btn" aria-label="Remove number" onClick={() => setF({ ...f, phones: arr.filter((_, j) => j !== i) })}>×</button>}
         </div>))}
       {(f.phones?.length || 1) < 5 && <button type="button" className="btn" onClick={() => setF({ ...f, phones: [...(f.phones?.length ? f.phones : ['']), ''] })}>+ Add another number</button>}
-      <label>Monthly salary (USD)</label><input type="number" min="0" step="1" value={f.salary_usd ?? ''} onChange={(e) => setF({ ...f, salary_usd: e.target.value })} style={{ width: 160 }} />
+      <label>Monthly salary (USD)</label><MoneyInput value={f.salary_usd ?? ''} onChange={(e) => setF({ ...f, salary_usd: e.target.value })} style={{ width: 160 }} />
       {!isNew && f.role === 'cashier' && <><label>How many digits is this person’s PIN? (so it signs in by itself)</label><Choice value={f.pin_length || ''} onChange={(v) => setF({ ...f, pin_length: String(v) })} label="PIN digits" options={[{ value: '', label: 'Not set (shows OK)' }, { value: '4', label: '4 digits' }, { value: '5', label: '5 digits' }, { value: '6', label: '6 digits' }]} /></>}
       {!isNew && me.role === 'owner' && f.id !== me.id && f.role !== 'shareholder' && (me.is_super || f.role !== 'owner') && (
         <div className="card" style={{ marginTop: 10 }}>
@@ -205,7 +205,7 @@ function Categories() {
   return (
     <div className="card" style={{ maxWidth: 620 }}>
       <h3>Receipt photo rule</h3><p className="muted small">Expenses at or above this amount must have a receipt photo (0 = never required).</p>
-      <div className="row" style={{ margin: '8px 0 18px' }}><span>$</span><input type="number" min="0" value={req} onChange={(e) => setReq(e.target.value)} style={{ width: 120 }} /><button className="btn" onClick={() => run(() => api.post('/expense-settings', { photo_required_usd: Number(req) }))}>Save</button></div>
+      <div className="row" style={{ margin: '8px 0 18px' }}><span>$</span><MoneyInput value={req} onChange={(e) => setReq(e.target.value)} style={{ width: 120 }} /><button className="btn" onClick={() => run(() => api.post('/expense-settings', { photo_required_usd: Number(req) }))}>Save</button></div>
       <h3>Expense categories</h3><p className="muted small">These appear in the Expenses screen. Add sub-categories under a category (for example Delivery → Grab). “Salary” is needed by payroll and stays.</p>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10, margin: '10px 0' }}>{rows.map((c) => <CatBlock key={c.id} c={c} run={run} />)}</div>
       <div className="row"><input placeholder="New category" value={name} onChange={(e) => setName(e.target.value)} className="grow" /><button className="btn primary" onClick={() => run(async () => { await api.post('/expense-categories', { name }); setName(''); })}>Add category</button></div>
@@ -216,7 +216,7 @@ function Categories() {
 
 function Rate() {
   const { me, reload } = useApp(); const [v, setV] = useState(me.rate); const [err, setErr] = useState(''); const [toast, show] = useToast();
-  return (<div className="card" style={{ maxWidth: 420 }}><label>Riel per 1 US dollar (used on new sales)</label><input type="number" value={v} onChange={(e) => setV(e.target.value)} />{err && <div className="error">{err}</div>}
+  return (<div className="card" style={{ maxWidth: 420 }}><label>Riel per 1 US dollar (used on new sales)</label><MoneyInput decimals={0} value={v} onChange={(e) => setV(e.target.value)} />{err && <div className="error">{err}</div>}
     <button className="btn primary" style={{ marginTop: 12 }} disabled={!me.perms.includes('rates.set')} onClick={async () => { try { await api.post('/rates', { khr_per_usd: Number(v) }); show('Rate saved'); reload(); } catch (e) { setErr(e.message); } }}>Save rate</button>{toast}</div>);
 }
 

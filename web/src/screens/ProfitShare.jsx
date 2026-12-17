@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../api.js';
-import { useToast, Modal } from '../ui.jsx';
+import { useToast, Modal, MoneyInput } from '../ui.jsx';
 import { usd, todayISO } from '../format.js';
 
 const Kpi = ({ l, v, tone }) => <div className="card kpi"><div className="l">{l}</div><div className="v" style={tone ? { color: `var(--${tone})` } : undefined}>{usd(v)}</div></div>;
@@ -68,7 +68,7 @@ export default function ProfitShare({ sel, setSel, month, setMonth, L }) {
       <p className="muted small noprint" style={{ marginBottom: 0 }}>{L('Production fund = the part kept from closed months, minus expenses in a category containing “Production” (add that category in Settings). Those expenses are not counted against the month’s profit, because they are paid from the fund.', 'ទុនផលិត = ផ្នែកដែលទុកពីខែបិទរួច ដកចំណាយក្នុងប្រភេទដែលមានពាក្យ “Production” (បន្ថែមប្រភេទនេះក្នុងការកំណត់)។ ចំណាយទាំងនោះមិនរាប់ជាកងចំណេញប្រចាំខែទេ ព្រោះបង់ពីទុននេះ។')}</p>
       {pay && <Modal title={`${L('Pay', 'បើកប្រាក់ឲ្យ')} ${pay.name}`} onClose={() => setPay(null)}>
         <p className="muted small">{L('Still owed', 'នៅជំពាក់')}: {usd(pay.owed)}</p>
-        <label>{L('Amount (USD)', 'ចំនួន (USD)')}</label><input type="number" min="0" step="0.01" value={pay.amount_usd} onChange={(e) => setPay({ ...pay, amount_usd: e.target.value })} />
+        <label>{L('Amount (USD)', 'ចំនួន (USD)')}</label><MoneyInput value={pay.amount_usd} onChange={(e) => setPay({ ...pay, amount_usd: e.target.value })} />
         <label>{L('Date', 'កាលបរិច្ឆេទ')}</label><input type="date" value={pay.date} onChange={(e) => setPay({ ...pay, date: e.target.value })} />
         <label>{L('Note', 'កំណត់ចំណាំ')}</label><input value={pay.note} onChange={(e) => setPay({ ...pay, note: e.target.value })} />
         <button className="btn primary big" style={{ width: '100%', marginTop: 12 }} onClick={() => run(async () => { await api.post('/capital/profit/pay', { store_id: d.pooled ? 'all' : key, shareholder_id: pay.shareholder_id, amount_usd: pay.amount_usd, date: pay.date, note: pay.note }); setPay(null); }, L('Payment recorded', 'បានកត់ត្រា'))}>{L('Save', 'រក្សាទុក')}</button></Modal>}

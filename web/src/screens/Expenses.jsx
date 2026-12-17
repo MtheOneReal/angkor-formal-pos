@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { api, qs } from '../api.js';
-import { useApp, useT, useToast, Choice, NavIcon, SUB_ICON } from '../ui.jsx';
+import { useApp, useT, useToast, Choice, NavIcon, SUB_ICON, MoneyInput } from '../ui.jsx';
 import { usd, todayISO } from '../format.js';
 
 const CAT_ICON = { delivery: 'moto', 'startup cost': 'flag', 'plastic bag': 'bag', rental: 'building', rent: 'building', electricity: 'bolt', water: 'drop', internet: 'wifi', salary: 'payroll', supplies: 'inventory', transport: 'car', marketing: 'megaphone', other: 'dots' };
@@ -101,7 +101,7 @@ export default function Expenses() {
           <div className="xp-titlerow"><h3 className="xp-title">{L('Add expense', 'បន្ថែមចំណាយ')}</h3><input type="date" className="xp-date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} aria-label="Date" /></div>
           <div className="xp-amount">
             <span className="xp-cur">{f.currency === 'KHR' ? '៛' : '$'}</span>
-            <input type="number" inputMode="decimal" step="0.01" min="0" placeholder="0.00" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} aria-label="Amount" />
+            <MoneyInput placeholder="0.00" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} aria-label="Amount" />
             <Choice small value={f.currency} onChange={(v) => setF({ ...f, currency: String(v) })} label="Currency" options={[{ value: 'USD', label: 'USD $' }, { value: 'KHR', label: '៛ Riel' }]} />
           </div>
           <div className={`xp-tiles${allCats ? ' all' : ''}`} role="radiogroup" aria-label="Category">

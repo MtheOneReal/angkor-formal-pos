@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../api.js';
-import { useApp, useToast, Modal, Choice, BI } from '../ui.jsx';
+import { useApp, useToast, Modal, Choice, BI, MoneyInput } from '../ui.jsx';
 import { usd, todayISO } from '../format.js';
 import ProfitShare from './ProfitShare.jsx';
 
@@ -87,9 +87,9 @@ function ShareholderForm({ f, d, L, onClose, onDone }) {
           <div key={st.id} style={{ marginBottom: 10, paddingBottom: 8, borderBottom: '1px solid var(--line, #e4dccb)' }}>
             <b>{st.name}</b>
             <div className="row wrap" style={{ gap: 8, marginTop: 4 }}>
-              <label style={{ margin: 0 }} className="small">{L('Shop total capital ($)', 'ដើមទុនសរុបរបស់សាខា ($)')}<input type="number" min="0" style={{ width: 130, display: 'block' }} value={total} onChange={(e) => setTotal(e.target.value)} /></label>
+              <label style={{ margin: 0 }} className="small">{L('Shop total capital ($)', 'ដើមទុនសរុបរបស់សាខា ($)')}<MoneyInput style={{ width: 130, display: 'block' }} value={total} onChange={(e) => setTotal(e.target.value)} /></label>
               <label style={{ margin: 0 }} className="small">{L('This person’s %', '% របស់អ្នកនេះ')}<input type="number" min="0" max="100" step="0.1" style={{ width: 90, display: 'block' }} value={pc[st.id] ?? (total !== '' && amt !== '' && Number(total) > 0 ? Math.round((Number(amt) / Number(total)) * 1000) / 10 : '')} onChange={(e) => setPct(e.target.value)} /></label>
-              <label style={{ margin: 0 }} className="small">{L('Agreed amount ($)', 'ចំនួនព្រមព្រៀង ($)')}<input type="number" min="0" style={{ width: 130, display: 'block' }} value={amt} onChange={(e) => { setPc({ ...pc, [st.id]: undefined }); setX({ ...x, agreed_by_store: { ...x.agreed_by_store, [st.id]: e.target.value } }); }} /></label>
+              <label style={{ margin: 0 }} className="small">{L('Agreed amount ($)', 'ចំនួនព្រមព្រៀង ($)')}<MoneyInput style={{ width: 130, display: 'block' }} value={amt} onChange={(e) => { setPc({ ...pc, [st.id]: undefined }); setX({ ...x, agreed_by_store: { ...x.agreed_by_store, [st.id]: e.target.value } }); }} /></label>
             </div>
           </div>
         );
@@ -110,7 +110,7 @@ function PayForm({ f, d, L, onClose, onDone }) {
       <label>{L('Shareholder', 'អ្នកហ៊ុន')}</label><Choice value={x.shareholder_id} onChange={(v) => setX({ ...x, shareholder_id: String(v) })} label="Shareholder" options={d.all_shareholders.filter((s) => s.active).map((s) => ({ value: s.id, label: s.name }))} />
       <label>{L('For which store', 'សម្រាប់សាខា')}</label><Choice value={x.store_id} onChange={(v) => setX({ ...x, store_id: Number(v) })} label="Store" options={d.stores.map((st) => ({ value: st.id, label: st.name }))} />
       <label>{L('Date received', 'កាលបរិច្ឆេទទទួល')}</label><input type="date" value={x.date} onChange={(e) => setX({ ...x, date: e.target.value })} />
-      <label>{L('Amount ($)', 'ចំនួន ($)')}</label><input type="number" min="0" value={x.amount_usd} onChange={(e) => setX({ ...x, amount_usd: e.target.value })} />
+      <label>{L('Amount ($)', 'ចំនួន ($)')}</label><MoneyInput value={x.amount_usd} onChange={(e) => setX({ ...x, amount_usd: e.target.value })} />
       <label>{L('Note (bank transfer, cash…)', 'កំណត់ចំណាំ')}</label><input value={x.note} onChange={(e) => setX({ ...x, note: e.target.value })} />
       {err && <div className="error">{err}</div>}
       <button className="btn primary big" style={{ width: '100%', marginTop: 14 }} disabled={!x.amount_usd || !x.shareholder_id} onClick={save}>{L('Save payment', 'រក្សាទុក')}</button>
