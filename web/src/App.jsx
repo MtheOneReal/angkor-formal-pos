@@ -159,23 +159,34 @@ function LockScreen({ onUnlock, onLogout }) {
 
 // Phone menu: 4 main pages + a "More" arrow that opens every page in a sheet.
 const PRIMARY = ['register', 'income', 'expenses', 'inventory', 'jobs', 'sales', 'checklist', 'customers'];
-function BottomNav({ allowed, cur, go, t, lang, logout, pendingN }) {
+function BottomNav({ allowed, cur, go, t, lang, logout, pendingN, uid }) {
   const [open, setOpen] = useState(false);
   const keys = allowed.map(([k]) => k);
-  const main = [...PRIMARY.filter((k) => keys.includes(k)), ...keys.filter((k) => !PRIMARY.includes(k))].slice(0, 4);
+  const defaults = [...PRIMARY.filter((k) => keys.includes(k)), ...keys.filter((k) => !PRIMARY.includes(k))].slice(0, 4);
+  // Each person picks their own 4 (remembered on this device).
+  const storeKey = `af_nav_${uid}`;
+  const [saved, setSaved] = useState(() => { try { return JSON.parse(localStorage.getItem(storeKey)) || null; } catch { return null; } });
+  const chosen = saved ? saved.filter((k) => keys.includes(k)) : [];
+  const main = chosen.length === 4 ? chosen : defaults;
+  const [editing, setEditing] = useState(false); const [sel, setSel] = useState([]);
+  const startEdit = () => { setSel(main); setEditing(true); };
+  const toggle = (k) => setSel((a) => a.includes(k) ? a.filter((x) => x !== k) : a.length < 4 ? [...a, k] : a);
+  const done = () => { try { localStorage.setItem(storeKey, JSON.stringify(sel)); } catch { /* private mode */ } setSaved(sel); setEditing(false); };
   const hue = (k) => pageHue(k, (Math.max(0, keys.indexOf(k)) * 47 + 210) % 360);
   const icon = (k) => allowed.find(([x]) => x === k)?.[2];
   const pick = (k) => { setOpen(false); go(k); };
+  const close = () => { setOpen(false); setEditing(false); };
   const km = lang === 'km';
   return (
     <>
-      {open && <div className="moresheet-bg" onClick={() => setOpen(false)}>
+      {open && <div className="moresheet-bg" onClick={close}>
         <div className="moresheet" role="dialog" aria-label="Menu" onClick={(e) => e.stopPropagation()}>
           <div className="moresheet-grip" />
+          <div className="more-head">{editing ? <><span>{km ? 'ជ្រើសរើស ៤ សម្រាប់របារខាងក្រោម' : 'Pick 4 for the bottom bar'} · <b>{sel.length}/4</b></span><button className="more-pill go" disabled={sel.length !== 4} onClick={done}>{km ? 'រួចរាល់' : 'Done'}</button></> : <><span /><button className="more-pill" onClick={startEdit}>{km ? 'កែរបារខាងក្រោម' : 'Edit bottom bar'}</button></>}</div>
           <div className="moregrid">
-            {allowed.map(([k, , ic]) => <button key={k} className={cur === k ? 'on' : ''} onClick={() => pick(k)}><span className="ico" style={{ '--h': hue(k) }}><NavIcon k={k} fallback={ic} />{k === 'income' && <Dot n={pendingN} />}</span>{t(k)}</button>)}
-            <button className={cur === 'account' ? 'on' : ''} onClick={() => pick('account')}><span className="ico" style={{ '--h': 150 }}><NavIcon k="account" /></span>{km ? 'គណនី' : 'Account'}</button>
-            <button onClick={() => { setOpen(false); logout(); }}><span className="ico" style={{ '--h': 20 }}><NavIcon k="logout" /></span>{t('logout')}</button>
+            {allowed.map(([k, , ic]) => <button key={k} className={(editing ? sel.includes(k) : cur === k) ? 'on' : ''} onClick={() => (editing ? toggle(k) : pick(k))}><span className="ico" style={{ '--h': hue(k) }}><NavIcon k={k} fallback={ic} />{editing && sel.includes(k) && <i className="pickno">{sel.indexOf(k) + 1}</i>}{!editing && k === 'income' && <Dot n={pendingN} />}</span>{t(k)}</button>)}
+            {!editing && <><button className={cur === 'account' ? 'on' : ''} onClick={() => pick('account')}><span className="ico" style={{ '--h': 150 }}><NavIcon k="account" /></span>{km ? 'គណនី' : 'Account'}</button>
+            <button onClick={() => { setOpen(false); logout(); }}><span className="ico" style={{ '--h': 20 }}><NavIcon k="logout" /></span>{t('logout')}</button></>}
           </div>
         </div>
       </div>}
@@ -268,7 +279,7 @@ export default function App() {
             {store && <ErrorBoundary key={`${cur}-${me.store_id}`}><Screen /></ErrorBoundary>}
           </main>
         </div>
-        <BottomNav allowed={allowed} cur={cur} go={go} t={t} lang={lang} logout={logout} pendingN={pendingN} />
+        <BottomNav allowed={allowed} cur={cur} go={go} t={t} lang={lang} logout={logout} pendingN={pendingN} uid={me.id} />
         {locked && <LockScreen onUnlock={() => { idle.current = Date.now(); setLocked(false); }} onLogout={logout} />}
       </div>
     </Ctx.Provider>

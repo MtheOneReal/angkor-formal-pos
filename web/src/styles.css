@@ -613,3 +613,9 @@ input[type=password]::placeholder { letter-spacing:0; font-size:15px; }
 .wk-hname { display:flex; align-items:center; gap:8px; font-weight:600; min-width:0; } .wk-hname .ico { width:26px; height:26px; border-radius:50%; font-size:12px; font-weight:700; display:inline-flex; align-items:center; justify-content:center; flex:0 0 auto; }
 .wk-hcell { display:flex; flex-direction:column; gap:3px; } .wk-hcell .xp-track { margin-top:0; height:10px; } .wk-hhead span { text-align:left; }
 @media (max-width:600px){ .wk-hrow { grid-template-columns:64px repeat(4,minmax(0,1fr)); gap:6px; } .wk-hname .ico { display:none; } .wk-hname { font-size:13px; } }
+
+/* choose the 4 bottom-bar pages */
+.more-head { display:flex; justify-content:space-between; align-items:center; gap:10px; margin:0 2px 12px; font-size:13px; color:var(--muted); min-height:34px; }
+.more-pill { border:0; border-radius:99px; padding:7px 14px; font-size:13px; background:color-mix(in srgb, var(--text) 9%, transparent); color:var(--text); cursor:pointer; }
+.more-pill.go { background:var(--accent); color:var(--accentText); font-weight:600; } .more-pill:disabled { opacity:.4; }
+.moregrid .ico { position:relative; } .pickno { position:absolute; top:-3px; right:-3px; width:20px; height:20px; border-radius:50%; background:var(--text); color:var(--surface); font-style:normal; font-size:11px; font-weight:700; display:grid; place-items:center; }
