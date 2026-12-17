@@ -323,10 +323,10 @@ function InvoiceSettings() {
   const load = () => api.get('/invoice-settings').then(setF).catch((e) => setErr(e.message));
   useEffect(() => { load(); }, []);
   if (!f) return err ? <div className="error">{err}</div> : null;
-  const link = (chat, v) => { const g = { ...f.groups }; if (v) g[chat] = Number(v); else delete g[chat]; setF({ ...f, groups: g }); };
+  const link = (chat, v) => { const g = { ...f.groups }; delete g[chat]; let og = f.ownerGroup === chat ? '' : f.ownerGroup; if (v === 'owner') og = chat; else if (v) g[chat] = Number(v); setF({ ...f, groups: g, ownerGroup: og }); };
   const save = async () => { setErr(''); setMsg(''); setBusy(true); try { await api.post('/invoice-settings', f); setMsg('Saved.'); return true; } catch (e) { setErr(e.message); return false; } finally { setBusy(false); } };
   const test = async () => { if (!(await save())) return; setBusy(true); try { await api.post('/invoice-settings/test'); setMsg('Test totals sent to the linked groups. Check Telegram.'); } catch (e) { setErr(e.message); } finally { setBusy(false); } };
-  const known = new Set(f.seen.map((g) => g.chat_id)); const extra = Object.keys(f.groups).filter((k) => !known.has(k));
+  const known = new Set(f.seen.map((g) => g.chat_id)); const extra = [...Object.keys(f.groups), ...(f.ownerGroup ? [f.ownerGroup] : [])].filter((k) => !known.has(k));
   const rows = [...f.seen.map((g) => ({ id: g.chat_id, title: g.title })), ...extra.map((k) => ({ id: k, title: k }))];
   return (
     <div className="card" style={{ maxWidth: 680 }}>
@@ -340,7 +340,7 @@ function InvoiceSettings() {
       <label>Telegram groups the bot can see</label>
       {!rows.length && <p className="muted small">None yet. Add the bot to each shop group and post any message there, then come back and press Refresh.</p>}
       {rows.map((g) => <div key={g.id} style={{ marginBottom: 12 }}><b>{g.title || g.id}</b> <span className="muted small">{g.id}</span>
-        <Choice small value={f.groups[g.id] ? String(f.groups[g.id]) : ''} onChange={(v) => link(g.id, String(v))} label="Shop" options={[{ value: '', label: 'Not linked' }, ...shops.map((s) => ({ value: String(s.id), label: s.name }))]} /></div>)}
+        <Choice small value={f.ownerGroup === g.id ? 'owner' : f.groups[g.id] ? String(f.groups[g.id]) : ''} onChange={(v) => link(g.id, String(v))} label="Shop" options={[{ value: '', label: 'Not linked' }, ...shops.map((s) => ({ value: String(s.id), label: s.name })), { value: 'owner', label: 'Owner team (gets all 4 reports)' }]} /></div>)}
       {err && <div className="error">{err}</div>}{msg && <div className="muted small" style={{ marginTop: 8 }}>{msg}</div>}
       <div className="row" style={{ marginTop: 12 }}><button className="btn primary" disabled={busy} onClick={save}>Save</button><button className="btn" disabled={busy} onClick={load}>Refresh</button><button className="btn" disabled={busy} onClick={test}>Save and send a test total now</button></div>
     </div>

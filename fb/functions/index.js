@@ -218,11 +218,14 @@ export const invoiceReminder = onSchedule({ schedule: '45 21 * * *', timeZone: '
 });
 
 async function postShopTotals(prefix) {
-  const cfg = await invoiceCfg(); const date = phnomPenhDate(); let sent = 0;
+  const cfg = await invoiceCfg(); const date = phnomPenhDate(); let sent = 0; const token = TELEGRAM_BOT_TOKEN.value(); const owner = /^-?\d{5,20}$/.test(String(cfg.ownerGroup || '')) ? String(cfg.ownerGroup) : '';
   for (const [chatId, sid] of Object.entries(cfg.groups || {})) {
     const storeId = Number(sid); const st = (await db.doc(`stores/${storeId}`).get()).data(); if (!st) continue;
     const docs = (await db.collection('income').where('storeId', '==', storeId).where('date', '==', date).get()).docs.map((d) => d.data());
-    await sendTelegram(TELEGRAM_BOT_TOKEN.value(), chatId, `${prefix}${buildShopTotal({ shop: st.name, date, count: docs.length, totalCents: docs.reduce((n, x) => n + (x.amountCents || 0), 0) })}`); sent += 1;
+    const text = `${prefix}${buildShopTotal({ shop: st.name, date, count: docs.length, totalCents: docs.reduce((n, x) => n + (x.amountCents || 0), 0) })}`;
+    await sendTelegram(token, chatId, text); sent += 1;
+    // The owner team group gets a copy of every shop's report at the same moment.
+    if (owner && owner !== String(chatId)) { try { await sendTelegram(token, owner, text); } catch (e) { console.error('owner group send failed', e); } }
   }
   return sent;
 }

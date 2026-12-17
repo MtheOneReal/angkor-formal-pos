@@ -301,11 +301,11 @@ export function createExtras(B) {
   // Owner settings for the Telegram invoice reader: which group belongs to which shop, and which AI reads the photos.
   async function invoiceSettingsGet() {
     need('settings.manage'); const x = (await read('settings', 'invoice')) || {}; const seen = await list('telegramGroups');
-    return { enabled: !!x.enabled, totals: x.totals !== false, provider: x.provider === 'claude' ? 'claude' : 'gemini', groups: x.groups || {}, seen: seen.sort((a, b) => b.ts - a.ts).map((g) => ({ chat_id: g.id, title: g.title || '', ts: g.ts })) };
+    return { enabled: !!x.enabled, totals: x.totals !== false, provider: x.provider === 'claude' ? 'claude' : 'gemini', groups: x.groups || {}, ownerGroup: x.ownerGroup || '', seen: seen.sort((a, b) => b.ts - a.ts).map((g) => ({ chat_id: g.id, title: g.title || '', ts: g.ts })) };
   }
   async function invoiceSettingsSave(b) {
     need('settings.manage'); const groups = {}; for (const [k, v] of Object.entries(b.groups || {})) if (/^-?\d{5,20}$/.test(k) && Number.isInteger(Number(v)) && Number(v) > 0) groups[k] = Number(v);
-    await setDoc(ref('settings', 'invoice'), { enabled: !!b.enabled, totals: b.totals !== false, provider: b.provider === 'claude' ? 'claude' : 'gemini', groups, ts: now(), setBy: S().uid }); await audit(null, 'invoice.settings', 'settings', 'invoice', { groups: Object.keys(groups).length }); return { ok: true };
+    await setDoc(ref('settings', 'invoice'), { enabled: !!b.enabled, totals: b.totals !== false, provider: b.provider === 'claude' ? 'claude' : 'gemini', groups, ownerGroup: /^-?\d{5,20}$/.test(String(b.ownerGroup || '')) && !groups[b.ownerGroup] ? String(b.ownerGroup) : '', ts: now(), setBy: S().uid }); await audit(null, 'invoice.settings', 'settings', 'invoice', { groups: Object.keys(groups).length }); return { ok: true };
   }
 
   // ---------- attendance ----------
