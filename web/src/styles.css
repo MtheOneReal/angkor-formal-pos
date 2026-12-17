@@ -549,3 +549,7 @@ body { min-height:100vh; min-height:100dvh; }
 .xp-seg .choice .chip:hover { background:color-mix(in srgb, var(--text) 8%, transparent) !important; }
 .xp-seg .choice .chip.on { background:#fff !important; color:var(--text); font-weight:600; box-shadow:0 1px 3px rgba(0,0,0,.2) !important; }
 .theme-dark .xp-seg .choice .chip.on { background:#3a3128 !important; }
+
+/* ---- password fields: show the normal round bullets (the app font draws tiny bars/dots) ---- */
+input[type=password] { font-family:-apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, system-ui, sans-serif; font-size:20px; letter-spacing:3px; }
+input[type=password]::placeholder { letter-spacing:0; font-size:15px; }
