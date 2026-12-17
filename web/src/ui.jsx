@@ -185,7 +185,7 @@ export function NavIcon({ k, fallback }) {
 // One distinct starting colour per page, so every menu circle looks different.
 // Icons and colours for the sub-categories we suggest.
 export const SUB_ICON = { decor: ['sofa', 30], renovation: ['hammer', 200], equipment: ['monitor', 260], deposit: ['key', 150] };
-export const PAGE_HUE = { register: 67, inventory: 215, jobs: 318, bestsellers: 335, checklist: 352, transfers: 182, sales: 268, customers: 28, expenses: 161, income: 112, tasks: 140, attendance: 8, payroll: 45, report: 238, capital: 292, dashboard: 198, settings: 250, account: 125, logout: 20 };
+export const PAGE_HUE = { register: 67, inventory: 215, jobs: 318, bestsellers: 335, checklist: 140, transfers: 182, sales: 268, customers: 28, expenses: 161, income: 112, tasks: 352, attendance: 8, payroll: 45, report: 238, capital: 292, dashboard: 198, settings: 250, account: 125, logout: 20 };
 export const pageHue = (k, fb = 210) => (PAGE_HUE[k] ?? fb);
 
 // Small round line icon placed in front of a tab label.
