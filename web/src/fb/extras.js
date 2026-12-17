@@ -154,7 +154,7 @@ export function createExtras(B) {
   }
   async function tasksUpdate(id, b) {
     need('tasks.use'); const t = await read('weeklyTasks', id); if (!t) throw notFound('Task not found.');
-    const up = {}; // everyone on the team can edit any task; only the writer or a manager can delete it
+    const up = {}; // everyone on the team can edit any task; the team can delete too
     if (b.status !== undefined) { if (!TSTATUS.includes(b.status)) throw bad('BAD_INPUT', 'Unknown status.'); up.status = b.status; up.doneTs = b.status === 'done' ? now() : 0; }
     if (b.title !== undefined) { const v = txt(b.title, 200).trim(); if (!v) throw bad('BAD_INPUT', 'Write the task.'); up.title = v; }
     if (b.note !== undefined) up.note = txt(b.note, 300);
@@ -166,7 +166,6 @@ export function createExtras(B) {
   }
   async function tasksDelete(id) {
     need('tasks.use'); const t = await read('weeklyTasks', id); if (!t) throw notFound('Task not found.');
-    if (!(can('settings.manage') || S().user.role === 'manager' || t.createdBy === S().uid)) throw forbidden();
     await B.deps.fs.deleteDoc(ref('weeklyTasks', id)).catch(wrap('Could not delete the task')); return { ok: true };
   }
   // Copies every unfinished task of the week before into this week (once; the old ones stay as history).
