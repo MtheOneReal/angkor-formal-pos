@@ -6,6 +6,20 @@ import { usd, todayISO } from '../format.js';
 const CAT_ICON = { delivery: 'moto', 'startup cost': 'flag', 'plastic bag': 'bag', rental: 'building', rent: 'building', electricity: 'bolt', water: 'drop', internet: 'wifi', salary: 'payroll', supplies: 'inventory', transport: 'car', marketing: 'megaphone', other: 'dots' };
 const iconFor = (name) => CAT_ICON[String(name || '').toLowerCase()] || 'tag';
 export const hueFor = (name, list) => { const i = Math.max(0, list.indexOf(name)); return (i * 47 + 20) % 360; };
+const addDays = (iso, n) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
+const endOfMonth = (m) => { const [y, mo] = m.split('-').map(Number); return new Date(Date.UTC(y, mo, 0)).toISOString().slice(0, 10); };
+// Quick ranges for the filter. Weeks run Monday to Sunday.
+const RANGES = [['today', 'Today', 'ថ្ងៃនេះ'], ['yesterday', 'Yesterday', 'ម្សិលមិញ'], ['week', 'This week', 'សប្តាហ៍នេះ'], ['month', 'This month', 'ខែនេះ'], ['lastmonth', 'Last month', 'ខែមុន'], ['year', 'This year', 'ឆ្នាំនេះ'], ['custom', 'Pick dates', 'ជ្រើសកាលបរិច្ឆេទ']];
+function rangeOf(key, month, custom) {
+  const today = todayISO();
+  if (key === 'today') return { from: today, to: today };
+  if (key === 'yesterday') return { from: addDays(today, -1), to: addDays(today, -1) };
+  if (key === 'week') { const dow = (new Date(`${today}T00:00:00Z`).getUTCDay() + 6) % 7; return { from: addDays(today, -dow), to: addDays(today, 6 - dow) }; }
+  if (key === 'lastmonth') { const m = shiftMonth(today.slice(0, 7), -1); return { from: `${m}-01`, to: endOfMonth(m) }; }
+  if (key === 'year') return { from: `${today.slice(0, 4)}-01-01`, to: `${today.slice(0, 4)}-12-31` };
+  if (key === 'custom') return { from: custom.from, to: custom.to };
+  return { from: `${month}-01`, to: endOfMonth(month) };
+}
 const shiftMonth = (m, d) => { const [y, mo] = m.split('-').map(Number); const x = new Date(y, mo - 1 + d, 1); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}`; };
 
 export function Donut({ parts, total }) {
@@ -22,6 +36,7 @@ export function Donut({ parts, total }) {
 export default function Expenses() {
   const { me, lang } = useApp(); const t = useT(); const [toast, show] = useToast(); const km = lang === 'km'; const L = (en, kh) => (km ? kh : en);
   const [store, setStore] = useState(String(me.store_id)); const [month, setMonth] = useState(todayISO().slice(0, 7));
+  const [rkey, setRkey] = useState('month'); const [custom, setCustom] = useState({ from: addDays(todayISO(), -6), to: todayISO() }); const rng = rangeOf(rkey, month, custom);
   const [data, setData] = useState(null); const [cats, setCats] = useState([]); const [err, setErr] = useState('');
   const [f, setF] = useState({ date: todayISO(), category: '', sub: '', method: 'bank', paid_by: me.name || '', amount: '', currency: 'USD', note: '', photo: null }); const [view, setView] = useState(null);
   const [payers, setPayers] = useState([]); const [byOpen, setByOpen] = useState(false); const [allCats, setAllCats] = useState(false);
@@ -29,8 +44,8 @@ export default function Expenses() {
   const pick = (file) => { if (!file) return; const r = new FileReader(); r.onload = () => { const img = new Image(); img.onload = () => { const k = Math.min(1, 1100 / Math.max(img.width, img.height)); const c = document.createElement('canvas'); c.width = img.width * k; c.height = img.height * k; c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); setF((x) => ({ ...x, photo: c.toDataURL('image/jpeg', 0.6) })); }; img.src = r.result; }; r.readAsDataURL(file); };
   const showPhoto = async (r) => { try { setView((await api.get(`/expenses/${r.id}/photo`)).photo); } catch (x) { setErr(x.message); } };
   const canAll = me.perms.includes('dashboard.all_stores');
-  const load = () => api.get(`/expenses${qs({ store_id: store, month })}`).then(setData).catch((e) => setErr(e.message));
-  useEffect(() => { load(); }, [store, month]);
+  const load = () => api.get(`/expenses${qs(rkey === 'month' ? { store_id: store, month } : { store_id: store, from: rng.from, to: rng.to })}`).then(setData).catch((e) => setErr(e.message));
+  useEffect(() => { if (rkey === 'custom' && !(rng.from && rng.to && rng.from <= rng.to)) return; load(); }, [store, month, rkey, rng.from, rng.to]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { api.get(`/expense-payers${qs({ store_id: store === 'all' ? me.store_id : store })}`).then((p) => setPayers(p.map((x) => x.name))).catch(() => setPayers([])); }, [store]);
   useEffect(() => { api.get('/expense-categories').then((c) => { setCats(c); setF((x) => ({ ...x, category: x.category || c[0]?.name || '' })); }); }, []);
   const add = async (e) => {
@@ -44,23 +59,30 @@ export default function Expenses() {
   const total = data?.total_cents || 0;
   const top = byCat[0];
   const noInvoice = (data?.rows || []).filter((r) => !r.has_photo).length;
-  const monthLabel = (() => { const [y, m] = month.split('-').map(Number); return new Date(y, m - 1, 1).toLocaleString(km ? 'km-KH' : 'en', { month: 'long', year: 'numeric' }); })();
+  const fmtD = (d) => new Date(`${d}T00:00:00`).toLocaleDateString(km ? 'km-KH' : 'en', { day: 'numeric', month: 'short', year: 'numeric' });
+  const monthLabel = rkey === 'month' ? (() => { const [y, m] = month.split('-').map(Number); return new Date(y, m - 1, 1).toLocaleString(km ? 'km-KH' : 'en', { month: 'long', year: 'numeric' }); })()
+    : rkey === 'year' ? rng.from.slice(0, 4) : (rng.from && rng.to ? (rng.from === rng.to ? fmtD(rng.from) : `${fmtD(rng.from)} – ${fmtD(rng.to)}`) : L('Pick dates', 'ជ្រើសកាលបរិច្ឆេទ'));
+  const rName = (RANGES.find((x) => x[0] === rkey) || RANGES[3]); const period = km ? rName[2] : ({ today: 'today', yesterday: 'yesterday', week: 'this week', month: 'this month', lastmonth: 'last month', year: 'this year', custom: 'in these dates' })[rkey];
 
   return (
     <div className="xp">
       <div className="xp-head">
         <div className="xp-month">
-          <button className="xp-arrow" aria-label="Previous month" onClick={() => setMonth(shiftMonth(month, -1))}>‹</button>
+          {rkey === 'month' && <button className="xp-arrow" aria-label="Previous month" onClick={() => setMonth(shiftMonth(month, -1))}>‹</button>}
           <h1>{monthLabel}</h1>
-          <button className="xp-arrow" aria-label="Next month" onClick={() => setMonth(shiftMonth(month, 1))}>›</button>
+          {rkey === 'month' && <button className="xp-arrow" aria-label="Next month" onClick={() => setMonth(shiftMonth(month, 1))}>›</button>}
         </div>
         <Choice value={store} onChange={(v) => setStore(String(v))} label="Shop" options={[...(canAll ? [{ value: 'all', label: t('all_stores') }] : []), ...me.stores.filter((s) => s.kind !== 'warehouse').map((s) => ({ value: s.id, label: s.name }))]} />
+      </div>
+      <div className="xp-ranges">
+        <Choice small value={rkey} onChange={(v) => { const k = String(v); if (k === 'month' && rkey !== 'month') setMonth(todayISO().slice(0, 7)); setRkey(k); }} label="Period" options={RANGES.map(([k, en, kh]) => ({ value: k, label: km ? kh : en }))} />
+        {rkey === 'custom' && <div className="row xp-custom"><span className="muted small">{L('From', 'ពី')}</span><input type="date" value={custom.from} max={custom.to} onChange={(e) => setCustom({ ...custom, from: e.target.value })} aria-label="From" /><span className="muted small">{L('To', 'ដល់')}</span><input type="date" value={custom.to} min={custom.from} onChange={(e) => setCustom({ ...custom, to: e.target.value })} aria-label="To" /></div>}
       </div>
 
       <div className="xp-grid">
         <div className="xp-main">
           <div className="xp-cards">
-            <div className="xp-card"><div className="muted small">{L('Spent this month', 'ចំណាយខែនេះ')}</div><div className="xp-big">{usd(total)}</div><div className="muted small">{data ? `${data.rows.length} ${L('expenses', 'ចំណាយ')}` : ''}</div></div>
+            <div className="xp-card"><div className="muted small">{L(`Spent ${period}`, `ចំណាយ ${period}`)}</div><div className="xp-big">{usd(total)}</div><div className="muted small">{data ? `${data.rows.length} ${L('expenses', 'ចំណាយ')}` : ''}</div></div>
             <div className="xp-card"><div className="muted small">{L('Biggest category', 'ប្រភេទធំជាងគេ')}</div>{top ? <><div className="xp-big" style={{ fontSize: 22 }}>{top.category}</div><div className="muted small">{usd(top.cents)} · {total ? Math.round((top.cents / total) * 100) : 0}%</div></> : <div className="muted">—</div>}</div>
             <div className="xp-card"><div className="muted small">{L('Without invoice', 'គ្មានវិក្កយបត្រ')}</div><div className="xp-big" style={noInvoice ? { color: 'var(--warn)' } : null}>{noInvoice}</div><div className="muted small">{L('expenses with no photo', 'ចំណាយគ្មានរូបថត')}</div></div>
           </div>
@@ -79,7 +101,7 @@ export default function Expenses() {
                     </div>); })}
                 </div>
               </div>
-            ) : <p className="muted">{L('No expenses this month.', 'គ្មានចំណាយក្នុងខែនេះទេ។')}</p>}
+            ) : <p className="muted">{L('No expenses in this period.', 'គ្មានចំណាយក្នុងអំឡុងពេលនេះទេ។')}</p>}
           </div>
 
           <div className="xp-card">
@@ -93,7 +115,7 @@ export default function Expenses() {
                 <button className="xp-ibtn" title="Delete" aria-label="Delete" onClick={() => del(r)}><NavIcon k="trash" /></button>
               </div>
             ))}
-            {data && !data.rows.length && <p className="muted">{L('No expenses this month.', 'គ្មានចំណាយក្នុងខែនេះទេ។')}</p>}
+            {data && !data.rows.length && <p className="muted">{L('No expenses in this period.', 'គ្មានចំណាយក្នុងអំឡុងពេលនេះទេ។')}</p>}
           </div>
         </div>
 

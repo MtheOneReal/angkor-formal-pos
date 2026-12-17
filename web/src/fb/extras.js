@@ -95,9 +95,12 @@ export function createExtras(B) {
   }
   async function expensesList(q) {
     need('expenses.manage'); const ids = await storesInScope(q.store_id || S().storeId); const month = monthOk(q.month);
-    const rows = (await expensesFor(ids, `${month}-01`, `${month}-31`)).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.createdTs - a.createdTs));
+    // A date range (quick buttons or custom From-To) wins over the month. Capped at 13 months so one call stays light.
+    let from = `${month}-01`; let to = `${month}-31`; const f = dateOk(q.from); const t = dateOk(q.to);
+    if (f && t && f <= t && Date.parse(t) - Date.parse(f) <= 400 * 86400000) { from = f; to = t; }
+    const rows = (await expensesFor(ids, from, to)).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.createdTs - a.createdTs));
     const byCat = {}; let total = 0; for (const r of rows) { byCat[r.category] = (byCat[r.category] || 0) + r.amountCents; total += r.amountCents; }
-    return { month, photo_required_cents: await photoThreshold(), total_cents: total, by_category: Object.entries(byCat).map(([category, cents]) => ({ category, cents })).sort((a, b) => b.cents - a.cents), rows: rows.map(expView) };
+    return { month, from, to, photo_required_cents: await photoThreshold(), total_cents: total, by_category: Object.entries(byCat).map(([category, cents]) => ({ category, cents })).sort((a, b) => b.cents - a.cents), rows: rows.map(expView) };
   }
   async function expenseAdd(b) {
     need('expenses.manage'); const storeId = assertStore(b.store_id); const date = dateOk(b.date); if (!date) throw bad('BAD_INPUT', 'Choose a date.');

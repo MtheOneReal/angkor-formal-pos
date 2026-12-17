@@ -536,3 +536,7 @@ body { min-height:100vh; min-height:100dvh; }
 .xp-q { padding:8px 10px; border-radius:12px; background:color-mix(in srgb, #4f8cff 10%, transparent); display:flex; flex-direction:column; gap:6px; }
 .xp-warn { padding:8px 10px; border-radius:12px; background:#fff4d6; color:#7a5200; border:1px solid #f0d58a; }
 .theme-dark .xp-warn { background:#3a2f12; color:#f3d98b; border-color:#6b5619; }
+
+/* ---- expenses: quick period buttons ---- */
+.xp-ranges { margin:6px 0 12px; display:flex; flex-direction:column; gap:8px; }
+.xp-custom { align-items:center; gap:8px; flex-wrap:wrap; } .xp-custom input[type=date] { width:auto; }

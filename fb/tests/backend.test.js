@@ -261,6 +261,16 @@ test('telegram invoices: waiting list, managers approve into Income, cashiers ca
   await fails(api.get('/income-pending?store_id=1'), 'FORBIDDEN'); assert.equal((await api.get('/income-pending/count')).count, 0);
 });
 
+test('expenses: list by date range (quick buttons) as well as by month', async () => {
+  const { api } = await setup();
+  for (const [d, a] of [['2026-10-05', 10], ['2026-10-20', 20], ['2026-10-21', 30], ['2026-09-30', 40]]) await api.post('/expenses', { store_id: 1, date: d, category: 'Water', amount: a, currency: 'USD' });
+  assert.equal((await api.get('/expenses?store_id=1&month=2026-10')).rows.length, 3);
+  const one = await api.get('/expenses?store_id=1&from=2026-10-21&to=2026-10-21'); assert.equal(one.rows.length, 1); assert.equal(one.total_cents, 3000);
+  const wk = await api.get('/expenses?store_id=1&from=2026-10-19&to=2026-10-25'); assert.equal(wk.rows.length, 2); assert.equal(wk.total_cents, 5000);
+  assert.equal((await api.get('/expenses?store_id=1&from=2026-09-01&to=2026-10-31')).rows.length, 4); // spans two months
+  assert.equal((await api.get('/expenses?store_id=1&month=2026-10&from=bad&to=2026-10-21')).rows.length, 3); // bad dates fall back to the month
+});
+
 test('attendance and payroll: late clock-ins are counted and fees shown, but never taken from salary; payroll recorded as expense; net profit', async () => {
   const { api, cas, mgr } = await setup();
   await api.put(`/admin/users/${cas.id}`, { salary_usd: 300 });
