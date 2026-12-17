@@ -5,10 +5,10 @@ import { usd, todayISO } from '../format.js';
 
 const CAT_ICON = { delivery: 'moto', 'startup cost': 'flag', 'plastic bag': 'bag', rental: 'building', rent: 'building', electricity: 'bolt', water: 'drop', internet: 'wifi', salary: 'payroll', supplies: 'inventory', transport: 'car', marketing: 'megaphone', other: 'dots' };
 const iconFor = (name) => CAT_ICON[String(name || '').toLowerCase()] || 'tag';
-const hueFor = (name, list) => { const i = Math.max(0, list.indexOf(name)); return (i * 47 + 20) % 360; };
+export const hueFor = (name, list) => { const i = Math.max(0, list.indexOf(name)); return (i * 47 + 20) % 360; };
 const shiftMonth = (m, d) => { const [y, mo] = m.split('-').map(Number); const x = new Date(y, mo - 1 + d, 1); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}`; };
 
-function Donut({ parts, total }) {
+export function Donut({ parts, total }) {
   const R = 42; const C = 2 * Math.PI * R; let off = 0;
   return (
     <svg viewBox="0 0 110 110" width="170" height="170" role="img" aria-label="By category">

@@ -221,6 +221,27 @@ test('expenses: add, list, categories, delete; cashier cannot', async () => {
   await fails(api.get('/expenses?store_id=1'), 'FORBIDDEN');
 });
 
+test('income: one entry per receipt; duplicate receipt number refused; cashier adds and sees own shop; only managers delete', async () => {
+  const { api } = await setup();
+  const a = await api.post('/income', { store_id: 1, date: '2026-10-21', receipt_no: 'af-0231', method: 'cash', amount: 180, currency: 'USD', note: 'suit' });
+  await api.post('/income', { store_id: 1, date: '2026-10-21', receipt_no: 'AF-0232', method: 'bank', amount: 400000, currency: 'KHR' });
+  await fails(api.post('/income', { store_id: 1, date: '2026-10-22', receipt_no: 'AF-0231', method: 'cash', amount: 5, currency: 'USD' }), 'DUPLICATE');
+  await fails(api.post('/income', { store_id: 1, date: '2026-10-21', receipt_no: '', amount: 5, currency: 'USD' }), 'BAD_INPUT');
+  const r = await api.get('/income?store_id=1&month=2026-10');
+  assert.equal(r.rows.length, 2); assert.equal(r.rows.find((x) => x.id === a.id).receipt_no, 'AF-0231'); assert.ok(r.total_cents > 18000);
+  assert.equal(r.by_method.length, 2);
+  await api.post('/auth/logout');
+  const staff = await api.get('/public/stores/1/staff');
+  await api.post('/auth/pin-login', { store_id: 1, user_id: staff.find((x) => x.name === 'Cashier').id, pin: '123456' });
+  await api.post('/income', { store_id: 1, date: '2026-10-21', receipt_no: 'AF-0233', method: 'card', amount: 50, currency: 'USD' });
+  assert.equal((await api.get('/income?store_id=1&month=2026-10')).rows.length, 3);
+  await fails(api.post('/income', { store_id: 2, date: '2026-10-21', receipt_no: 'X-1', amount: 5, currency: 'USD' }), 'FORBIDDEN');
+  await fails(api.post(`/income/${a.id}/delete`), 'FORBIDDEN');
+  await api.post('/auth/logout'); await api.post('/auth/login', { email: 'mgr@x.com', password: 'Mgr-pass-123' });
+  await api.post(`/income/${a.id}/delete`);
+  assert.equal((await api.get('/income?store_id=1&month=2026-10')).rows.length, 2);
+});
+
 test('attendance and payroll: late clock-ins are counted and fees shown, but never taken from salary; payroll recorded as expense; net profit', async () => {
   const { api, cas, mgr } = await setup();
   await api.put(`/admin/users/${cas.id}`, { salary_usd: 300 });

@@ -260,6 +260,20 @@ service cloud.firestore {
       allow update: if false;
     }
 
+    // ---------- income: one entry per paper receipt. Anyone in the shop adds; managers and owners remove a mistake ----------
+    match /income/{id} {
+      allow read: if active() && (isPartner() || inStore(resource.data.storeId));
+      allow create: if active() && !isPartner() && inStore(request.resource.data.storeId) && request.resource.data.createdBy == request.auth.uid;
+      allow delete: if leadOf(resource.data.storeId);
+      allow update: if false;
+    }
+    match /incomePhotos/{id} {
+      allow read: if active() && !isPartner() && inStore(resource.data.storeId);
+      allow create: if active() && !isPartner() && inStore(request.resource.data.storeId);
+      allow delete: if leadOf(resource.data.storeId);
+      allow update: if false;
+    }
+
     // ---------- shareholder capital: owner writes, owner and shareholders read; payments are never edited ----------
     match /shareholders/{id} {
       allow read: if isOwner() || isPartner();

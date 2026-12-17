@@ -119,6 +119,42 @@ export function createExtras(B) {
     await wb.commit().catch(wrap('Could not delete')); return { ok: true };
   }
 
+  // ---------- income: one entry per paper receipt ----------
+  const incView = (e) => ({ id: e.id, store_id: e.storeId, date: e.date, receipt_no: e.receiptNo, pay_method: e.payMethod || '', amount_cents: e.amountCents, input_currency: e.inputCurrency, input_amount: e.inputAmount, note: e.note || '', has_photo: !!e.hasPhoto, created_by_name: e.createdByName, created_ts: e.createdTs });
+  async function incomeList(q) {
+    need('income.add'); const ids = await storesInScope(q.store_id || S().storeId); const month = monthOk(q.month); const rows = [];
+    for (const id of ids) rows.push(...(await list('income', where('storeId', '==', id), where('month', '==', month))));
+    rows.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.createdTs - a.createdTs));
+    const byMethod = {}; let total = 0; for (const r of rows) { const k = r.payMethod || 'other'; byMethod[k] = (byMethod[k] || 0) + r.amountCents; total += r.amountCents; }
+    return { month, total_cents: total, by_method: Object.entries(byMethod).map(([method, cents]) => ({ method, cents })).sort((a, b) => b.cents - a.cents), rows: rows.map(incView) };
+  }
+  async function incomeAdd(b) {
+    need('income.add'); const storeId = assertStore(b.store_id); const date = dateOk(b.date); if (!date) throw bad('BAD_INPUT', 'Choose a date.');
+    const receiptNo = txt(b.receipt_no, 40).trim().toUpperCase(); if (!receiptNo) throw bad('BAD_INPUT', 'Enter the receipt number.');
+    const currency = b.currency === 'KHR' ? 'KHR' : 'USD'; const amount = Number(b.amount);
+    if (!(amount > 0)) throw bad('BAD_INPUT', 'Enter an amount more than zero.');
+    const rate = await B.currentRate(); const cents = currency === 'USD' ? Math.round(amount * 100) : khrToUsdCents(Math.round(amount), rate);
+    if (!(cents > 0)) throw bad('BAD_INPUT', 'That amount is too small.');
+    const dup = await list('income', where('storeId', '==', storeId), where('receiptNo', '==', receiptNo));
+    if (dup.length) throw bad('DUPLICATE', `Receipt ${receiptNo} is already entered (${dup[0].date}).`);
+    const photo = typeof b.photo === 'string' && b.photo.startsWith('data:image/') ? b.photo : null;
+    if (photo && photo.length > 260000) throw bad('PHOTO_TOO_BIG', 'The photo is too large. Try a smaller picture.');
+    const wb = writeBatch(db); const r = doc(collection(db, 'income'));
+    if (photo) wb.set(ref('incomePhotos', r.id), { storeId, photo });
+    wb.set(r, { hasPhoto: !!photo, storeId, date, month: date.slice(0, 7), receiptNo, payMethod: ['bank', 'cash', 'card'].includes(b.method) ? b.method : '', amountCents: cents, inputCurrency: currency, inputAmount: currency === 'USD' ? Math.round(amount * 100) / 100 : Math.round(amount), rate, note: txt(b.note, 200), createdBy: S().uid, createdByName: S().user.name, createdTs: now() });
+    auditIn(wb, storeId, 'income.add', 'income', r.id, { receiptNo, cents, date }); await wb.commit().catch(wrap('Could not save the income'));
+    return { id: r.id };
+  }
+  async function incomePhoto(id) {
+    need('income.add'); const e = await read('income', id); if (!e) throw notFound('Entry not found.'); assertStore(e.storeId);
+    const p = await read('incomePhotos', id); if (!p) throw notFound('No photo for this entry.'); return { photo: p.photo };
+  }
+  async function incomeDelete(id) {
+    need('expenses.manage'); const e = await read('income', id); if (!e) throw notFound('Entry not found.'); assertStore(e.storeId);
+    const wb = writeBatch(db); wb.delete(ref('income', id)); if (e.hasPhoto) wb.delete(ref('incomePhotos', id)); auditIn(wb, e.storeId, 'income.delete', 'income', id, { receiptNo: e.receiptNo, cents: e.amountCents, date: e.date });
+    await wb.commit().catch(wrap('Could not delete')); return { ok: true };
+  }
+
   // ---------- attendance ----------
   const swOf = async (storeId) => (await B.loadStores()).find((s) => s.id === Number(storeId))?.switches;
   const lateInfo = (a, sw) => { const start = a.schedStart ?? sw?.work_start_minutes ?? 540; const grace = sw?.late_grace_minutes ?? 0; const mins = localMinutes(a.inTs) - start; return { late_minutes: mins > grace ? mins : 0, late: mins > grace && !a.excused }; };
@@ -354,6 +390,10 @@ export function createExtras(B) {
     if (method === 'POST' && path === '/expense-settings') return expenseSettings(b);
     if (method === 'GET' && (m = path.match(/^\/expenses\/([^/]+)\/photo$/))) return expensePhoto(m[1]);
     if (method === 'POST' && path === '/expenses') return expenseAdd(b);
+    if (method === 'GET' && path === '/income') return incomeList(q);
+    if (method === 'POST' && path === '/income') return incomeAdd(b);
+    if (method === 'GET' && (m = path.match(/^\/income\/([^/]+)\/photo$/))) return incomePhoto(m[1]);
+    if (method === 'POST' && (m = path.match(/^\/income\/([^/]+)\/delete$/))) return incomeDelete(m[1]);
     if (method === 'POST' && (m = path.match(/^\/expenses\/([^/]+)\/delete$/))) return expenseDelete(m[1]);
     if (method === 'GET' && path === '/attendance/me') return attMine(q);
     if (method === 'GET' && path === '/attendance/code') return attCode(q);
