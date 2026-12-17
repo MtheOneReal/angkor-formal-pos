@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { api, qs } from '../api.js';
-import { useApp, useT, useToast, Choice, NavIcon, SUB_ICON, MoneyInput } from '../ui.jsx';
+import { useApp, useT, useToast, Choice, NavIcon, SUB_ICON, MoneyInput, shortDate } from '../ui.jsx';
 import { usd, todayISO } from '../format.js';
 
 const CAT_ICON = { delivery: 'moto', 'startup cost': 'flag', 'plastic bag': 'bag', rental: 'building', rent: 'building', electricity: 'bolt', water: 'drop', internet: 'wifi', salary: 'payroll', supplies: 'inventory', transport: 'car', marketing: 'megaphone', other: 'dots' };
@@ -108,7 +108,8 @@ export default function Expenses() {
             {data && data.rows.map((r) => (
               <div className="xp-row" key={r.id}>
                 <span className="ico" style={{ '--h': hueFor(r.category, names) }}><NavIcon k={iconFor(r.category)} /></span>
-                <div className="xp-rowmain"><b>{r.category}{r.sub_category ? <span className="muted" style={{ fontWeight: 400 }}> · {r.sub_category}</span> : null}</b><div className="muted small">{r.date}{r.note ? ` · ${r.note}` : ''}{r.input_currency === 'KHR' ? ` · ${Math.round(r.input_amount).toLocaleString()} ៛` : ''}{r.pay_method ? ` · ${{ bank: L('Bank', 'ធនាគារ'), cash: L('Cash', 'សាច់ប្រាក់'), card: L('Card', 'កាត') }[r.pay_method]}` : ''}{r.paid_by ? ` · ${L('Paid by', 'បង់ដោយ')} ${r.paid_by}` : (r.created_by_name ? ` · ${r.created_by_name}` : '')}</div></div>
+                <div className="xp-rowmain"><b>{r.category}{r.sub_category ? <span className="muted" style={{ fontWeight: 400 }}> · {r.sub_category}</span> : null}</b>{r.note ? <span className="xp-sep"> | </span> : null}{r.note ? <span className="xp-note">{r.note}</span> : null}<div className="muted small">{[r.pay_method ? { bank: L('Bank', 'ធនាគារ'), cash: L('Cash', 'សាច់ប្រាក់'), card: L('Card', 'កាត') }[r.pay_method] : null, r.paid_by ? `${L('Paid by', 'បង់ដោយ')} ${r.paid_by}` : (r.created_by_name || null), r.input_currency === 'KHR' ? `${Math.round(r.input_amount).toLocaleString()} ៛` : null].filter(Boolean).join(' · ')}</div></div>
+                <span className="xp-date-col muted small" title={r.date}>{shortDate(r.date)}</span>
                 <b className="num">{usd(r.amount_cents)}</b>
                 {r.has_photo ? <button className="xp-ibtn" title={L('View invoice', 'មើលវិក្កយបត្រ')} aria-label="View invoice" onClick={() => showPhoto(r)}><NavIcon k="image" /></button> : <span className="xp-ibtn off" title={L('No invoice', 'គ្មានវិក្កយបត្រ')}><NavIcon k="image" /></span>}
                 <button className="xp-ibtn" title="Delete" aria-label="Delete" onClick={() => del(r)}><NavIcon k="trash" /></button>

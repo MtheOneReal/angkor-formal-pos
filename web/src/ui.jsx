@@ -216,3 +216,5 @@ export function BI({ k, h = 35 }) { return <span className="bico" style={{ '--h'
 export function MiniIcon({ k, h = 210 }) {
   return <span className="ico mini" style={{ '--h': h }}><NavIcon k={k} /></span>;
 }
+
+export function shortDate(d) { try { const [y, m, day] = String(d).split('-').map(Number); const mon = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][m - 1]; return `${day} ${mon}${y !== new Date().getFullYear() ? ' ' + String(y).slice(2) : ''}`; } catch { return d; } }

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { api, qs } from '../api.js';
-import { useApp, useT, useToast, Choice, NavIcon, MoneyInput } from '../ui.jsx';
+import { useApp, useT, useToast, Choice, NavIcon, MoneyInput, shortDate } from '../ui.jsx';
 import { usd, todayISO } from '../format.js';
 import { Donut, RANGES, rangeOf, addDays } from './Expenses.jsx';
 
@@ -142,7 +142,8 @@ export default function Income() {
             {rows.map((r) => (
               <div className="xp-row" key={r.id}>
                 <span className="ico" style={{ '--h': (METHOD[r.pay_method] || METHOD.other).h }}><NavIcon k={(METHOD[r.pay_method] || METHOD.other).icon} /></span>
-                <div className="xp-rowmain"><b>{r.receipt_no || r.note || L('Sale', 'ការលក់')}</b><div className="muted small">{r.date}{r.note && r.receipt_no ? ` · ${r.note}` : ''}{r.input_currency === 'KHR' ? ` · ${Math.round(r.input_amount).toLocaleString()} ៛` : ''}{r.pay_method ? ` · ${mName(r.pay_method)}` : ''}{r.created_by_name ? ` · ${r.created_by_name}` : ''}</div></div>
+                <div className="xp-rowmain"><b>{r.receipt_no || L('Sale', 'ការលក់')}</b>{r.note ? <span className="xp-sep"> | </span> : null}{r.note ? <span className="xp-note">{r.note}</span> : null}<div className="muted small">{[r.pay_method ? mName(r.pay_method) : null, r.created_by_name ? `${L('By', 'ដោយ')} ${r.created_by_name}` : null, r.input_currency === 'KHR' ? `${Math.round(r.input_amount).toLocaleString()} ៛` : null].filter(Boolean).join(' · ')}</div></div>
+                <span className="xp-date-col muted small" title={r.date}>{shortDate(r.date)}</span>
                 <b className="num">{usd(r.amount_cents)}</b>
                 {r.has_photo ? <button className="xp-ibtn" title={L('View receipt', 'មើលវិក្កយបត្រ')} aria-label="View receipt" onClick={() => showPhoto(r)}><NavIcon k="image" /></button> : <span className="xp-ibtn off"><NavIcon k="image" /></span>}
                 {canDel && <button className="xp-ibtn" title="Delete" aria-label="Delete" onClick={() => del(r)}><NavIcon k="trash" /></button>}

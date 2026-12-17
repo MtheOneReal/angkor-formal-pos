@@ -553,3 +553,11 @@ body { min-height:100vh; min-height:100dvh; }
 /* ---- password fields: show the normal round bullets (the app font draws tiny bars/dots) ---- */
 input[type=password] { font-family:-apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, system-ui, sans-serif; font-size:20px; letter-spacing:3px; }
 input[type=password]::placeholder { letter-spacing:0; font-size:15px; }
+
+/* history rows: Category | Note, then Bank · Paid by; date in its own column */
+.xp-rowmain { overflow:hidden; }
+.xp-rowmain > b { font-weight:700; } .xp-sep { color:var(--muted,#9a8f84); margin:0 2px; } .xp-note { color:var(--muted,#9a8f84); font-size:13px; }
+.xp-rowmain .small { display:block; }
+.xp-date-col { flex:0 0 auto; width:56px; text-align:left; white-space:nowrap; border-left:1px solid var(--line); padding-left:10px; }
+@media (max-width:600px){ .xp-row { gap:8px; } .xp-date-col { width:44px; font-size:11px; padding-left:6px; white-space:normal; } .xp-row .xp-ibtn { width:30px; height:30px; } }
+@media (max-width:600px){ .xp-rowmain .small { white-space:normal; overflow:visible; } }
