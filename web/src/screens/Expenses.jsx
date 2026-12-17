@@ -38,7 +38,7 @@ export default function Expenses() {
   const [store, setStore] = useState(String(me.store_id)); const [month, setMonth] = useState(todayISO().slice(0, 7));
   const [rkey, setRkey] = useState('month'); const [custom, setCustom] = useState({ from: addDays(todayISO(), -6), to: todayISO() }); const rng = rangeOf(rkey, month, custom);
   const [data, setData] = useState(null); const [cats, setCats] = useState([]); const [err, setErr] = useState('');
-  const [f, setF] = useState({ date: todayISO(), category: '', sub: '', method: 'bank', paid_by: me.name || '', amount: '', currency: 'USD', note: '', photo: null }); const [view, setView] = useState(null);
+  const [f, setF] = useState({ date: todayISO(), category: '', sub: '', method: 'bank', paid_by: me.name || '', amount: '', currency: 'USD', note: '', photo: null }); const [view, setView] = useState(null); const [openRow, setOpenRow] = useState(null);
   const [payers, setPayers] = useState([]); const [byOpen, setByOpen] = useState(false); const [allCats, setAllCats] = useState(false);
   const upRef = useRef(null); const camRef = useRef(null);
   const pick = (file) => { if (!file) return; const r = new FileReader(); r.onload = () => { const img = new Image(); img.onload = () => { const k = Math.min(1, 1100 / Math.max(img.width, img.height)); const c = document.createElement('canvas'); c.width = img.width * k; c.height = img.height * k; c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); setF((x) => ({ ...x, photo: c.toDataURL('image/jpeg', 0.6) })); }; img.src = r.result; }; r.readAsDataURL(file); };
@@ -106,14 +106,16 @@ export default function Expenses() {
           <div className="xp-card">
             <h3 className="xp-title">{L('Expenses', 'ចំណាយ')}</h3>
             {data && data.rows.map((r) => (
-              <div className="xp-row" key={r.id}>
+              <React.Fragment key={r.id}>
+              <div className={`xp-row tap${openRow === r.id ? ' open' : ''}`} role="button" tabIndex={0} aria-expanded={openRow === r.id} onClick={() => setOpenRow(openRow === r.id ? null : r.id)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpenRow(openRow === r.id ? null : r.id); } }}>
                 <span className="ico" style={{ '--h': hueFor(r.category, names) }}><NavIcon k={iconFor(r.category)} /></span>
                 <div className="xp-rowmain"><b>{r.category}{r.sub_category ? <span className="muted" style={{ fontWeight: 400 }}> · {r.sub_category}</span> : null}</b>{r.note ? <span className="xp-sep"> | </span> : null}{r.note ? <span className="xp-note">{r.note}</span> : null}<div className="muted small">{[r.pay_method ? { bank: L('Bank', 'ធនាគារ'), cash: L('Cash', 'សាច់ប្រាក់'), card: L('Card', 'កាត') }[r.pay_method] : null, r.paid_by ? `${L('Paid by', 'បង់ដោយ')} ${r.paid_by}` : (r.created_by_name || null), r.input_currency === 'KHR' ? `${Math.round(r.input_amount).toLocaleString()} ៛` : null].filter(Boolean).join(' · ')}</div></div>
                 <span className="xp-date-col muted small" title={r.date}>{shortDate(r.date)}</span>
                 <b className="num">{usd(r.amount_cents)}</b>
-                {r.has_photo ? <button className="xp-ibtn" title={L('View invoice', 'មើលវិក្កយបត្រ')} aria-label="View invoice" onClick={() => showPhoto(r)}><NavIcon k="image" /></button> : <span className="xp-ibtn off" title={L('No invoice', 'គ្មានវិក្កយបត្រ')}><NavIcon k="image" /></span>}
-                <button className="xp-ibtn" title="Delete" aria-label="Delete" onClick={() => del(r)}><NavIcon k="trash" /></button>
+                {r.has_photo ? <button className="xp-ibtn" title={L('View invoice', 'មើលវិក្កយបត្រ')} aria-label="View invoice" onClick={(e) => { e.stopPropagation(); showPhoto(r); }}><NavIcon k="image" /></button> : <span className="xp-ibtn off" title={L('No invoice', 'គ្មានវិក្កយបត្រ')}><NavIcon k="image" /></span>}
               </div>
+              {openRow === r.id && <div className="xp-actions"><button type="button" className="xp-delbtn" onClick={() => del(r)}><NavIcon k="trash" />{L('Delete', 'លុប')}</button></div>}
+              </React.Fragment>
             ))}
             {data && !data.rows.length && <p className="muted">{L('No expenses in this period.', 'គ្មានចំណាយក្នុងអំឡុងពេលនេះទេ។')}</p>}
           </div>

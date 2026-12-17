@@ -565,3 +565,9 @@ input[type=password]::placeholder { letter-spacing:0; font-size:15px; }
 .xp-row > b.num { flex:0 0 100px; width:100px; text-align:right; white-space:nowrap; }
 @media (max-width:600px){ .xp-date-col { flex-basis:48px; width:48px; } .xp-row > b.num { flex-basis:76px; width:76px; font-size:15px; } }
 .xp-date-col { border-left:0 !important; padding-left:0 !important; }
+
+/* tap a history row to reveal Delete */
+.xp-row.tap { cursor:pointer; } .xp-row.tap:active { background:rgba(0,0,0,.03); } .xp-row.open { border-bottom:0; }
+.xp-actions { display:flex; justify-content:flex-end; padding:2px 0 10px; border-bottom:1px solid var(--line); }
+.xp-delbtn { display:inline-flex; align-items:center; gap:6px; border:1px solid #e3b7b3; background:#fbeeed; color:#a33a32; border-radius:999px; padding:7px 14px; font:inherit; font-size:14px; font-weight:600; cursor:pointer; }
+.xp-delbtn svg { width:16px; height:16px; }

@@ -69,7 +69,7 @@ export default function Income() {
   const [store, setStore] = useState(String(me.store_id)); const [month, setMonth] = useState(todayISO().slice(0, 7));
   const [data, setData] = useState(null); const [err, setErr] = useState(''); const [view, setView] = useState(null); const [similar, setSimilar] = useState(null);
   const [rkey, setRkey] = useState('month'); const [custom, setCustom] = useState({ from: addDays(todayISO(), -6), to: todayISO() }); const rng = rangeOf(rkey, month, custom);
-  const [f, setF] = useState({ date: todayISO(), receipt_no: '', method: 'cash', amount: '', currency: 'USD', note: '', photo: null });
+  const [openRow, setOpenRow] = useState(null); const [f, setF] = useState({ date: todayISO(), receipt_no: '', method: 'cash', amount: '', currency: 'USD', note: '', photo: null });
   const upRef = useRef(null); const camRef = useRef(null);
   const canApprove = me.perms.includes('income.approve'); const canAll = me.perms.includes('dashboard.all_stores'); const canDel = me.perms.includes('expenses.manage');
   const pick = (file) => { if (!file) return; const r = new FileReader(); r.onload = () => { const img = new Image(); img.onload = () => { const k = Math.min(1, 1100 / Math.max(img.width, img.height)); const c = document.createElement('canvas'); c.width = img.width * k; c.height = img.height * k; c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); setF((x) => ({ ...x, photo: c.toDataURL('image/jpeg', 0.6) })); }; img.src = r.result; }; r.readAsDataURL(file); };
@@ -140,14 +140,16 @@ export default function Income() {
           <div className="xp-card">
             <h3 className="xp-title">{L('Receipts', 'វិក្កយបត្រ')}</h3>
             {rows.map((r) => (
-              <div className="xp-row" key={r.id}>
+              <React.Fragment key={r.id}>
+              <div className={`xp-row tap${openRow === r.id ? ' open' : ''}`} role="button" tabIndex={0} aria-expanded={openRow === r.id} onClick={() => setOpenRow(openRow === r.id ? null : r.id)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpenRow(openRow === r.id ? null : r.id); } }}>
                 <span className="ico" style={{ '--h': (METHOD[r.pay_method] || METHOD.other).h }}><NavIcon k={(METHOD[r.pay_method] || METHOD.other).icon} /></span>
                 <div className="xp-rowmain"><b>{r.receipt_no || L('Sale', 'ការលក់')}</b>{r.note ? <span className="xp-sep"> | </span> : null}{r.note ? <span className="xp-note">{r.note}</span> : null}<div className="muted small">{[r.pay_method ? mName(r.pay_method) : null, r.created_by_name ? `${L('By', 'ដោយ')} ${r.created_by_name}` : null, r.input_currency === 'KHR' ? `${Math.round(r.input_amount).toLocaleString()} ៛` : null].filter(Boolean).join(' · ')}</div></div>
                 <span className="xp-date-col muted small" title={r.date}>{shortDate(r.date)}</span>
                 <b className="num">{usd(r.amount_cents)}</b>
-                {r.has_photo ? <button className="xp-ibtn" title={L('View receipt', 'មើលវិក្កយបត្រ')} aria-label="View receipt" onClick={() => showPhoto(r)}><NavIcon k="image" /></button> : <span className="xp-ibtn off"><NavIcon k="image" /></span>}
-                {canDel && <button className="xp-ibtn" title="Delete" aria-label="Delete" onClick={() => del(r)}><NavIcon k="trash" /></button>}
+                {r.has_photo ? <button className="xp-ibtn" title={L('View receipt', 'មើលវិក្កយបត្រ')} aria-label="View receipt" onClick={(e) => { e.stopPropagation(); showPhoto(r); }}><NavIcon k="image" /></button> : <span className="xp-ibtn off"><NavIcon k="image" /></span>}
               </div>
+              {openRow === r.id && canDel && <div className="xp-actions"><button type="button" className="xp-delbtn" onClick={() => del(r)}><NavIcon k="trash" />{L('Delete', 'លុប')}</button></div>}
+              </React.Fragment>
             ))}
             {data && !rows.length && <p className="muted">{L('No income in this period.', 'គ្មានចំណូលក្នុងអំឡុងពេលនេះទេ។')}</p>}
           </div>
