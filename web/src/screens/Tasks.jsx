@@ -24,10 +24,11 @@ function Ring({ done, total }) {
 
 export default function Tasks() {
   const { me, lang } = useApp(); const [toast, show] = useToast(); const km = lang === 'km'; const L = (en, kh) => (km ? kh : en);
-  const [week, setWeek] = useState(mondayOf(todayISO())); const [data, setData] = useState(null); const [err, setErr] = useState('');
+  const [week, setWeek] = useState(mondayOf(todayISO())); const [data, setData] = useState(null); const [hist, setHist] = useState(null); const [err, setErr] = useState('');
   const [showAdd, setShowAdd] = useState(false); const [who, setWho] = useState('all'); const [open, setOpen] = useState(null); const [busy, setBusy] = useState(false);
   const blank = { title: '', assignee_id: me.id || me.uid || '', store_id: '', due: '' }; const [f, setF] = useState(blank); const [edit, setEdit] = useState(null);
   const load = () => api.get(`/tasks${qs({ week })}`).then((d) => { setData(d); setErr(''); }).catch((e) => setErr(e.message));
+  useEffect(() => { api.get(`/tasks/history${qs({ week })}`).then(setHist).catch(() => setHist(null)); }, [week, data]);
   useEffect(() => { setData(null); load(); }, [week]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const people = data ? data.people : []; const rows = data ? data.rows : [];
@@ -124,6 +125,22 @@ export default function Tasks() {
                 </React.Fragment>
               ))}
             </div>); })}
+
+          {hist && hist.people.length > 0 && (
+            <div className="xp-card">
+              <h3 className="xp-title">{L('Last 4 weeks', '៤ សប្តាហ៍ចុងក្រោយ')}</h3>
+              <div className="wk-hist">
+                <div className="wk-hrow wk-hhead"><span />{hist.weeks.map((w) => <span key={w} className="muted small">{fmt(w)}</span>)}</div>
+                {hist.people.map((p) => { const h = hueOf(p.name); return (
+                  <div className="wk-hrow" key={p.id}>
+                    <span className="wk-hname"><span className="ico" style={{ '--h': h }}>{initial(p.name)}</span>{p.name.split(' ')[0]}</span>
+                    {p.weeks.map((w, i) => (
+                      <span className="wk-hcell" key={i} title={`${w.done}/${w.total}`}>{w.total ? <><span className="xp-track"><i style={{ width: `${Math.max((w.done / w.total) * 100, 4)}%`, background: `linear-gradient(90deg, hsl(${h} 75% 55%), hsl(${(h + 55) % 360} 85% 58%))` }} /></span><span className="muted small">{w.done}/{w.total}</span></> : <span className="muted small">–</span>}</span>
+                    ))}
+                  </div>); })}
+              </div>
+            </div>
+          )}
         </div>
 
         <form className={`xp-card xp-add wk-add${showAdd ? ' show' : ''}`} onSubmit={add}>

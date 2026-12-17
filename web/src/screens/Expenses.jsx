@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { api, qs } from '../api.js';
+import EditRecord from './EditRecord.jsx';
+import { FEATURES } from '../features.js';
 import { useApp, useT, useToast, Choice, NavIcon, SUB_ICON, MoneyInput, shortDate } from '../ui.jsx';
 import { usd, todayISO } from '../format.js';
 
@@ -38,7 +40,7 @@ export default function Expenses() {
   const [store, setStore] = useState(String(me.store_id)); const [month, setMonth] = useState(todayISO().slice(0, 7));
   const [rkey, setRkey] = useState('month'); const [custom, setCustom] = useState({ from: addDays(todayISO(), -6), to: todayISO() }); const rng = rangeOf(rkey, month, custom);
   const [data, setData] = useState(null); const [cats, setCats] = useState([]); const [err, setErr] = useState('');
-  const [f, setF] = useState({ date: todayISO(), category: '', sub: '', method: 'bank', paid_by: me.name || '', amount: '', currency: 'USD', note: '', photo: null }); const [view, setView] = useState(null); const [openRow, setOpenRow] = useState(null);
+  const [f, setF] = useState({ date: todayISO(), category: '', sub: '', method: 'bank', paid_by: me.name || '', amount: '', currency: 'USD', note: '', photo: null }); const [view, setView] = useState(null); const [openRow, setOpenRow] = useState(null); const [editId, setEditId] = useState(null); const [ebusy, setEbusy] = useState(false);
   const [payers, setPayers] = useState([]); const [byOpen, setByOpen] = useState(false); const [allCats, setAllCats] = useState(false);
   const upRef = useRef(null); const camRef = useRef(null);
   const pick = (file) => { if (!file) return; const r = new FileReader(); r.onload = () => { const img = new Image(); img.onload = () => { const k = Math.min(1, 1100 / Math.max(img.width, img.height)); const c = document.createElement('canvas'); c.width = img.width * k; c.height = img.height * k; c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); setF((x) => ({ ...x, photo: c.toDataURL('image/jpeg', 0.6) })); }; img.src = r.result; }; r.readAsDataURL(file); };
@@ -52,6 +54,7 @@ export default function Expenses() {
     e.preventDefault(); setErr('');
     try { await api.post('/expenses', { ...f, store_id: store === 'all' ? me.store_id : Number(store) }); setF({ ...f, amount: '', note: '', sub: '', photo: null }); show(L('Saved', 'បានរក្សាទុក')); load(); } catch (x) { setErr(x.message); }
   };
+  const saveEdit = async (r, patch) => { setEbusy(true); setErr(''); try { await api.post(`/expenses/${r.id}/edit`, patch); setEditId(null); load(); show(L('Saved', 'បានរក្សាទុក')); } catch (x) { setErr(x.message); } setEbusy(false); };
   const del = async (r) => { if (!window.confirm(`Delete this ${r.category} expense of ${usd(r.amount_cents)}?`)) return; try { await api.post(`/expenses/${r.id}/delete`); load(); } catch (x) { setErr(x.message); } };
 
   const names = cats.map((c) => c.name);
@@ -114,7 +117,7 @@ export default function Expenses() {
                 <b className="num">{usd(r.amount_cents)}</b>
                 {r.has_photo ? <button className="xp-ibtn" title={L('View invoice', 'មើលវិក្កយបត្រ')} aria-label="View invoice" onClick={(e) => { e.stopPropagation(); showPhoto(r); }}><NavIcon k="image" /></button> : <span className="xp-ibtn off" title={L('No invoice', 'គ្មានវិក្កយបត្រ')}><NavIcon k="image" /></span>}
               </div>
-              {openRow === r.id && <div className="xp-actions"><button type="button" className="xp-delbtn" onClick={() => del(r)}><NavIcon k="trash" />{L('Delete', 'លុប')}</button></div>}
+              {openRow === r.id && (editId === r.id ? <EditRecord kind="expense" row={r} cats={cats} payers={payers} L={L} busy={ebusy} onSave={(patch) => saveEdit(r, patch)} onCancel={() => setEditId(null)} /> : <div className="xp-actions">{FEATURES.editRecords && <button type="button" className="chip" onClick={() => setEditId(r.id)}><NavIcon k="edit" />{L('Edit', 'កែ')}</button>}<button type="button" className="xp-delbtn" onClick={() => del(r)}><NavIcon k="trash" />{L('Delete', 'លុប')}</button></div>)}
               </React.Fragment>
             ))}
             {data && !data.rows.length && <p className="muted">{L('No expenses in this period.', 'គ្មានចំណាយក្នុងអំឡុងពេលនេះទេ។')}</p>}

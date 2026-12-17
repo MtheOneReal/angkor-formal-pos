@@ -143,6 +143,13 @@ export function createExtras(B) {
     const titles = [...seen.values()].sort((a, b) => b.n - a.n || a.t.localeCompare(b.t)).slice(0, 150).map((x) => x.t);
     return { week, titles, week_end: dayAdd(week, 6), meeting: dayAdd(week, 2), prev_open: prevRows.filter((r) => r.status !== 'done' && !carried.has(r.id)).length, people, rows: rows.map(taskView) };
   }
+  // Last 4 weeks, per person: how many tasks were finished (for the little bars at the bottom of Weekly tasks).
+  async function tasksHistory(q) {
+    need('tasks.use'); const week = weekOf(dateOk(q.week) || dateOf(now())); const weeks = [-3, -2, -1, 0].map((n) => dayAdd(week, n * 7));
+    const rows = await list('weeklyTasks', where('weekStart', '>=', weeks[0])); const by = new Map();
+    for (const r of rows) { if (r.weekStart > week) continue; const k = r.assigneeId || r.assigneeName; if (!by.has(k)) by.set(k, { id: k, name: r.assigneeName || '?', weeks: weeks.map(() => ({ done: 0, total: 0 })) }); const i = weeks.indexOf(r.weekStart); if (i >= 0) { by.get(k).weeks[i].total += 1; if (r.status === 'done') by.get(k).weeks[i].done += 1; } }
+    return { weeks, people: [...by.values()].sort((a, b) => a.name.localeCompare(b.name)) };
+  }
   async function tasksAdd(b) {
     need('tasks.use'); const title = txt(b.title, 200).trim(); if (!title) throw bad('BAD_INPUT', 'Write the task.');
     const week = weekOf(dateOk(b.week) || dateOf(now())); const people = await list('staffDirectory');
@@ -210,6 +217,37 @@ export function createExtras(B) {
     need('income.add'); const e = await read('income', id); if (!e) throw notFound('Entry not found.'); assertStore(e.storeId);
     const p = await read('incomePhotos', id); if (!p) throw notFound('No photo for this entry.'); return { photo: p.photo, photo2: p.photo2 || null };
   }
+  // Edit an existing expense or income entry. Managers/owners only (same as delete). The server-written change log records who changed what, with the old and new values.
+  async function moneyPatch(e, b) {
+    const up = {};
+    if (b.date !== undefined) { const d = dateOk(b.date); if (!d) throw bad('BAD_INPUT', 'Choose a date.'); up.date = d; up.month = d.slice(0, 7); }
+    if (b.method !== undefined) up.payMethod = ['bank', 'cash', 'card'].includes(b.method) ? b.method : '';
+    if (b.note !== undefined) up.note = txt(b.note, 200);
+    if (b.amount !== undefined) {
+      const currency = b.currency === 'KHR' ? 'KHR' : (b.currency === 'USD' ? 'USD' : e.inputCurrency || 'USD'); const amount = Number(b.amount);
+      if (!(amount > 0)) throw bad('BAD_INPUT', 'Enter an amount more than zero.');
+      const same = currency === e.inputCurrency && Math.abs(amount - Number(e.inputAmount)) < 0.005;
+      if (!same) { const rate = await B.currentRate(); const cents = currency === 'USD' ? Math.round(amount * 100) : khrToUsdCents(Math.round(amount), rate); if (!(cents > 0)) throw bad('BAD_INPUT', 'That amount is too small.'); Object.assign(up, { amountCents: cents, inputCurrency: currency, inputAmount: currency === 'USD' ? Math.round(amount * 100) / 100 : Math.round(amount), rate }); }
+    }
+    return up;
+  }
+  async function expenseUpdate(id, b) {
+    need('expenses.manage'); const e = await read('expenses', id); if (!e) throw notFound('Expense not found.'); assertStore(e.storeId);
+    const up = await moneyPatch(e, b);
+    if (b.category !== undefined) { const c = txt(b.category, 40).trim(); if (!c) throw bad('BAD_INPUT', 'Choose a category.'); up.category = c; }
+    if (b.sub !== undefined) up.subCategory = txt(b.sub, 40).trim();
+    if (b.paid_by !== undefined) up.paidBy = txt(b.paid_by, 60).trim();
+    if (!Object.keys(up).length) return { ok: true };
+    const wb = writeBatch(db); wb.update(ref('expenses', id), up); auditIn(wb, e.storeId, 'expense.edit', 'expense', id, { category: up.category || e.category, cents: up.amountCents ?? e.amountCents, date: up.date || e.date });
+    await wb.commit().catch(wrap('Could not save the change')); return { ok: true };
+  }
+  async function incomeUpdate(id, b) {
+    need('expenses.manage'); const e = await read('income', id); if (!e) throw notFound('Entry not found.'); assertStore(e.storeId);
+    const up = await moneyPatch(e, b); if (!Object.keys(up).length) return { ok: true };
+    const wb = writeBatch(db); wb.update(ref('income', id), up); auditIn(wb, e.storeId, 'income.edit', 'income', id, { receiptNo: e.receiptNo, cents: up.amountCents ?? e.amountCents, date: up.date || e.date });
+    await wb.commit().catch(wrap('Could not save the change')); return { ok: true };
+  }
+
   async function incomeDelete(id) {
     need('expenses.manage'); const e = await read('income', id); if (!e) throw notFound('Entry not found.'); assertStore(e.storeId);
     const wb = writeBatch(db); wb.delete(ref('income', id)); if (e.hasPhoto) wb.delete(ref('incomePhotos', id)); auditIn(wb, e.storeId, 'income.delete', 'income', id, { receiptNo: e.receiptNo, cents: e.amountCents, date: e.date });
@@ -514,6 +552,7 @@ export function createExtras(B) {
     if (method === 'GET' && path === '/invoice-settings') return invoiceSettingsGet();
     if (method === 'POST' && path === '/invoice-settings') return invoiceSettingsSave(b);
     if (method === 'GET' && path === '/tasks') return tasksList(q);
+    if (method === 'GET' && path === '/tasks/history') return tasksHistory(q);
     if (method === 'POST' && path === '/tasks') return tasksAdd(b);
     if (method === 'POST' && path === '/tasks/carry') return tasksCarry(b);
     if (method === 'POST' && (m = path.match(/^\/tasks\/([^/]+)\/delete$/))) return tasksDelete(m[1]);
@@ -522,6 +561,8 @@ export function createExtras(B) {
     if (method === 'POST' && path === '/income') return incomeAdd(b);
     if (method === 'GET' && (m = path.match(/^\/income\/([^/]+)\/photo$/))) return incomePhoto(m[1]);
     if (method === 'POST' && (m = path.match(/^\/income\/([^/]+)\/delete$/))) return incomeDelete(m[1]);
+    if (method === 'POST' && (m = path.match(/^\/income\/([^/]+)\/edit$/))) return incomeUpdate(m[1], b);
+    if (method === 'POST' && (m = path.match(/^\/expenses\/([^/]+)\/edit$/))) return expenseUpdate(m[1], b);
     if (method === 'POST' && (m = path.match(/^\/expenses\/([^/]+)\/delete$/))) return expenseDelete(m[1]);
     if (method === 'GET' && path === '/attendance/me') return attMine(q);
     if (method === 'GET' && path === '/attendance/code') return attCode(q);

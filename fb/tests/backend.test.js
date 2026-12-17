@@ -842,3 +842,27 @@ test('weekly tasks: add for a person, tick done, cashier changes only their own,
   await api.post(`/tasks/${a.id}`, { status: 'doing' }); await api.post(`/tasks/${b.id}`, { status: 'todo', title: 'Check with suppliers (edited)' }); await api.post(`/tasks/${a.id}/delete`);
   assert.equal((await api.get('/tasks?week=2026-10-19')).rows.length, 2);
 });
+
+test('edit expense and income: managers change amount, date, category, note; same-amount edits keep the old rate; cashiers cannot', async () => {
+  const { api } = await setup();
+  const e = await api.post('/expenses', { store_id: 1, date: '2026-10-21', category: 'Delivery', method: 'bank', paid_by: 'Sokha', amount: 8000, currency: 'KHR', note: 'GRAB' });
+  await api.post(`/expenses/${e.id}/edit`, { note: 'GRAB to Wat Koh', category: 'Other', date: '2026-10-20', amount: 8000, currency: 'KHR' });
+  let r = (await api.get('/expenses?store_id=1&month=2026-10')).rows.find((x) => x.id === e.id); assert.equal(r.note, 'GRAB to Wat Koh'); assert.equal(r.category, 'Other'); assert.equal(r.date, '2026-10-20');
+  const before = r.amount_cents; await api.post(`/expenses/${e.id}/edit`, { amount: 5, currency: 'USD' });
+  r = (await api.get('/expenses?store_id=1&month=2026-10')).rows.find((x) => x.id === e.id); assert.equal(r.amount_cents, 500); assert.notEqual(r.amount_cents, before);
+  await fails(api.post(`/expenses/${e.id}/edit`, { amount: 0 }), 'BAD_INPUT');
+  const i = await api.post('/income', { store_id: 1, date: '2026-10-21', method: 'bank', amount: 100, currency: 'USD' });
+  await api.post(`/income/${i.id}/edit`, { amount: 120, method: 'cash', note: 'Mr Dara' });
+  const ir = (await api.get('/income?store_id=1&month=2026-10')).rows.find((x) => x.id === i.id); assert.equal(ir.amount_cents, 12000); assert.equal(ir.pay_method, 'cash'); assert.equal(ir.note, 'Mr Dara');
+  await api.post('/auth/logout'); const staff = await api.get('/public/stores/1/staff');
+  await api.post('/auth/pin-login', { store_id: 1, user_id: staff.find((x) => x.name === 'Cashier').id, pin: '123456' });
+  await fails(api.post(`/income/${i.id}/edit`, { amount: 1 }), 'FORBIDDEN');
+});
+
+test('weekly tasks: last 4 weeks per person', async () => {
+  const { api } = await setup();
+  const a = await api.post('/tasks', { week: '2026-10-05', title: 'A' }); await api.post('/tasks', { week: '2026-10-05', title: 'B' }); const c = await api.post('/tasks', { week: '2026-10-19', title: 'C' });
+  await api.post(`/tasks/${a.id}`, { status: 'done' }); await api.post(`/tasks/${c.id}`, { status: 'done' });
+  const h = await api.get('/tasks/history?week=2026-10-21'); assert.deepEqual(h.weeks, ['2026-09-28', '2026-10-05', '2026-10-12', '2026-10-19']);
+  assert.equal(h.people.length, 1); assert.deepEqual(h.people[0].weeks.map((w) => `${w.done}/${w.total}`), ['0/0', '1/2', '0/0', '1/1']);
+});
