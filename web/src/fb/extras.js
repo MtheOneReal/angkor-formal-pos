@@ -138,7 +138,10 @@ export function createExtras(B) {
     const carried = new Set(rows.map((r) => r.carriedFrom).filter(Boolean));
     const people = (await list('staffDirectory')).filter((r) => r.active !== false && r.name).map((r) => ({ id: r.id, name: r.name, store_ids: (r.storeIds || []).map(Number) })).sort((a, b) => a.name.localeCompare(b.name));
     rows.sort((a, b) => (a.createdTs || 0) - (b.createdTs || 0));
-    return { week, week_end: dayAdd(week, 6), meeting: dayAdd(week, 2), prev_open: prevRows.filter((r) => r.status !== 'done' && !carried.has(r.id)).length, people, rows: rows.map(taskView) };
+    // Earlier task titles (last 12 weeks) so typing the first letters can suggest the full text.
+    const seen = new Map(); for (const r of await list('weeklyTasks', where('weekStart', '>=', dayAdd(week, -84)))) { const k = String(r.title || '').trim(); if (k) seen.set(k.toLowerCase(), { t: k, n: (seen.get(k.toLowerCase()) || { n: 0 }).n + 1 }); }
+    const titles = [...seen.values()].sort((a, b) => b.n - a.n || a.t.localeCompare(b.t)).slice(0, 150).map((x) => x.t);
+    return { week, titles, week_end: dayAdd(week, 6), meeting: dayAdd(week, 2), prev_open: prevRows.filter((r) => r.status !== 'done' && !carried.has(r.id)).length, people, rows: rows.map(taskView) };
   }
   async function tasksAdd(b) {
     need('tasks.use'); const title = txt(b.title, 200).trim(); if (!title) throw bad('BAD_INPUT', 'Write the task.');
@@ -151,8 +154,7 @@ export function createExtras(B) {
   }
   async function tasksUpdate(id, b) {
     need('tasks.use'); const t = await read('weeklyTasks', id); if (!t) throw notFound('Task not found.');
-    if (!(can('settings.manage') || S().user.role === 'manager' || t.assigneeId === S().uid || t.createdBy === S().uid)) throw forbidden();
-    const up = {};
+    const up = {}; // everyone on the team can edit any task; only the writer or a manager can delete it
     if (b.status !== undefined) { if (!TSTATUS.includes(b.status)) throw bad('BAD_INPUT', 'Unknown status.'); up.status = b.status; up.doneTs = b.status === 'done' ? now() : 0; }
     if (b.title !== undefined) { const v = txt(b.title, 200).trim(); if (!v) throw bad('BAD_INPUT', 'Write the task.'); up.title = v; }
     if (b.note !== undefined) up.note = txt(b.note, 300);

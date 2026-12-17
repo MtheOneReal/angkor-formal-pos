@@ -9,7 +9,6 @@ const mondayOf = (d) => { const x = new Date(`${d}T00:00:00Z`); return addDays(d
 const hueOf = (name) => { let h = 0; for (const c of String(name || '?')) h = (h * 31 + c.codePointAt(0)) % 360; return h; };
 const fmt = (d) => { const [, m, day] = d.split('-').map(Number); return `${day} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][m - 1]}`; };
 const initial = (n) => (String(n || '?').trim().codePointAt(0) ? String.fromCodePoint(String(n).trim().codePointAt(0)).toUpperCase() : '?');
-const IDEAS = [['Make video for the shop', 'ថតវីដេអូសម្រាប់ហាង'], ['Find new designs', 'រកម៉ូដថ្មី'], ['Check with suppliers', 'ទាក់ទងអ្នកផ្គត់ផ្គង់']];
 
 function Ring({ done, total }) {
   const r = 38; const c = 2 * Math.PI * r; const f = total ? done / total : 0;
@@ -40,6 +39,7 @@ export default function Tasks() {
     const m = new Map(); for (const r of rows) { const k = r.assignee_id || r.assignee_name; if (!m.has(k)) m.set(k, { id: k, name: r.assignee_name || '?', list: [] }); m.get(k).list.push(r); }
     return [...m.values()].sort((a, b) => a.name.localeCompare(b.name));
   }, [rows]);
+  const q = f.title.trim().toLowerCase(); const sugg = q ? ((data && data.titles) || []).filter((x) => x.toLowerCase().startsWith(q) && x.toLowerCase() !== q).slice(0, 4) : []; const best = sugg[0] || '';
   const shown = who === 'all' ? groups : groups.filter((g) => g.id === who);
   const thisWeek = mondayOf(todayISO()); const meeting = data ? data.meeting : addDays(week, 2);
 
@@ -129,8 +129,11 @@ export default function Tasks() {
         <form className={`xp-card xp-add wk-add${showAdd ? ' show' : ''}`} onSubmit={add}>
           <button type="button" className="xp-titlerow wk-addtoggle" onClick={() => setShowAdd(!showAdd)} aria-expanded={showAdd}><h3 className="xp-title">{L('Add task', 'បន្ថែមការងារ')}</h3><span className="wk-plus" aria-hidden="true">{showAdd ? '–' : '+'}</span></button>
           <div className="wk-addbody">
-          <input value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} placeholder={L('What needs to be done?', 'ត្រូវធ្វើអ្វី?')} aria-label="Task" />
-          <div className="wk-ideas">{IDEAS.map(([en, kh]) => <button type="button" className="chip" key={en} onClick={() => setF({ ...f, title: L(en, kh) })}>{L(en, kh)}</button>)}</div>
+          <div className="wk-auto">
+            <input value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} onKeyDown={(e) => { if ((e.key === 'Tab' || e.key === 'ArrowRight') && best && e.target.selectionStart === f.title.length) { e.preventDefault(); setF({ ...f, title: best }); } }} placeholder={L('What needs to be done?', 'ត្រូវធ្វើអ្វី?')} aria-label="Task" autoComplete="off" />
+            {best && <div className="wk-ghost" aria-hidden="true"><span>{f.title}</span>{best.slice(f.title.length)}</div>}
+          </div>
+          {sugg.length > 0 && <div className="wk-sugg">{sugg.map((x) => <button type="button" key={x} onClick={() => setF({ ...f, title: x })}>{x}</button>)}</div>}
           <div className="muted small">{L('Who', 'អ្នកធ្វើ')}</div>
           <Choice value={f.assignee_id} onChange={(v) => setF({ ...f, assignee_id: v })} label="Person" options={people.map((p) => ({ value: p.id, label: p.name.split(' ')[0] }))} />
           <div className="muted small">{L('Shop (optional)', 'ហាង (ជាជម្រើស)')}</div>

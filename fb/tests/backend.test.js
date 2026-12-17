@@ -832,14 +832,14 @@ test('weekly tasks: add for a person, tick done, cashier changes only their own,
   const a = await api.post('/tasks', { week: '2026-10-21', title: 'Make video for the shop', assignee_id: cash.id, store_id: 1 });
   const b = await api.post('/tasks', { week: '2026-10-21', title: 'Check with suppliers' }); await api.post('/tasks', { week: '2026-10-21', title: 'Find new designs', due: '2026-10-25' });
   await fails(api.post('/tasks', { week: '2026-10-21', title: '  ' }), 'BAD_INPUT');
-  let r = await api.get('/tasks?week=2026-10-22'); assert.equal(r.week, '2026-10-19'); assert.equal(r.meeting, '2026-10-21'); assert.equal(r.rows.length, 3); assert.equal(r.rows.find((x) => x.id === a.id).assignee_name, 'Cashier');
+  let r = await api.get('/tasks?week=2026-10-22'); assert.equal(r.week, '2026-10-19'); assert.equal(r.meeting, '2026-10-21'); assert.equal(r.rows.length, 3); assert.equal(r.rows.find((x) => x.id === a.id).assignee_name, 'Cashier'); assert.ok(r.titles.includes('Find new designs'));
   await api.post(`/tasks/${b.id}`, { status: 'done' }); assert.equal((await api.get('/tasks?week=2026-10-19')).rows.find((x) => x.id === b.id).status, 'done');
   await fails(api.post(`/tasks/${b.id}`, { status: 'later' }), 'BAD_INPUT');
   assert.equal((await api.get('/tasks?week=2026-10-26')).prev_open, 2);
   assert.equal((await api.post('/tasks/carry', { week: '2026-10-26' })).copied, 2); assert.equal((await api.post('/tasks/carry', { week: '2026-10-26' })).copied, 0);
   r = await api.get('/tasks?week=2026-10-26'); assert.equal(r.rows.length, 2); assert.equal(r.prev_open, 0); assert.ok(r.rows.every((x) => x.carried && x.status === 'todo'));
   await api.post('/auth/logout'); await api.post('/auth/pin-login', { store_id: 1, user_id: cash.id, pin: '123456' });
-  await api.post(`/tasks/${a.id}`, { status: 'doing' }); await fails(api.post(`/tasks/${b.id}`, { status: 'todo' }), 'FORBIDDEN'); await fails(api.post(`/tasks/${a.id}/delete`), 'FORBIDDEN');
+  await api.post(`/tasks/${a.id}`, { status: 'doing' }); await api.post(`/tasks/${b.id}`, { status: 'todo', title: 'Check with suppliers (edited)' }); await fails(api.post(`/tasks/${a.id}/delete`), 'FORBIDDEN');
   await api.post('/auth/logout'); await api.post('/auth/login', { email: 'mgr@x.com', password: 'Mgr-pass-123' }); await api.post(`/tasks/${a.id}/delete`);
   assert.equal((await api.get('/tasks?week=2026-10-19')).rows.length, 2);
 });
