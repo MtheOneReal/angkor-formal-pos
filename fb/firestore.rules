@@ -274,6 +274,20 @@ service cloud.firestore {
       allow update: if false;
     }
 
+    // ---------- invoices read from the shop Telegram groups. Only the server writes them; managers and owners of that shop approve or reject ----------
+    match /incomePending/{id} {
+      allow read: if active() && isLead() && inStore(resource.data.storeId);
+      allow create, delete: if false;
+      allow update: if leadOf(resource.data.storeId);
+    }
+    match /incomePendingPhotos/{id} {
+      allow read: if active() && isLead() && inStore(resource.data.storeId);
+      allow create, update: if false;
+      allow delete: if leadOf(resource.data.storeId);
+    }
+    // Groups the bot has seen (owner links each one to a shop in Settings).
+    match /telegramGroups/{id} { allow read: if isOwner(); allow write: if false; }
+
     // ---------- shareholder capital: owner writes, owner and shareholders read; payments are never edited ----------
     match /shareholders/{id} {
       allow read: if isOwner() || isPartner();

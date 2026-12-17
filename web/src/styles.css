@@ -523,3 +523,16 @@ body { min-height:100vh; min-height:100dvh; }
   .pos .left > .row:first-child .scanlbl { display:none; }
   .pos .left > .row:first-child .kbtoggle { display:none; }
 }
+
+/* ---- invoices waiting for approval (from the Telegram shop groups) ---- */
+.ico { position:relative; }
+.navbadge { position:absolute; top:-4px; right:-6px; min-width:18px; height:18px; padding:0 5px; border-radius:999px; font:700 11px/18px system-ui,sans-serif; font-style:normal; text-align:center; color:#fff; background:linear-gradient(135deg,#ff6b6b,#e8365d); box-shadow:0 0 0 2px var(--bg, #fff); }
+.xp-pcount { display:inline-block; margin-left:6px; min-width:22px; padding:0 7px; border-radius:999px; font:700 13px/22px system-ui,sans-serif; text-align:center; color:#fff; background:linear-gradient(135deg,#ff6b6b,#e8365d); }
+.xp-pending { margin-bottom:14px; }
+.xp-prange { align-items:center; gap:8px; margin:6px 0 10px; flex-wrap:wrap; } .xp-prange input[type=date] { width:auto; }
+.xp-pcard { border:1px solid var(--line); border-radius:14px; padding:10px 12px; margin-top:10px; display:flex; flex-direction:column; gap:8px; }
+.xp-phead { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+.xp-pedit { align-items:center; gap:8px; flex-wrap:wrap; } .xp-pedit input[type=date] { width:auto; }
+.xp-q { padding:8px 10px; border-radius:12px; background:color-mix(in srgb, #4f8cff 10%, transparent); display:flex; flex-direction:column; gap:6px; }
+.xp-warn { padding:8px 10px; border-radius:12px; background:#fff4d6; color:#7a5200; border:1px solid #f0d58a; }
+.theme-dark .xp-warn { background:#3a2f12; color:#f3d98b; border-color:#6b5619; }

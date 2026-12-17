@@ -221,25 +221,44 @@ test('expenses: add, list, categories, delete; cashier cannot', async () => {
   await fails(api.get('/expenses?store_id=1'), 'FORBIDDEN');
 });
 
-test('income: one entry per receipt; duplicate receipt number refused; cashier adds and sees own shop; only managers delete', async () => {
+test('income: receipt number optional; same shop/day/amount asks to confirm; cashier adds and sees own shop; only managers delete', async () => {
   const { api } = await setup();
   const a = await api.post('/income', { store_id: 1, date: '2026-10-21', receipt_no: 'af-0231', method: 'cash', amount: 180, currency: 'USD', note: 'suit' });
   await api.post('/income', { store_id: 1, date: '2026-10-21', receipt_no: 'AF-0232', method: 'bank', amount: 400000, currency: 'KHR' });
-  await fails(api.post('/income', { store_id: 1, date: '2026-10-22', receipt_no: 'AF-0231', method: 'cash', amount: 5, currency: 'USD' }), 'DUPLICATE');
-  await fails(api.post('/income', { store_id: 1, date: '2026-10-21', receipt_no: '', amount: 5, currency: 'USD' }), 'BAD_INPUT');
+  const w = await api.post('/income', { store_id: 1, date: '2026-10-21', amount: 180, currency: 'USD' }); // no receipt number, same amount/day: warning, nothing saved
+  assert.equal(w.needs_confirm, true); assert.equal(w.similar.amount_cents, 18000);
+  assert.ok((await api.post('/income', { store_id: 1, date: '2026-10-21', amount: 180, currency: 'USD', confirm: true })).id);
+  await fails(api.post('/income', { store_id: 1, date: '2026-10-21', amount: 0, currency: 'USD' }), 'BAD_INPUT');
   const r = await api.get('/income?store_id=1&month=2026-10');
-  assert.equal(r.rows.length, 2); assert.equal(r.rows.find((x) => x.id === a.id).receipt_no, 'AF-0231'); assert.ok(r.total_cents > 18000);
-  assert.equal(r.by_method.length, 2);
+  assert.equal(r.rows.length, 3); assert.equal(r.rows.find((x) => x.id === a.id).receipt_no, 'AF-0231'); assert.ok(r.total_cents > 18000);
+  assert.equal(r.by_method.length, 3); // cash, bank, and the entry with no method
   await api.post('/auth/logout');
   const staff = await api.get('/public/stores/1/staff');
   await api.post('/auth/pin-login', { store_id: 1, user_id: staff.find((x) => x.name === 'Cashier').id, pin: '123456' });
   await api.post('/income', { store_id: 1, date: '2026-10-21', receipt_no: 'AF-0233', method: 'card', amount: 50, currency: 'USD' });
-  assert.equal((await api.get('/income?store_id=1&month=2026-10')).rows.length, 3);
+  assert.equal((await api.get('/income?store_id=1&month=2026-10')).rows.length, 4);
   await fails(api.post('/income', { store_id: 2, date: '2026-10-21', receipt_no: 'X-1', amount: 5, currency: 'USD' }), 'FORBIDDEN');
   await fails(api.post(`/income/${a.id}/delete`), 'FORBIDDEN');
   await api.post('/auth/logout'); await api.post('/auth/login', { email: 'mgr@x.com', password: 'Mgr-pass-123' });
   await api.post(`/income/${a.id}/delete`);
-  assert.equal((await api.get('/income?store_id=1&month=2026-10')).rows.length, 2);
+  assert.equal((await api.get('/income?store_id=1&month=2026-10')).rows.length, 3);
+});
+
+test('telegram invoices: waiting list, managers approve into Income, cashiers cannot, reject removes the photos', async () => {
+  const { api, F } = await setup(); const { doc, setDoc } = F.fs; const put = (id, x) => setDoc(doc(F.db, 'incomePending', id), { storeId: 1, status: 'pending', date: '2026-10-21', amountCents: 12000, totalCents: 12000, createdTs: 1, questions: [], warnings: [], photoCount: 2, ...x });
+  await put('p1', {}); await put('p2', { amountCents: 2500, totalCents: 12500, paidCents: 2500 }); await put('p3', { storeId: 2 });
+  await setDoc(doc(F.db, 'incomePendingPhotos', 'p1'), { storeId: 1, photos: ['data:image/jpeg;base64,AAAA', 'data:image/jpeg;base64,BBBB'] });
+  assert.equal((await api.get('/income-pending?store_id=1')).rows.length, 2); assert.equal((await api.get('/income-pending/count')).count, 3);
+  assert.equal((await api.get('/income-pending/p1/photos')).photos.length, 2);
+  const ok = await api.post('/income-pending/p1/approve', { amount: 120, date: '2026-10-21' });
+  const inc = (await api.get('/income?store_id=1&month=2026-10')).rows.find((x) => x.id === ok.id); assert.equal(inc.amount_cents, 12000); assert.equal(inc.pay_method, 'bank'); assert.equal(inc.has_photo, true);
+  assert.equal((await api.get(`/income/${ok.id}/photo`)).photo2, 'data:image/jpeg;base64,BBBB');
+  await fails(api.post('/income-pending/p1/approve', { amount: 120 }), 'NOT_FOUND');
+  await api.post('/income-pending/p2/reject'); assert.equal((await api.get('/income-pending?store_id=1')).rows.length, 0);
+  await fails(api.post('/income-pending/p3/approve', { amount: 0 }), 'BAD_INPUT');
+  await api.post('/auth/logout'); const staff = await api.get('/public/stores/1/staff');
+  await api.post('/auth/pin-login', { store_id: 1, user_id: staff.find((x) => x.name === 'Cashier').id, pin: '123456' });
+  await fails(api.get('/income-pending?store_id=1'), 'FORBIDDEN'); assert.equal((await api.get('/income-pending/count')).count, 0);
 });
 
 test('attendance and payroll: late clock-ins are counted and fees shown, but never taken from salary; payroll recorded as expense; net profit', async () => {

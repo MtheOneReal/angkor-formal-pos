@@ -1,15 +1,18 @@
 import { onSchedule } from 'firebase-functions/v2/scheduler';
-import { onCall, HttpsError } from 'firebase-functions/v2/https';
+import { onCall, onRequest, HttpsError } from 'firebase-functions/v2/https';
 import { defineSecret } from 'firebase-functions/params';
 import { initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore } from 'firebase-admin/firestore';
+import { GoogleAuth } from 'google-auth-library';
+import { INVOICE_PROMPT, parseAiJson, decideInvoice, pickPhotoSize, buildApprovalNotice, buildReminder, buildShopTotal } from './invoice.js';
 import { buildSummary, buildChecklistMorning, buildChecklistEvening, DEFAULT_TASKS, phnomPenhDate, tillPassword, validPin } from './logic.js';
 
 initializeApp();
 const db = getFirestore();
 const REGION = 'asia-southeast1';
 const TELEGRAM_BOT_TOKEN = defineSecret('TELEGRAM_BOT_TOKEN');
+const INVOICE_WEBHOOK_SECRET = defineSecret('INVOICE_WEBHOOK_SECRET');
 
 async function sendTelegram(token, chatId, text) {
   const r = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
@@ -110,5 +113,120 @@ export const staffReset = onCall({ region: REGION }, async (req) => {
     await auth.updateUser(uid, { password: String(password) });
   }
   await db.collection('auditLog').add({ ts: Date.now(), userId: req.auth.uid, storeId: null, action: 'staff.reset', entity: 'user', entityId: uid, detail: { role: u.role } });
+  return { ok: true };
+});
+
+
+// ====================================================================================
+// Invoices posted in the 4 shop Telegram groups -> read by AI -> wait for approval in the app.
+// ====================================================================================
+const AI_DEFAULT_MODEL = { gemini: 'gemini-2.5-flash', claude: 'claude-sonnet-5-5' };
+const invoiceCfg = async () => (await db.doc('settings/invoice').get()).data() || {};
+const alertChat = async () => { const c = (await db.doc('settings/checklist').get()).data() || {}; const t = (await db.doc('settings/telegram').get()).data() || {}; return c.chatId || t.chatId || ''; };
+const b64 = (dataUrl) => String(dataUrl).replace(/^data:image\/\w+;base64,/, '');
+
+async function downloadPhoto(token, fileId) {
+  const g = await (await fetch(`https://api.telegram.org/bot${token}/getFile?file_id=${encodeURIComponent(fileId)}`)).json();
+  if (!g.ok) throw new Error(`getFile failed: ${JSON.stringify(g)}`);
+  const r = await fetch(`https://api.telegram.org/file/bot${token}/${g.result.file_path}`); if (!r.ok) throw new Error(`download ${r.status}`);
+  const buf = Buffer.from(await r.arrayBuffer()); return { bytes: buf.length, dataUrl: `data:image/jpeg;base64,${buf.toString('base64')}` };
+}
+
+// Telegram calls this for every new message in the groups the bot is in. Keep it quick: save the photo, answer 200.
+export const invoiceHook = onRequest({ region: REGION, secrets: [TELEGRAM_BOT_TOKEN, INVOICE_WEBHOOK_SECRET], memory: '512MiB', timeoutSeconds: 60 }, async (req, res) => {
+  if (req.get('x-telegram-bot-api-secret-token') !== INVOICE_WEBHOOK_SECRET.value()) { res.status(403).send('no'); return; }
+  try {
+    const m = req.body && req.body.message; if (!m || !m.chat || m.chat.type === 'private') { res.send('ok'); return; }
+    const chatId = String(m.chat.id);
+    await db.doc(`telegramGroups/${chatId}`).set({ title: m.chat.title || '', ts: Date.now() }, { merge: true });
+    const cfg = await invoiceCfg(); const storeId = Number((cfg.groups || {})[chatId]);
+    if (!cfg.enabled || !storeId) { res.send('ok'); return; }
+    const pick = m.photo ? pickPhotoSize(m.photo) : (m.document && String(m.document.mime_type || '').startsWith('image/') && (m.document.file_size || 0) <= 600000 ? { file_id: m.document.file_id, file_unique_id: m.document.file_unique_id } : null);
+    const unique = (m.photo && m.photo.length ? m.photo[m.photo.length - 1].file_unique_id : pick && pick.file_unique_id) || '';
+    if (!pick || !unique) { res.send('ok'); return; }           // text, stickers, voice... are ignored: nothing is read or kept
+    const seen = db.doc(`invoiceSeen/${unique}`); if ((await seen.get()).exists) { res.send('ok'); return; }
+    const img = await downloadPhoto(TELEGRAM_BOT_TOKEN.value(), pick.file_id); if (img.bytes > 420000) { res.send('ok'); return; }
+    const key = m.media_group_id ? `${chatId}_${m.media_group_id}` : `${chatId}_${m.message_id}`; const ref = db.doc(`invoiceInbox/${key}`);
+    await db.runTransaction(async (tx) => {
+      const d = await tx.get(ref); const x = d.exists ? d.data() : { chatId, storeId, status: 'collecting', msgTs: (m.date || 0) * 1000, photos: [], attempts: 0 };
+      if (x.photos.length >= 4) return; x.photos.push(img.dataUrl); x.lastTs = Date.now(); x.status = x.status === 'reading' ? 'reading' : 'collecting'; tx.set(ref, x);
+    });
+    await seen.set({ ts: Date.now() });
+  } catch (e) { console.error('invoiceHook', e); }
+  res.send('ok');
+});
+
+const gauth = new GoogleAuth({ scopes: ['https://www.googleapis.com/auth/cloud-platform'] });
+async function readWithGemini(photos, model) {
+  const client = await gauth.getClient(); const { token } = await client.getAccessToken(); const project = await gauth.getProjectId();
+  const r = await fetch(`https://aiplatform.googleapis.com/v1/projects/${project}/locations/global/publishers/google/models/${model}:generateContent`, {
+    method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: INVOICE_PROMPT }, ...photos.map((p) => ({ inlineData: { mimeType: 'image/jpeg', data: b64(p) } }))] }], generationConfig: { temperature: 0, responseMimeType: 'application/json' } }),
+  });
+  const j = await r.json(); if (!r.ok) throw new Error(`Gemini ${r.status}: ${JSON.stringify(j).slice(0, 300)}`);
+  return parseAiJson(j.candidates?.[0]?.content?.parts?.map((x) => x.text || '').join('') || '');
+}
+async function readWithClaude(photos, model) {
+  const key = process.env.ANTHROPIC_API_KEY; if (!key) throw new Error('ANTHROPIC_API_KEY is not set for this function');
+  const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+    body: JSON.stringify({ model, max_tokens: 800, messages: [{ role: 'user', content: [...photos.map((p) => ({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: b64(p) } })), { type: 'text', text: INVOICE_PROMPT }] }] }) });
+  const j = await r.json(); if (!r.ok) throw new Error(`Claude ${r.status}: ${JSON.stringify(j).slice(0, 300)}`);
+  return parseAiJson((j.content || []).map((x) => x.text || '').join(''));
+}
+
+async function toPending(key, x, read, cfg) {
+  const msgDate = phnomPenhDate(x.msgTs || Date.now()); const d = read ? decideInvoice(read, msgDate) : { isInvoice: true, amountCents: 0, totalCents: 0, paidCents: 0, transferCents: 0, date: msgDate, receiptNoRead: '', note: '', questions: [], warnings: ['no_amount'] };
+  if (!d.isInvoice) return null;
+  if (d.amountCents) { // same shop, same day, same amount already in Income or waiting
+    const inc = (await db.collection('income').where('storeId', '==', x.storeId).where('date', '==', d.date).get()).docs.some((q) => q.data().amountCents === d.amountCents);
+    const pend = (await db.collection('incomePending').where('storeId', '==', x.storeId).where('date', '==', d.date).get()).docs.some((q) => q.id !== key && q.data().amountCents === d.amountCents && q.data().status !== 'rejected');
+    if (inc || pend) d.warnings.push('dup');
+  }
+  await db.doc(`incomePending/${key}`).set({ storeId: x.storeId, chatId: x.chatId, status: 'pending', date: d.date, msgDate, amountCents: d.amountCents, totalCents: d.totalCents, paidCents: d.paidCents, transferCents: d.transferCents, receiptNoRead: d.receiptNoRead, note: d.note, questions: d.questions, warnings: d.warnings, photoCount: x.photos.length, createdTs: Date.now() });
+  await db.doc(`incomePendingPhotos/${key}`).set({ storeId: x.storeId, photos: x.photos });
+  return d;
+}
+
+// Every minute: read albums that stopped growing for 40 seconds. Only real invoices become cards; everything else is dropped.
+export const invoiceProcess = onSchedule({ schedule: 'every 1 minutes', timeZone: 'Asia/Phnom_Penh', region: REGION, secrets: [TELEGRAM_BOT_TOKEN], memory: '512MiB', timeoutSeconds: 300 }, async () => {
+  const cfg = await invoiceCfg(); if (!cfg.enabled) return;
+  const provider = cfg.provider === 'claude' ? 'claude' : 'gemini'; const model = cfg.model || AI_DEFAULT_MODEL[provider];
+  const rows = (await db.collection('invoiceInbox').where('status', '==', 'collecting').get()).docs.filter((q) => Date.now() - (q.data().lastTs || 0) > 40000);
+  for (const q of rows) {
+    const ref = q.ref; const claimed = await db.runTransaction(async (tx) => { const d = await tx.get(ref); if (!d.exists || d.data().status !== 'collecting') return false; tx.update(ref, { status: 'reading' }); return true; });
+    if (!claimed) continue; const x = q.data(); let read = null; let failed = false;
+    try { read = provider === 'claude' ? await readWithClaude(x.photos, model) : await readWithGemini(x.photos, model); } catch (e) { console.error('read failed', q.id, String(e.message || e)); failed = true; }
+    if (failed && (x.attempts || 0) < 2) { await ref.update({ status: 'collecting', attempts: (x.attempts || 0) + 1, lastTs: Date.now() - 20000 }); continue; }
+    if (!failed && !read.is_invoice) { await ref.delete(); continue; }
+    const d = await toPending(q.id, x, failed ? null : read, cfg); await ref.delete(); if (!d) continue;
+    const chat = await alertChat(); const shop = (await db.doc(`stores/${x.storeId}`).get()).data()?.name || `Shop ${x.storeId}`;
+    if (chat) { try { await sendTelegram(TELEGRAM_BOT_TOKEN.value(), chat, buildApprovalNotice({ shop, amountCents: d.amountCents, date: d.date, questions: d.questions.length, warnings: d.warnings })); } catch (e) { console.error('notify failed', e); } }
+  }
+});
+
+// 21:45: tell the approvers how many invoices still wait.
+export const invoiceReminder = onSchedule({ schedule: '45 21 * * *', timeZone: 'Asia/Phnom_Penh', region: REGION, secrets: [TELEGRAM_BOT_TOKEN] }, async () => {
+  const cfg = await invoiceCfg(); if (!cfg.enabled || cfg.totals === false) return; const chat = await alertChat(); if (!chat) return;
+  const stores = (await db.collection('stores').get()).docs.map((d) => ({ ...d.data(), id: Number(d.data().id) })); const rows = [];
+  for (const s of stores) { const n = (await db.collection('incomePending').where('storeId', '==', s.id).where('status', '==', 'pending').get()).size; rows.push({ name: s.name, count: n }); }
+  const text = buildReminder(rows); if (text) await sendTelegram(TELEGRAM_BOT_TOKEN.value(), chat, text);
+});
+
+async function postShopTotals(prefix) {
+  const cfg = await invoiceCfg(); const date = phnomPenhDate(); let sent = 0;
+  for (const [chatId, sid] of Object.entries(cfg.groups || {})) {
+    const storeId = Number(sid); const st = (await db.doc(`stores/${storeId}`).get()).data(); if (!st) continue;
+    const docs = (await db.collection('income').where('storeId', '==', storeId).where('date', '==', date).get()).docs.map((d) => d.data());
+    await sendTelegram(TELEGRAM_BOT_TOKEN.value(), chatId, `${prefix}${buildShopTotal({ shop: st.name, date, count: docs.length, totalCents: docs.reduce((n, x) => n + (x.amountCents || 0), 0) })}`); sent += 1;
+  }
+  return sent;
+}
+// 22:00: each shop's group gets its own total of approved sales for the day.
+export const shopTotals = onSchedule({ schedule: '0 22 * * *', timeZone: 'Asia/Phnom_Penh', region: REGION, secrets: [TELEGRAM_BOT_TOKEN] }, async () => {
+  const cfg = await invoiceCfg(); if (!cfg.enabled || cfg.totals === false) return; await postShopTotals('');
+});
+// Owner presses "Send a test total now" in Settings so managers can check the wording.
+export const invoiceTotalsTest = onCall({ region: REGION, secrets: [TELEGRAM_BOT_TOKEN] }, async (req) => {
+  await requireOwner(req); try { const n = await postShopTotals('Test ✔\n\n'); if (!n) throw new Error('No group is linked to a shop yet.'); } catch (e) { throw new HttpsError('internal', String(e.message || e)); }
   return { ok: true };
 });

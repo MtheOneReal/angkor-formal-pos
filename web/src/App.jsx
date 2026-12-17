@@ -39,6 +39,16 @@ function ShiftKeeper({ storeId }) {
   }, [storeId]);
   return null;
 }
+// How many invoices from the Telegram groups wait for approval (shown as a small count on the Income menu).
+function PendingWatcher({ onCount }) {
+  useEffect(() => {
+    let dead = false; const run = () => api.get('/income-pending/count').then((d) => { if (!dead) onCount(d.count || 0); }).catch(() => {});
+    run(); const iv = setInterval(run, 60000); window.addEventListener('af-pending-changed', run);
+    return () => { dead = true; clearInterval(iv); window.removeEventListener('af-pending-changed', run); };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  return null;
+}
+const Dot = ({ n }) => (n > 0 ? <i className="navbadge">{n > 99 ? '99+' : n}</i> : null);
 function BgSync({ dark }) { useEffect(() => { document.documentElement.classList.toggle('bg-dark', dark); return () => document.documentElement.classList.remove('bg-dark'); }, [dark]); return null; }
 
 function Login({ onDone }) {
@@ -148,7 +158,7 @@ function LockScreen({ onUnlock, onLogout }) {
 
 // Phone menu: 4 main pages + a "More" arrow that opens every page in a sheet.
 const PRIMARY = ['register', 'income', 'expenses', 'inventory', 'jobs', 'sales', 'checklist', 'customers'];
-function BottomNav({ allowed, cur, go, t, lang, logout }) {
+function BottomNav({ allowed, cur, go, t, lang, logout, pendingN }) {
   const [open, setOpen] = useState(false);
   const keys = allowed.map(([k]) => k);
   const main = [...PRIMARY.filter((k) => keys.includes(k)), ...keys.filter((k) => !PRIMARY.includes(k))].slice(0, 4);
@@ -162,14 +172,14 @@ function BottomNav({ allowed, cur, go, t, lang, logout }) {
         <div className="moresheet" role="dialog" aria-label="Menu" onClick={(e) => e.stopPropagation()}>
           <div className="moresheet-grip" />
           <div className="moregrid">
-            {allowed.map(([k, , ic]) => <button key={k} className={cur === k ? 'on' : ''} onClick={() => pick(k)}><span className="ico" style={{ '--h': hue(k) }}><NavIcon k={k} fallback={ic} /></span>{t(k)}</button>)}
+            {allowed.map(([k, , ic]) => <button key={k} className={cur === k ? 'on' : ''} onClick={() => pick(k)}><span className="ico" style={{ '--h': hue(k) }}><NavIcon k={k} fallback={ic} />{k === 'income' && <Dot n={pendingN} />}</span>{t(k)}</button>)}
             <button className={cur === 'account' ? 'on' : ''} onClick={() => pick('account')}><span className="ico" style={{ '--h': 150 }}><NavIcon k="account" /></span>{km ? 'គណនី' : 'Account'}</button>
             <button onClick={() => { setOpen(false); logout(); }}><span className="ico" style={{ '--h': 20 }}><NavIcon k="logout" /></span>{t('logout')}</button>
           </div>
         </div>
       </div>}
       <nav className="bottomnav">
-        {main.map((k) => <button key={k} className={cur === k && !open ? 'on' : ''} onClick={() => pick(k)}><span className="ico" style={{ '--h': hue(k) }}><NavIcon k={k} fallback={icon(k)} /></span>{t(k)}</button>)}
+        {main.map((k) => <button key={k} className={cur === k && !open ? 'on' : ''} onClick={() => pick(k)}><span className="ico" style={{ '--h': hue(k) }}><NavIcon k={k} fallback={icon(k)} />{k === 'income' && <Dot n={pendingN} />}</span>{t(k)}</button>)}
         <button className={open || (!main.includes(cur)) ? 'on' : ''} onClick={() => setOpen(!open)} aria-expanded={open}><span className="ico" style={{ '--h': 260 }}><NavIcon k={open ? 'down' : 'up'} /></span>{open ? (km ? 'បិទ' : 'Close') : (km ? 'ផ្សេងទៀត' : 'More')}</button>
       </nav>
     </>
@@ -183,6 +193,7 @@ export default function App() {
   const [route, setRoute] = useState(location.hash.slice(2) || '');
   const [locked, setLocked] = useState(false);
   const idle = useRef(Date.now());
+  const [pendingN, setPendingN] = useState(0);
 
   const load = useCallback(async () => {
     try { const u = await api.get('/me'); setMe(u); setLang(u.lang || 'en'); setTheme(u.theme || null); } catch { setMe(null); }
@@ -231,7 +242,7 @@ export default function App() {
         <div className="shell" style={{ flex: 1, minHeight: 0 }}>
           <aside className="side">
             <img className="logo" src={`./brand/angkor-formal-logo-${effTheme === 'dark' ? 'gold' : 'bronze'}.svg`} alt="Angkor Formal" role="link" tabIndex={0} title="Register" style={{ cursor: 'pointer' }} onClick={() => go(home)} onKeyDown={(e) => { if (e.key === 'Enter') go(home); }} />
-            {allowed.map(([k, , ic], i) => <button key={k} className={`nav ${cur === k ? 'on' : ''}`} onClick={() => go(k)}><span className="ico" style={{ '--h': pageHue(k, (i * 47 + 210) % 360) }}><NavIcon k={k} fallback={ic} /></span>{t(k)}</button>)}
+            {allowed.map(([k, , ic], i) => <button key={k} className={`nav ${cur === k ? 'on' : ''}`} onClick={() => go(k)}><span className="ico" style={{ '--h': pageHue(k, (i * 47 + 210) % 360) }}><NavIcon k={k} fallback={ic} />{k === 'income' && <Dot n={pendingN} />}</span>{t(k)}</button>)}
             <div style={{ flex: 1 }} />
             <button className={`nav ${cur === 'account' ? 'on' : ''}`} onClick={() => go('account')} style={{ fontSize: 13 }}><span className="ico" style={{ '--h': 150 }}><NavIcon k="account" /></span>{me.name} · {me.role}</button>
             <div className="row" style={{ padding: 8 }}>
@@ -252,10 +263,11 @@ export default function App() {
               <button className="chip" onClick={() => prefs({ theme: effTheme === 'dark' ? 'light' : 'dark' })} aria-label={t('theme')}>{effTheme === 'dark' ? '☀' : '☾'}</button>
             </div>}
             {needShift && <ShiftKeeper storeId={store.id} />}
+            {me.perms.includes('income.approve') && <PendingWatcher onCount={setPendingN} />}
             {store && <ErrorBoundary key={`${cur}-${me.store_id}`}><Screen /></ErrorBoundary>}
           </main>
         </div>
-        <BottomNav allowed={allowed} cur={cur} go={go} t={t} lang={lang} logout={logout} />
+        <BottomNav allowed={allowed} cur={cur} go={go} t={t} lang={lang} logout={logout} pendingN={pendingN} />
         {locked && <LockScreen onUnlock={() => { idle.current = Date.now(); setLocked(false); }} onLogout={logout} />}
       </div>
     </Ctx.Provider>

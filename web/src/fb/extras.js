@@ -132,13 +132,13 @@ export function createExtras(B) {
   }
   async function incomeAdd(b) {
     need('income.add'); const storeId = assertStore(b.store_id); const date = dateOk(b.date); if (!date) throw bad('BAD_INPUT', 'Choose a date.');
-    const receiptNo = txt(b.receipt_no, 40).trim().toUpperCase(); if (!receiptNo) throw bad('BAD_INPUT', 'Enter the receipt number.');
+    const receiptNo = txt(b.receipt_no, 40).trim().toUpperCase(); // optional: paper receipt numbers are not reliable, so nothing depends on it
     const currency = b.currency === 'KHR' ? 'KHR' : 'USD'; const amount = Number(b.amount);
     if (!(amount > 0)) throw bad('BAD_INPUT', 'Enter an amount more than zero.');
     const rate = await B.currentRate(); const cents = currency === 'USD' ? Math.round(amount * 100) : khrToUsdCents(Math.round(amount), rate);
     if (!(cents > 0)) throw bad('BAD_INPUT', 'That amount is too small.');
-    const dup = await list('income', where('storeId', '==', storeId), where('receiptNo', '==', receiptNo));
-    if (dup.length) throw bad('DUPLICATE', `Receipt ${receiptNo} is already entered (${dup[0].date}).`);
+    // Soft warning only: same shop, same day, same amount. The person can still add it.
+    if (!b.confirm) { const same = await list('income', where('storeId', '==', storeId), where('date', '==', date)); const hit = same.find((x) => x.amountCents === cents); if (hit) return { needs_confirm: true, similar: { date: hit.date, amount_cents: hit.amountCents, by: hit.createdByName || '' } }; }
     const photo = typeof b.photo === 'string' && b.photo.startsWith('data:image/') ? b.photo : null;
     if (photo && photo.length > 260000) throw bad('PHOTO_TOO_BIG', 'The photo is too large. Try a smaller picture.');
     const wb = writeBatch(db); const r = doc(collection(db, 'income'));
@@ -149,12 +149,58 @@ export function createExtras(B) {
   }
   async function incomePhoto(id) {
     need('income.add'); const e = await read('income', id); if (!e) throw notFound('Entry not found.'); assertStore(e.storeId);
-    const p = await read('incomePhotos', id); if (!p) throw notFound('No photo for this entry.'); return { photo: p.photo };
+    const p = await read('incomePhotos', id); if (!p) throw notFound('No photo for this entry.'); return { photo: p.photo, photo2: p.photo2 || null };
   }
   async function incomeDelete(id) {
     need('expenses.manage'); const e = await read('income', id); if (!e) throw notFound('Entry not found.'); assertStore(e.storeId);
     const wb = writeBatch(db); wb.delete(ref('income', id)); if (e.hasPhoto) wb.delete(ref('incomePhotos', id)); auditIn(wb, e.storeId, 'income.delete', 'income', id, { receiptNo: e.receiptNo, cents: e.amountCents, date: e.date });
     await wb.commit().catch(wrap('Could not delete')); return { ok: true };
+  }
+
+  // ---------- invoices that came in from the shop Telegram groups: wait here until a manager or owner approves ----------
+  const pendView = (e) => ({ id: e.id, store_id: e.storeId, date: e.date, amount_cents: e.amountCents || 0, total_cents: e.totalCents || 0, paid_cents: e.paidCents || 0, transfer_cents: e.transferCents || 0, note: e.note || '', receipt_no_read: e.receiptNoRead || '', questions: e.questions || [], warnings: e.warnings || [], photo_count: e.photoCount || 0, msg_date: e.msgDate || '', created_ts: e.createdTs });
+  async function pendingScope(sel) { if (String(sel) === 'all') return (can('dashboard.all_stores') ? (await B.loadStores()).filter((s) => s.active !== false).map((s) => s.id) : S().stores); return [assertStore(sel)]; }
+  async function pendingList(q) {
+    need('income.approve'); const ids = await pendingScope(q.store_id || S().storeId); const rows = [];
+    for (const id of ids) rows.push(...(await list('incomePending', where('storeId', '==', id), where('status', '==', 'pending'))));
+    rows.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.createdTs - b.createdTs));
+    return { rows: rows.map(pendView) };
+  }
+  async function pendingCount() {
+    if (!can('income.approve')) return { count: 0 };
+    let n = 0; for (const id of await pendingScope('all')) n += (await list('incomePending', where('storeId', '==', id), where('status', '==', 'pending'))).length;
+    return { count: n };
+  }
+  async function pendingPhotos(id) {
+    need('income.approve'); const e = await read('incomePending', id); if (!e) throw notFound('Not found.'); assertStore(e.storeId);
+    const p = await read('incomePendingPhotos', id); return { photos: (p && p.photos) || [] };
+  }
+  async function pendingApprove(id, b) {
+    need('income.approve'); const e = await read('incomePending', id); if (!e || e.status !== 'pending') throw notFound('This invoice was already handled.'); const storeId = assertStore(e.storeId);
+    const date = dateOk(b.date) || e.date; if (!date) throw bad('BAD_INPUT', 'Choose a date.');
+    const amount = Number(b.amount); if (!(amount > 0)) throw bad('BAD_INPUT', 'Enter an amount more than zero.');
+    const cents = Math.round(amount * 100); const rate = await B.currentRate(); const p = await read('incomePendingPhotos', id); const photos = (p && p.photos) || [];
+    const wb = writeBatch(db); const r = doc(collection(db, 'income'));
+    if (photos.length) wb.set(ref('incomePhotos', r.id), { storeId, photo: photos[0], ...(photos[1] ? { photo2: photos[1] } : {}) });
+    wb.set(r, { hasPhoto: photos.length > 0, storeId, date, month: date.slice(0, 7), receiptNo: '', payMethod: 'bank', amountCents: cents, inputCurrency: 'USD', inputAmount: Math.round(amount * 100) / 100, rate, note: txt(b.note ?? e.note, 200), createdBy: S().uid, createdByName: S().user.name, createdTs: now(), source: 'telegram', pendingId: id });
+    wb.update(ref('incomePending', id), { status: 'approved', approvedBy: S().uid, approvedTs: now(), incomeId: r.id });
+    if (p) wb.delete(ref('incomePendingPhotos', id));
+    auditIn(wb, storeId, 'income.approve', 'income', r.id, { cents, date, pendingId: id }); await wb.commit().catch(wrap('Could not approve'));
+    return { id: r.id };
+  }
+  async function pendingReject(id) {
+    need('income.approve'); const e = await read('incomePending', id); if (!e || e.status !== 'pending') throw notFound('This invoice was already handled.'); const storeId = assertStore(e.storeId);
+    const wb = writeBatch(db); wb.update(ref('incomePending', id), { status: 'rejected', rejectedBy: S().uid, rejectedTs: now() }); wb.delete(ref('incomePendingPhotos', id));
+    auditIn(wb, storeId, 'income.reject', 'income_pending', id, {}); await wb.commit().catch(wrap('Could not reject')); return { ok: true };
+  }
+  // Owner settings for the Telegram invoice reader: which group belongs to which shop, and which AI reads the photos.
+  async function invoiceSettingsGet() {
+    need('settings.manage'); const x = (await read('settings', 'invoice')) || {}; const seen = await list('telegramGroups');
+    return { enabled: !!x.enabled, totals: x.totals !== false, provider: x.provider === 'claude' ? 'claude' : 'gemini', groups: x.groups || {}, seen: seen.sort((a, b) => b.ts - a.ts).map((g) => ({ chat_id: g.id, title: g.title || '', ts: g.ts })) };
+  }
+  async function invoiceSettingsSave(b) {
+    need('settings.manage'); const groups = {}; for (const [k, v] of Object.entries(b.groups || {})) if (/^-?\d{5,20}$/.test(k) && Number.isInteger(Number(v)) && Number(v) > 0) groups[k] = Number(v);
+    await setDoc(ref('settings', 'invoice'), { enabled: !!b.enabled, totals: b.totals !== false, provider: b.provider === 'claude' ? 'claude' : 'gemini', groups, ts: now(), setBy: S().uid }); await audit(null, 'invoice.settings', 'settings', 'invoice', { groups: Object.keys(groups).length }); return { ok: true };
   }
 
   // ---------- attendance ----------
@@ -392,6 +438,13 @@ export function createExtras(B) {
     if (method === 'POST' && path === '/expense-settings') return expenseSettings(b);
     if (method === 'GET' && (m = path.match(/^\/expenses\/([^/]+)\/photo$/))) return expensePhoto(m[1]);
     if (method === 'POST' && path === '/expenses') return expenseAdd(b);
+    if (method === 'GET' && path === '/income-pending') return pendingList(q);
+    if (method === 'GET' && path === '/income-pending/count') return pendingCount();
+    if (method === 'GET' && (m = path.match(/^\/income-pending\/([^/]+)\/photos$/))) return pendingPhotos(m[1]);
+    if (method === 'POST' && (m = path.match(/^\/income-pending\/([^/]+)\/approve$/))) return pendingApprove(m[1], b);
+    if (method === 'POST' && (m = path.match(/^\/income-pending\/([^/]+)\/reject$/))) return pendingReject(m[1]);
+    if (method === 'GET' && path === '/invoice-settings') return invoiceSettingsGet();
+    if (method === 'POST' && path === '/invoice-settings') return invoiceSettingsSave(b);
     if (method === 'GET' && path === '/income') return incomeList(q);
     if (method === 'POST' && path === '/income') return incomeAdd(b);
     if (method === 'GET' && (m = path.match(/^\/income\/([^/]+)\/photo$/))) return incomePhoto(m[1]);

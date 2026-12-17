@@ -19,9 +19,9 @@ export default function Settings() {
     <div>
       <h1>{t('settings')}</h1>
       <div className="tabs" style={{ margin: '12px 0' }}>
-        {[['stores', 'Stores & rules'], ['users', 'Staff'], ['rate', 'Exchange rate'], ['categories', 'Expense categories'], ['audit', 'Activity log'], ...(owner ? [['telegram', 'Telegram'], ['checklist', 'Daily checklist']] : []), ...(sup ? [['backup', 'Recovery & backup'], ['reset', 'Test reset']] : [])].map(([k, l], i) => <button key={k} className={`chip tab ${tab === k ? 'on' : ''}`} onClick={() => setTab(k)}><MiniIcon k={{ stores: 'store', users: 'customers', rate: 'transfers', categories: 'tag', audit: 'history', telegram: 'telegram', checklist: 'checklist', backup: 'backup', reset: 'test' }[k]} h={(i * 47 + 210) % 360} />{l}</button>)}
+        {[['stores', 'Stores & rules'], ['users', 'Staff'], ['rate', 'Exchange rate'], ['categories', 'Expense categories'], ['audit', 'Activity log'], ...(owner ? [['telegram', 'Telegram'], ['invoices', 'Telegram invoices'], ['checklist', 'Daily checklist']] : []), ...(sup ? [['backup', 'Recovery & backup'], ['reset', 'Test reset']] : [])].map(([k, l], i) => <button key={k} className={`chip tab ${tab === k ? 'on' : ''}`} onClick={() => setTab(k)}><MiniIcon k={{ stores: 'store', users: 'customers', rate: 'transfers', categories: 'tag', audit: 'history', telegram: 'telegram', invoices: 'income', checklist: 'checklist', backup: 'backup', reset: 'test' }[k]} h={(i * 47 + 210) % 360} />{l}</button>)}
       </div>
-      {tab === 'stores' && owner && <Stores />}{tab === 'users' && <Users />}{tab === 'rate' && <Rate />}{tab === 'categories' && owner && <Categories />}{tab === 'audit' && <Audit />}{tab === 'telegram' && owner && <Telegram />}{tab === 'checklist' && owner && <ChecklistSettings />}{tab === 'backup' && sup && <Backup />}{tab === 'reset' && sup && <TestReset />}
+      {tab === 'stores' && owner && <Stores />}{tab === 'users' && <Users />}{tab === 'rate' && <Rate />}{tab === 'categories' && owner && <Categories />}{tab === 'audit' && <Audit />}{tab === 'telegram' && owner && <Telegram />}{tab === 'invoices' && owner && <InvoiceSettings />}{tab === 'checklist' && owner && <ChecklistSettings />}{tab === 'backup' && sup && <Backup />}{tab === 'reset' && sup && <TestReset />}
     </div>
   );
 }
@@ -262,6 +262,37 @@ function Telegram() {
       <label>Telegram chat ID</label><input inputMode="numeric" value={f.chat_id} onChange={(e) => setF({ ...f, chat_id: e.target.value })} placeholder="e.g. 123456789 or -1001234567890" />
       {err && <div className="error">{err}</div>}{msg && <div className="muted small" style={{ marginTop: 8 }}>{msg}</div>}
       <div className="row" style={{ marginTop: 12 }}><button className="btn primary" disabled={busy} onClick={save}>Save</button><button className="btn" disabled={busy} onClick={test}>Send a test now</button></div>
+    </div>
+  );
+}
+
+
+// Which Telegram group belongs to which shop, which AI reads the invoice photos, and the 10 PM totals.
+function InvoiceSettings() {
+  const { me } = useApp(); const [f, setF] = useState(null); const [msg, setMsg] = useState(''); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
+  const shops = me.stores.filter((s) => s.kind !== 'warehouse');
+  const load = () => api.get('/invoice-settings').then(setF).catch((e) => setErr(e.message));
+  useEffect(() => { load(); }, []);
+  if (!f) return err ? <div className="error">{err}</div> : null;
+  const link = (chat, v) => { const g = { ...f.groups }; if (v) g[chat] = Number(v); else delete g[chat]; setF({ ...f, groups: g }); };
+  const save = async () => { setErr(''); setMsg(''); setBusy(true); try { await api.post('/invoice-settings', f); setMsg('Saved.'); return true; } catch (e) { setErr(e.message); return false; } finally { setBusy(false); } };
+  const test = async () => { if (!(await save())) return; setBusy(true); try { await api.post('/invoice-settings/test'); setMsg('Test totals sent to the linked groups. Check Telegram.'); } catch (e) { setErr(e.message); } finally { setBusy(false); } };
+  const known = new Set(f.seen.map((g) => g.chat_id)); const extra = Object.keys(f.groups).filter((k) => !known.has(k));
+  const rows = [...f.seen.map((g) => ({ id: g.chat_id, title: g.title })), ...extra.map((k) => ({ id: k, title: k }))];
+  return (
+    <div className="card" style={{ maxWidth: 680 }}>
+      <h3>Invoices from the shop Telegram groups</h3>
+      <p className="muted small">The bot reads invoice photos posted in each shop’s group. Each one waits on the Income page (“Waiting for approval”) until a manager or owner approves it. At 9:45 PM approvers are reminded, and at 10:00 PM each group gets its own shop’s total of approved sales.</p>
+      <label style={{ display: 'flex', gap: 10, alignItems: 'center', textTransform: 'none', fontSize: 15, color: 'var(--text)' }}><input type="checkbox" checked={f.enabled} onChange={(e) => setF({ ...f, enabled: e.target.checked })} style={{ width: 22, height: 22 }} />Read invoices from the groups</label>
+      <label style={{ display: 'flex', gap: 10, alignItems: 'center', textTransform: 'none', fontSize: 15, color: 'var(--text)' }}><input type="checkbox" checked={f.totals} onChange={(e) => setF({ ...f, totals: e.target.checked })} style={{ width: 22, height: 22 }} />Send reminder and 10 PM shop totals</label>
+      <label>Which AI reads the photos</label>
+      <Choice value={f.provider} onChange={(v) => setF({ ...f, provider: String(v) })} label="AI" options={[{ value: 'gemini', label: 'Gemini (Google)' }, { value: 'claude', label: 'Claude' }]} />
+      <label>Telegram groups the bot can see</label>
+      {!rows.length && <p className="muted small">None yet. Add the bot to each shop group and post any message there, then come back and press Refresh.</p>}
+      {rows.map((g) => <div key={g.id} style={{ marginBottom: 12 }}><b>{g.title || g.id}</b> <span className="muted small">{g.id}</span>
+        <Choice small value={f.groups[g.id] ? String(f.groups[g.id]) : ''} onChange={(v) => link(g.id, String(v))} label="Shop" options={[{ value: '', label: 'Not linked' }, ...shops.map((s) => ({ value: String(s.id), label: s.name }))]} /></div>)}
+      {err && <div className="error">{err}</div>}{msg && <div className="muted small" style={{ marginTop: 8 }}>{msg}</div>}
+      <div className="row" style={{ marginTop: 12 }}><button className="btn primary" disabled={busy} onClick={save}>Save</button><button className="btn" disabled={busy} onClick={load}>Refresh</button><button className="btn" disabled={busy} onClick={test}>Save and send a test total now</button></div>
     </div>
   );
 }
