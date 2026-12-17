@@ -540,3 +540,12 @@ body { min-height:100vh; min-height:100dvh; }
 /* ---- expenses: quick period buttons ---- */
 .xp-ranges { margin:6px 0 12px; display:flex; flex-direction:column; gap:8px; }
 .xp-custom { align-items:center; gap:8px; flex-wrap:wrap; } .xp-custom input[type=date] { width:auto; }
+
+/* ---- period filter: a quiet segmented bar, clearly different from the big shop buttons ---- */
+.xp-seg { display:flex; align-items:center; gap:6px; align-self:flex-start; max-width:100%; padding:4px 6px 4px 12px; border-radius:999px; background:color-mix(in srgb, var(--text) 7%, transparent); }
+.xp-segico { flex:none; opacity:.55; }
+.xp-seg .choice { flex-wrap:nowrap; overflow-x:auto; gap:2px; scrollbar-width:none; } .xp-seg .choice::-webkit-scrollbar { display:none; }
+.xp-seg .choice .chip { flex:none; min-height:32px; padding:4px 12px; font-size:13px; font-weight:500; background:transparent !important; border:1px solid transparent !important; box-shadow:none !important; color:var(--muted, #7a6a58); }
+.xp-seg .choice .chip:hover { background:color-mix(in srgb, var(--text) 8%, transparent) !important; }
+.xp-seg .choice .chip.on { background:#fff !important; color:var(--text); font-weight:600; box-shadow:0 1px 3px rgba(0,0,0,.2) !important; }
+.theme-dark .xp-seg .choice .chip.on { background:#3a3128 !important; }

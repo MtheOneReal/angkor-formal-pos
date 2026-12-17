@@ -75,7 +75,7 @@ export default function Expenses() {
         <Choice value={store} onChange={(v) => setStore(String(v))} label="Shop" options={[...(canAll ? [{ value: 'all', label: t('all_stores') }] : []), ...me.stores.filter((s) => s.kind !== 'warehouse').map((s) => ({ value: s.id, label: s.name }))]} />
       </div>
       <div className="xp-ranges">
-        <Choice small value={rkey} onChange={(v) => { const k = String(v); if (k === 'month' && rkey !== 'month') setMonth(todayISO().slice(0, 7)); setRkey(k); }} label="Period" options={RANGES.map(([k, en, kh]) => ({ value: k, label: km ? kh : en }))} />
+        <div className="xp-seg"><svg className="xp-segico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3" /><path d="M3.5 10h17M8 3v4M16 3v4" /></svg><Choice small value={rkey} onChange={(v) => { const k = String(v); if (k === 'month' && rkey !== 'month') setMonth(todayISO().slice(0, 7)); setRkey(k); }} label="Period" options={RANGES.map(([k, en, kh]) => ({ value: k, label: km ? kh : en }))} /></div>
         {rkey === 'custom' && <div className="row xp-custom"><span className="muted small">{L('From', 'ពី')}</span><input type="date" value={custom.from} max={custom.to} onChange={(e) => setCustom({ ...custom, from: e.target.value })} aria-label="From" /><span className="muted small">{L('To', 'ដល់')}</span><input type="date" value={custom.to} min={custom.from} onChange={(e) => setCustom({ ...custom, to: e.target.value })} aria-label="To" /></div>}
       </div>
 
