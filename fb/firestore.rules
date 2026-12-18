@@ -257,7 +257,7 @@ service cloud.firestore {
       allow read: if active() && isLead() && (resource == null || inStore(resource.data.storeId));
       allow create: if leadOf(request.resource.data.storeId);
       allow delete: if leadOf(resource.data.storeId);
-      allow update: if false;
+      allow update: if leadOf(resource.data.storeId) && request.resource.data.storeId == resource.data.storeId;
     }
 
     // ---------- income: one entry per paper receipt. Anyone in the shop adds; managers and owners remove a mistake ----------
@@ -272,7 +272,7 @@ service cloud.firestore {
       allow read: if active() && !isPartner() && inStore(resource.data.storeId);
       allow create: if active() && !isPartner() && inStore(request.resource.data.storeId);
       allow delete: if leadOf(resource.data.storeId);
-      allow update: if false;
+      allow update: if leadOf(resource.data.storeId) && request.resource.data.storeId == resource.data.storeId;
     }
 
     // ---------- invoices read from the shop Telegram groups. Only the server writes them; managers and owners of that shop approve or reject ----------

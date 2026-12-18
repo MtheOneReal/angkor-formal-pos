@@ -4,6 +4,7 @@ import EditRecord from './EditRecord.jsx';
 import { FEATURES } from '../features.js';
 import { useApp, useT, useToast, Choice, NavIcon, MoneyInput, shortDate } from '../ui.jsx';
 import { usd, todayISO } from '../format.js';
+import { shrinkAll, MAX_PHOTOS } from './photos.js';
 import { Donut, RANGES, rangeOf, addDays } from './Expenses.jsx';
 
 // One entry per paper receipt. Same look as Expenses so people already know it.
@@ -71,10 +72,10 @@ export default function Income() {
   const [store, setStore] = useState(String(me.store_id)); const [month, setMonth] = useState(todayISO().slice(0, 7));
   const [data, setData] = useState(null); const [err, setErr] = useState(''); const [view, setView] = useState(null); const [similar, setSimilar] = useState(null);
   const [rkey, setRkey] = useState('month'); const [custom, setCustom] = useState({ from: addDays(todayISO(), -6), to: todayISO() }); const rng = rangeOf(rkey, month, custom);
-  const [openRow, setOpenRow] = useState(null); const [editId, setEditId] = useState(null); const [ebusy, setEbusy] = useState(false); const [f, setF] = useState({ date: todayISO(), receipt_no: '', method: 'cash', amount: '', currency: 'USD', note: '', photo: null });
+  const [openRow, setOpenRow] = useState(null); const [editId, setEditId] = useState(null); const [ebusy, setEbusy] = useState(false); const [f, setF] = useState({ date: todayISO(), receipt_no: '', method: 'cash', amount: '', currency: 'USD', note: '', photos: [] });
   const upRef = useRef(null); const camRef = useRef(null);
   const canApprove = me.perms.includes('income.approve'); const canAll = me.perms.includes('dashboard.all_stores'); const canDel = me.perms.includes('expenses.manage');
-  const pick = (file) => { if (!file) return; const r = new FileReader(); r.onload = () => { const img = new Image(); img.onload = () => { const k = Math.min(1, 1100 / Math.max(img.width, img.height)); const c = document.createElement('canvas'); c.width = img.width * k; c.height = img.height * k; c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); setF((x) => ({ ...x, photo: c.toDataURL('image/jpeg', 0.6) })); }; img.src = r.result; }; r.readAsDataURL(file); };
+  const addFiles = async (files) => { const arr = await shrinkAll(files); if (arr.length) setF((x) => ({ ...x, photos: [...x.photos, ...arr].slice(0, MAX_PHOTOS) })); };
   const load = () => api.get(`/income${qs(rkey === 'month' ? { store_id: store, month } : { store_id: store, from: rng.from, to: rng.to })}`).then(setData).catch((e) => setErr(e.message));
   useEffect(() => { if (rkey === 'custom' && !(rng.from && rng.to && rng.from <= rng.to)) return; load(); }, [store, month, rkey, rng.from, rng.to]); // eslint-disable-line react-hooks/exhaustive-deps
   const add = async (e, confirm = false) => {
@@ -82,12 +83,12 @@ export default function Income() {
     try {
       const r = await api.post('/income', { ...f, confirm, store_id: store === 'all' ? me.store_id : Number(store) });
       if (r.needs_confirm) { setSimilar(r.similar); return; }
-      setSimilar(null); setF({ ...f, receipt_no: '', amount: '', note: '', photo: null }); show(L('Saved', 'បានរក្សាទុក')); load();
+      setSimilar(null); setF({ ...f, receipt_no: '', amount: '', note: '', photos: [] }); show(L('Saved', 'បានរក្សាទុក')); load();
     } catch (x) { setErr(x.message); }
   };
   const saveEdit = async (r, patch) => { setEbusy(true); setErr(''); try { await api.post(`/income/${r.id}/edit`, patch); setEditId(null); load(); show(L('Saved', 'បានរក្សាទុក')); } catch (x) { setErr(x.message); } setEbusy(false); };
   const del = async (r) => { if (!window.confirm(`Delete ${r.receipt_no || L('this sale', 'ការលក់នេះ')} (${usd(r.amount_cents)})?`)) return; try { await api.post(`/income/${r.id}/delete`); load(); } catch (x) { setErr(x.message); } };
-  const showPhoto = async (r) => { try { const d = await api.get(`/income/${r.id}/photo`); setView([d.photo, d.photo2].filter(Boolean)); } catch (x) { setErr(x.message); } };
+  const showPhoto = async (r) => { try { const d = await api.get(`/income/${r.id}/photo`); setView([d.photo, d.photo2, d.photo3].filter(Boolean)); } catch (x) { setErr(x.message); } };
 
   const total = data?.total_cents || 0; const rows = data?.rows || [];
   const today = rows.filter((r) => r.date === todayISO()).reduce((a, r) => a + r.amount_cents, 0);
@@ -169,16 +170,16 @@ export default function Income() {
             <Choice small value={f.method} onChange={(v) => setF({ ...f, method: String(v) })} label="Paid with" options={['bank', 'cash', 'card'].map((k) => ({ value: k, label: mName(k) }))} />
           </div>
           <div className="xp-two"><input placeholder={L('Note, e.g. customer name (optional)', 'កំណត់ចំណាំ ឧ. ឈ្មោះអតិថិជន (ជាជម្រើស)')} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></div>
-          {f.photo && <div className="xp-thumb"><img src={f.photo} alt="Receipt" /><span className="muted small">{L('Receipt photo added', 'បានភ្ជាប់រូបវិក្កយបត្រ')}</span><button type="button" className="xp-ibtn" aria-label="Remove photo" onClick={() => setF({ ...f, photo: null })}><NavIcon k="x" /></button></div>}
+          {f.photos.length > 0 && <div className="xp-thumbs" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>{f.photos.map((p, i) => <div key={i} className="xp-thumb"><img src={p} alt="Receipt" /><button type="button" className="xp-ibtn" aria-label="Remove photo" onClick={() => setF({ ...f, photos: f.photos.filter((_, j) => j !== i) })}><NavIcon k="x" /></button></div>)}<span className="muted small">{f.photos.length} {L('photo(s) added', 'រូបបានភ្ជាប់')}</span></div>}
           {store === 'all' && <p className="muted small">New entries are added to your current store ({me.stores.find((s) => s.id === me.store_id)?.name}).</p>}
           {similar && <div className="xp-warn"><b>{L('Looks like one already added', 'ហាក់ដូចជាបានបន្ថែមរួចហើយ')}</b><div className="small">{similar.date} · {usd(similar.amount_cents)}{similar.by ? ` · ${similar.by}` : ''}</div><div className="row" style={{ marginTop: 8 }}><button type="button" className="btn" onClick={() => add(null, true)}>{L('Add anyway', 'បន្ថែមដដែល')}</button><button type="button" className="btn" onClick={() => setSimilar(null)}>{L('Cancel', 'បោះបង់')}</button></div></div>}
           {err && <div className="error">{err}</div>}
           <div className="xp-savebar">
             <div className="xp-inv">
-              <button type="button" className="xp-up" onClick={() => upRef.current && upRef.current.click()}><span className="ico" style={{ '--h': 200 }}><NavIcon k="upload" /></span>{f.photo ? L('Change receipt', 'ប្តូរវិក្កយបត្រ') : L('Upload receipt', 'ផ្ទុកឡើងវិក្កយបត្រ')}</button>
+              <button type="button" className="xp-up" onClick={() => upRef.current && upRef.current.click()}><span className="ico" style={{ '--h': 200 }}><NavIcon k="upload" /></span>{f.photos.length ? L('Add more photos', 'បន្ថែមរូបទៀត') : L('Upload photos (receipt + bank)', 'ផ្ទុករូប (វិក្កយបត្រ + ធនាគារ)')}</button>
               <button type="button" className="xp-up" onClick={() => camRef.current && camRef.current.click()}><span className="ico" style={{ '--h': 150 }}><NavIcon k="camera" /></span>{L('Take photo', 'ថតរូប')}</button>
-              <input ref={upRef} type="file" accept="image/*" style={{ display: 'none' }} onChange={(e) => { pick(e.target.files[0]); e.target.value = ''; }} />
-              <input ref={camRef} type="file" accept="image/*" capture="environment" style={{ display: 'none' }} onChange={(e) => { pick(e.target.files[0]); e.target.value = ''; }} />
+              <input ref={upRef} type="file" accept="image/*" multiple style={{ display: 'none' }} onChange={(e) => { addFiles(e.target.files); e.target.value = ''; }} />
+              <input ref={camRef} type="file" accept="image/*" capture="environment" style={{ display: 'none' }} onChange={(e) => { addFiles(e.target.files); e.target.value = ''; }} />
             </div>
             <button className="btn primary xp-save">{L('Save income', 'រក្សាទុកចំណូល')}</button>
           </div>

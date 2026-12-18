@@ -91,7 +91,7 @@ export function createExtras(B) {
   }
   async function expensePhoto(id) {
     need('expenses.manage'); const e = await read('expenses', id); if (!e) throw notFound('Expense not found.'); assertStore(e.storeId);
-    const p = await read('expensePhotos', id); if (!p) throw notFound('No photo for this expense.'); return { photo: p.photo };
+    const p = await read('expensePhotos', id); if (!p) throw notFound('No photo for this expense.'); return { photo: p.photo, photo2: p.photo2 || null, photo3: p.photo3 || null };
   }
   async function expensesList(q) {
     need('expenses.manage'); const ids = await storesInScope(q.store_id || S().storeId); const month = monthOk(q.month);
@@ -102,6 +102,9 @@ export function createExtras(B) {
     const byCat = {}; let total = 0; for (const r of rows) { byCat[r.category] = (byCat[r.category] || 0) + r.amountCents; total += r.amountCents; }
     return { month, from, to, photo_required_cents: await photoThreshold(), total_cents: total, by_category: Object.entries(byCat).map(([category, cents]) => ({ category, cents })).sort((a, b) => b.cents - a.cents), rows: rows.map(expView) };
   }
+  const readPhotos = (b) => { const arr = (Array.isArray(b.photos) ? b.photos : b.photo ? [b.photo] : []).filter((p) => typeof p === 'string' && p.startsWith('data:image/')).slice(0, 3); for (const p of arr) if (p.length > 230000) throw bad('PHOTO_TOO_BIG', 'A photo is too large. Try a smaller picture.'); return arr; };
+  const photoDoc = (storeId, arr) => ({ storeId, photo: arr[0], ...(arr[1] ? { photo2: arr[1] } : {}), ...(arr[2] ? { photo3: arr[2] } : {}) });
+  const photoList = (p) => [p.photo, p.photo2, p.photo3].filter(Boolean);
   async function expenseAdd(b) {
     need('expenses.manage'); const storeId = assertStore(b.store_id); const date = dateOk(b.date); if (!date) throw bad('BAD_INPUT', 'Choose a date.');
     const category = txt(b.category, 40).trim(); if (!category) throw bad('BAD_INPUT', 'Choose a category.');
@@ -109,11 +112,10 @@ export function createExtras(B) {
     if (!(amount > 0)) throw bad('BAD_INPUT', 'Enter an amount more than zero.');
     const rate = await B.currentRate(); const cents = currency === 'USD' ? Math.round(amount * 100) : khrToUsdCents(Math.round(amount), rate);
     if (!(cents > 0)) throw bad('BAD_INPUT', 'That amount is too small.');
-    const photo = typeof b.photo === 'string' && b.photo.startsWith('data:image/') ? b.photo : null;
-    if (photo && photo.length > 260000) throw bad('PHOTO_TOO_BIG', 'The photo is too large. Try a smaller picture.');
+    const photos = readPhotos(b); const photo = photos[0] || null;
     const need$ = await photoThreshold(); if (ENFORCE_EXPENSE_PHOTO && need$ > 0 && cents >= need$ && !photo) throw bad('PHOTO_REQUIRED', `Expenses of $${(need$ / 100).toFixed(2)} or more need a photo of the receipt or invoice.`);
     const wb = writeBatch(db); const r = doc(collection(db, 'expenses'));
-    if (photo) wb.set(ref('expensePhotos', r.id), { storeId, photo });
+    if (photo) wb.set(ref('expensePhotos', r.id), photoDoc(storeId, photos));
     wb.set(r, { hasPhoto: !!photo, storeId, date, month: date.slice(0, 7), category, subCategory: txt(b.sub, 40).trim(), payMethod: ['bank', 'cash', 'card'].includes(b.method) ? b.method : '', paidBy: txt(b.paid_by, 60).trim(), amountCents: cents, inputCurrency: currency, inputAmount: currency === 'USD' ? Math.round(amount * 100) / 100 : Math.round(amount), rate, note: txt(b.note, 200), createdBy: S().uid, createdByName: S().user.name, createdTs: now() });
     auditIn(wb, storeId, 'expense.add', 'expense', r.id, { category, cents, date }); await wb.commit().catch(wrap('Could not save the expense'));
     return { id: r.id };
@@ -278,17 +280,16 @@ export function createExtras(B) {
     if (!(cents > 0)) throw bad('BAD_INPUT', 'That amount is too small.');
     // Soft warning only: same shop, same day, same amount. The person can still add it.
     if (!b.confirm) { const same = await list('income', where('storeId', '==', storeId), where('date', '==', date)); const hit = same.find((x) => x.amountCents === cents); if (hit) return { needs_confirm: true, similar: { date: hit.date, amount_cents: hit.amountCents, by: hit.createdByName || '' } }; }
-    const photo = typeof b.photo === 'string' && b.photo.startsWith('data:image/') ? b.photo : null;
-    if (photo && photo.length > 260000) throw bad('PHOTO_TOO_BIG', 'The photo is too large. Try a smaller picture.');
+    const photos = readPhotos(b); const photo = photos[0] || null;
     const wb = writeBatch(db); const r = doc(collection(db, 'income'));
-    if (photo) wb.set(ref('incomePhotos', r.id), { storeId, photo });
+    if (photo) wb.set(ref('incomePhotos', r.id), photoDoc(storeId, photos));
     wb.set(r, { hasPhoto: !!photo, storeId, date, month: date.slice(0, 7), receiptNo, payMethod: ['bank', 'cash', 'card'].includes(b.method) ? b.method : '', amountCents: cents, inputCurrency: currency, inputAmount: currency === 'USD' ? Math.round(amount * 100) / 100 : Math.round(amount), rate, note: txt(b.note, 200), createdBy: S().uid, createdByName: S().user.name, createdTs: now() });
     auditIn(wb, storeId, 'income.add', 'income', r.id, { receiptNo, cents, date }); await wb.commit().catch(wrap('Could not save the income'));
     return { id: r.id };
   }
   async function incomePhoto(id) {
     need('income.add'); const e = await read('income', id); if (!e) throw notFound('Entry not found.'); assertStore(e.storeId);
-    const p = await read('incomePhotos', id); if (!p) throw notFound('No photo for this entry.'); return { photo: p.photo, photo2: p.photo2 || null };
+    const p = await read('incomePhotos', id); if (!p) throw notFound('No photo for this entry.'); return { photo: p.photo, photo2: p.photo2 || null, photo3: p.photo3 || null };
   }
   // Edit an existing expense or income entry. Managers/owners only (same as delete). The server-written change log records who changed what, with the old and new values.
   async function moneyPatch(e, b) {
@@ -310,14 +311,19 @@ export function createExtras(B) {
     if (b.category !== undefined) { const c = txt(b.category, 40).trim(); if (!c) throw bad('BAD_INPUT', 'Choose a category.'); up.category = c; }
     if (b.sub !== undefined) up.subCategory = txt(b.sub, 40).trim();
     if (b.paid_by !== undefined) up.paidBy = txt(b.paid_by, 60).trim();
+    const add = readPhotos({ photos: b.add_photos }); let merged = null;
+    if (add.length) { const old = await read('expensePhotos', id); merged = [...(old ? photoList(old) : []), ...add].slice(0, 3); up.hasPhoto = true; }
     if (!Object.keys(up).length) return { ok: true };
-    const wb = writeBatch(db); wb.update(ref('expenses', id), up); auditIn(wb, e.storeId, 'expense.edit', 'expense', id, { category: up.category || e.category, cents: up.amountCents ?? e.amountCents, date: up.date || e.date });
+    const wb = writeBatch(db); wb.update(ref('expenses', id), up); if (merged) wb.set(ref('expensePhotos', id), photoDoc(e.storeId, merged)); auditIn(wb, e.storeId, 'expense.edit', 'expense', id, { category: up.category || e.category, cents: up.amountCents ?? e.amountCents, date: up.date || e.date });
     await wb.commit().catch(wrap('Could not save the change')); return { ok: true };
   }
   async function incomeUpdate(id, b) {
     need('expenses.manage'); const e = await read('income', id); if (!e) throw notFound('Entry not found.'); assertStore(e.storeId);
-    const up = await moneyPatch(e, b); if (!Object.keys(up).length) return { ok: true };
-    const wb = writeBatch(db); wb.update(ref('income', id), up); auditIn(wb, e.storeId, 'income.edit', 'income', id, { receiptNo: e.receiptNo, cents: up.amountCents ?? e.amountCents, date: up.date || e.date });
+    const up = await moneyPatch(e, b);
+    const add = readPhotos({ photos: b.add_photos }); let merged = null;
+    if (add.length) { const old = await read('incomePhotos', id); merged = [...(old ? photoList(old) : []), ...add].slice(0, 3); up.hasPhoto = true; }
+    if (!Object.keys(up).length) return { ok: true };
+    const wb = writeBatch(db); wb.update(ref('income', id), up); if (merged) wb.set(ref('incomePhotos', id), photoDoc(e.storeId, merged)); auditIn(wb, e.storeId, 'income.edit', 'income', id, { receiptNo: e.receiptNo, cents: up.amountCents ?? e.amountCents, date: up.date || e.date });
     await wb.commit().catch(wrap('Could not save the change')); return { ok: true };
   }
 

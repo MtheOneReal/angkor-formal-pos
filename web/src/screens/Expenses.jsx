@@ -4,6 +4,7 @@ import EditRecord from './EditRecord.jsx';
 import { FEATURES } from '../features.js';
 import { useApp, useT, useToast, Choice, NavIcon, SUB_ICON, MoneyInput, shortDate } from '../ui.jsx';
 import { usd, todayISO } from '../format.js';
+import { shrinkAll, MAX_PHOTOS } from './photos.js';
 
 const CAT_ICON = { delivery: 'moto', 'startup cost': 'flag', 'plastic bag': 'bag', rental: 'building', rent: 'building', electricity: 'bolt', water: 'drop', internet: 'wifi', salary: 'payroll', supplies: 'inventory', transport: 'car', marketing: 'megaphone', other: 'dots' };
 const iconFor = (name) => CAT_ICON[String(name || '').toLowerCase()] || 'tag';
@@ -40,11 +41,11 @@ export default function Expenses() {
   const [store, setStore] = useState(String(me.store_id)); const [month, setMonth] = useState(todayISO().slice(0, 7));
   const [rkey, setRkey] = useState('month'); const [custom, setCustom] = useState({ from: addDays(todayISO(), -6), to: todayISO() }); const rng = rangeOf(rkey, month, custom);
   const [data, setData] = useState(null); const [cats, setCats] = useState([]); const [err, setErr] = useState('');
-  const [f, setF] = useState({ date: todayISO(), category: '', sub: '', method: 'bank', paid_by: me.name || '', amount: '', currency: 'USD', note: '', photo: null }); const [view, setView] = useState(null); const [openRow, setOpenRow] = useState(null); const [editId, setEditId] = useState(null); const [ebusy, setEbusy] = useState(false);
+  const [f, setF] = useState({ date: todayISO(), category: '', sub: '', method: 'bank', paid_by: me.name || '', amount: '', currency: 'USD', note: '', photos: [] }); const [view, setView] = useState(null); const [openRow, setOpenRow] = useState(null); const [editId, setEditId] = useState(null); const [ebusy, setEbusy] = useState(false);
   const [payers, setPayers] = useState([]); const [byOpen, setByOpen] = useState(false); const [allCats, setAllCats] = useState(false);
   const upRef = useRef(null); const camRef = useRef(null);
-  const pick = (file) => { if (!file) return; const r = new FileReader(); r.onload = () => { const img = new Image(); img.onload = () => { const k = Math.min(1, 1100 / Math.max(img.width, img.height)); const c = document.createElement('canvas'); c.width = img.width * k; c.height = img.height * k; c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); setF((x) => ({ ...x, photo: c.toDataURL('image/jpeg', 0.6) })); }; img.src = r.result; }; r.readAsDataURL(file); };
-  const showPhoto = async (r) => { try { setView((await api.get(`/expenses/${r.id}/photo`)).photo); } catch (x) { setErr(x.message); } };
+  const addFiles = async (files) => { const arr = await shrinkAll(files); if (arr.length) setF((x) => ({ ...x, photos: [...x.photos, ...arr].slice(0, MAX_PHOTOS) })); };
+  const showPhoto = async (r) => { try { { const d = await api.get(`/expenses/${r.id}/photo`); setView([d.photo, d.photo2, d.photo3].filter(Boolean)); }; } catch (x) { setErr(x.message); } };
   const canAll = me.perms.includes('dashboard.all_stores');
   const load = () => api.get(`/expenses${qs(rkey === 'month' ? { store_id: store, month } : { store_id: store, from: rng.from, to: rng.to })}`).then(setData).catch((e) => setErr(e.message));
   useEffect(() => { if (rkey === 'custom' && !(rng.from && rng.to && rng.from <= rng.to)) return; load(); }, [store, month, rkey, rng.from, rng.to]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -52,7 +53,7 @@ export default function Expenses() {
   useEffect(() => { api.get('/expense-categories').then((c) => { setCats(c); setF((x) => ({ ...x, category: x.category || c[0]?.name || '' })); }); }, []);
   const add = async (e) => {
     e.preventDefault(); setErr('');
-    try { await api.post('/expenses', { ...f, store_id: store === 'all' ? me.store_id : Number(store) }); setF({ ...f, amount: '', note: '', sub: '', photo: null }); show(L('Saved', 'បានរក្សាទុក')); load(); } catch (x) { setErr(x.message); }
+    try { await api.post('/expenses', { ...f, store_id: store === 'all' ? me.store_id : Number(store) }); setF({ ...f, amount: '', note: '', sub: '', photos: [] }); show(L('Saved', 'បានរក្សាទុក')); load(); } catch (x) { setErr(x.message); }
   };
   const saveEdit = async (r, patch) => { setEbusy(true); setErr(''); try { await api.post(`/expenses/${r.id}/edit`, patch); setEditId(null); load(); show(L('Saved', 'បានរក្សាទុក')); } catch (x) { setErr(x.message); } setEbusy(false); };
   const del = async (r) => { if (!window.confirm(`Delete this ${r.category} expense of ${usd(r.amount_cents)}?`)) return; try { await api.post(`/expenses/${r.id}/delete`); load(); } catch (x) { setErr(x.message); } };
@@ -155,21 +156,21 @@ export default function Expenses() {
           <div className="xp-two">
             <input placeholder={L('Add a note (optional)', 'កំណត់ចំណាំ (ជាជម្រើស)')} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} />
           </div>
-          {f.photo && <div className="xp-thumb"><img src={f.photo} alt="Invoice" /><span className="muted small">{L('Invoice added', 'បានភ្ជាប់វិក្កយបត្រ')}</span><button type="button" className="xp-ibtn" aria-label="Remove invoice" onClick={() => setF({ ...f, photo: null })}>✕</button></div>}
+          {f.photos.length > 0 && <div className="xp-thumbs" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>{f.photos.map((p, i) => <div key={i} className="xp-thumb"><img src={p} alt="Invoice" /><button type="button" className="xp-ibtn" aria-label="Remove photo" onClick={() => setF({ ...f, photos: f.photos.filter((_, j) => j !== i) })}>✕</button></div>)}<span className="muted small">{f.photos.length} {L('photo(s) added', 'រូបបានភ្ជាប់')}</span></div>}
           {store === 'all' && <p className="muted small">New expenses are added to your current store ({me.stores.find((s) => s.id === me.store_id)?.name}).</p>}
           {err && <div className="error">{err}</div>}
           <div className="xp-savebar">
           <div className="xp-inv">
-            <button type="button" className="xp-up" onClick={() => upRef.current && upRef.current.click()}><span className="ico" style={{ '--h': 200 }}><NavIcon k="upload" /></span>{f.photo ? L('Change invoice', 'ប្តូរវិក្កយបត្រ') : L('Upload invoice', 'ផ្ទុកឡើងវិក្កយបត្រ')}</button>
+            <button type="button" className="xp-up" onClick={() => upRef.current && upRef.current.click()}><span className="ico" style={{ '--h': 200 }}><NavIcon k="upload" /></span>{f.photos.length ? L('Add more photos', 'បន្ថែមរូបទៀត') : L('Upload photos (invoice + bank)', 'ផ្ទុករូប (វិក្កយបត្រ + ធនាគារ)')}</button>
             <button type="button" className="xp-up" onClick={() => camRef.current && camRef.current.click()}><span className="ico" style={{ '--h': 150 }}><NavIcon k="camera" /></span>{L('Take photo', 'ថតរូប')}</button>
-            <input ref={upRef} type="file" accept="image/*" style={{ display: 'none' }} onChange={(e) => { pick(e.target.files[0]); e.target.value = ''; }} />
-            <input ref={camRef} type="file" accept="image/*" capture="environment" style={{ display: 'none' }} onChange={(e) => { pick(e.target.files[0]); e.target.value = ''; }} />
+            <input ref={upRef} type="file" accept="image/*" multiple style={{ display: 'none' }} onChange={(e) => { addFiles(e.target.files); e.target.value = ''; }} />
+            <input ref={camRef} type="file" accept="image/*" capture="environment" style={{ display: 'none' }} onChange={(e) => { addFiles(e.target.files); e.target.value = ''; }} />
           </div>
           <button className="btn primary xp-save">{L('Save expense', 'រក្សាទុកចំណាយ')}</button>
           </div>
         </form>
       </div>
-      {view && <div className="modal-bg" onClick={() => setView(null)}><div className="modal" style={{ maxWidth: 720 }}><img src={view} alt="Invoice" style={{ width: '100%', maxHeight: '78vh', objectFit: 'contain', borderRadius: 8 }} /><button className="btn" style={{ marginTop: 10 }} onClick={() => setView(null)}>Close</button></div></div>}
+      {view && <div className="modal-bg" onClick={() => setView(null)}><div className="modal" style={{ maxWidth: 720 }}>{view.map((src, i) => <img key={i} src={src} alt="Invoice" style={{ width: '100%', maxHeight: '78vh', objectFit: 'contain', borderRadius: 8, marginBottom: 8 }} />)}<button className="btn" style={{ marginTop: 10 }} onClick={() => setView(null)}>Close</button></div></div>}
       {toast}
     </div>
   );
