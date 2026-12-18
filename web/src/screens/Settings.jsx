@@ -188,8 +188,10 @@ function UserForm({ u, stores, onClose, onSaved }) {
         </div>)}
       {!isNew && <label style={{ textTransform: 'none', fontSize: 15, color: 'var(--text)' }}><input type="checkbox" checked={f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} style={{ width: 20, height: 20, minHeight: 0, marginRight: 8 }} />Active</label>}
       {err && <div className="error">{err}</div>}
-      <button className="btn primary big" style={{ width: '100%', marginTop: 12 }} onClick={save}>Save</button>
-      {!isNew && u.id !== me.id && !u.is_super && (me.is_super || u.role !== 'owner') && <button className="btn" style={{ width: '100%', marginTop: 8, color: '#c0392b' }} onClick={remove}>Delete this person (only if they have no history)</button>}
+      <div className="modal-foot">
+        <button className="btn primary big" style={{ flex: 1 }} onClick={save}>Save</button>
+        {!isNew && u.id !== me.id && !u.is_super && (me.is_super || u.role !== 'owner') && <button className="btn big" style={{ color: '#c0392b' }} onClick={remove}>Delete person</button>}
+      </div>
     </Modal>
   );
 }
