@@ -21,9 +21,9 @@ export default function Settings() {
     <div>
       <h1>{t('settings')}</h1>
       <div className="tabs" style={{ margin: '12px 0' }}>
-        {[['stores', 'Stores & rules'], ['users', 'Staff'], ['rate', 'Exchange rate'], ['categories', 'Expense categories'], ['audit', 'Activity log'], ...(owner ? [['telegram', 'Telegram'], ['invoices', 'Telegram invoices'], ['checklist', 'Daily checklist']] : []), ...(sup ? [['backup', 'Recovery & backup'], ['reset', 'Test reset']] : [])].map(([k, l], i) => <button key={k} className={`chip tab ${tab === k ? 'on' : ''}`} onClick={() => setTab(k)}><MiniIcon k={{ stores: 'store', users: 'customers', rate: 'transfers', categories: 'tag', audit: 'history', telegram: 'telegram', invoices: 'income', checklist: 'checklist', backup: 'backup', reset: 'test' }[k]} h={(i * 47 + 210) % 360} />{l}</button>)}
+        {[['stores', 'Stores & rules'], ['users', 'Staff'], ['rate', 'Exchange rate'], ['categories', 'Expense categories'], ['audit', 'Activity log'], ...(owner ? [['telegram', 'Telegram'], ['invoices', 'Telegram invoices'], ['checklist', 'Daily checklist'], ['import', 'Import old records']] : []), ...(sup ? [['backup', 'Recovery & backup'], ['reset', 'Test reset']] : [])].map(([k, l], i) => <button key={k} className={`chip tab ${tab === k ? 'on' : ''}`} onClick={() => setTab(k)}><MiniIcon k={{ stores: 'store', users: 'customers', rate: 'transfers', categories: 'tag', audit: 'history', telegram: 'telegram', invoices: 'income', checklist: 'checklist', import: 'upload', backup: 'backup', reset: 'test' }[k]} h={(i * 47 + 210) % 360} />{l}</button>)}
       </div>
-      {tab === 'stores' && owner && <Stores />}{tab === 'users' && <Users />}{tab === 'rate' && <Rate />}{tab === 'categories' && owner && <Categories />}{tab === 'audit' && <Audit />}{tab === 'telegram' && owner && <Telegram />}{tab === 'invoices' && owner && <InvoiceSettings />}{tab === 'checklist' && owner && <ChecklistSettings />}{tab === 'backup' && sup && <Backup />}{tab === 'reset' && sup && <TestReset />}
+      {tab === 'stores' && owner && <Stores />}{tab === 'users' && <Users />}{tab === 'rate' && <Rate />}{tab === 'categories' && owner && <Categories />}{tab === 'audit' && <Audit />}{tab === 'telegram' && owner && <Telegram />}{tab === 'invoices' && owner && <InvoiceSettings />}{tab === 'checklist' && owner && <ChecklistSettings />}{tab === 'import' && owner && <ImportOld />}{tab === 'backup' && sup && <Backup />}{tab === 'reset' && sup && <TestReset />}
     </div>
   );
 }
@@ -354,6 +354,52 @@ function Telegram() {
   );
 }
 
+
+// Owner only: bring in old expenses from a reviewed sheet saved as CSV (Date, What, Category, Amount, Currency, Paid by, Import).
+function parseCsv(text) {
+  const out = []; let row = []; let cell = ''; let q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"' && text[i + 1] === '"') { cell += '"'; i++; } else if (c === '"') q = false; else cell += c; }
+    else if (c === '"') q = true; else if (c === ',') { row.push(cell); cell = ''; } else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(cell); out.push(row); row = []; cell = ''; } else cell += c;
+  }
+  if (cell !== '' || row.length) { row.push(cell); out.push(row); }
+  return out;
+}
+const isoDate = (v) => { const t = String(v || '').trim(); if (/^\d{4}-\d{2}-\d{2}/.test(t)) return t.slice(0, 10); const m = t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/); return m ? `${m[3]}-${m[1].padStart(2, '0')}-${m[2].padStart(2, '0')}` : ''; };
+function rowsFromCsv(text) {
+  const all = parseCsv(text); const hi = all.findIndex((r) => r.map((x) => x.trim().toLowerCase()).includes('date') && r.map((x) => x.trim().toLowerCase()).includes('amount'));
+  if (hi < 0) throw new Error('This file has no Date and Amount columns.');
+  const h = all[hi].map((x) => x.trim().toLowerCase()); const ix = (n) => h.indexOf(n);
+  const get = (r, n) => (ix(n) >= 0 ? String(r[ix(n)] ?? '').trim() : '');
+  return all.slice(hi + 1).filter((r) => get(r, 'import').toUpperCase() === 'TRUE' && get(r, 'date')).map((r) => ({ date: isoDate(get(r, 'date')), category: get(r, 'category'), amount: Number(get(r, 'amount').replace(/,/g, '')), currency: get(r, 'currency').toUpperCase() === 'KHR' ? 'KHR' : 'USD', paid_by: get(r, 'paid by'), note: get(r, 'what') }));
+}
+function ImportOld() {
+  const [stores, setStores] = useState([]); const [sid, setSid] = useState(null); const [rows, setRows] = useState(null); const [prev, setPrev] = useState(null); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false); const [done, setDone] = useState(null);
+  useEffect(() => { api.get('/public/stores').then((s) => { setStores(s); setSid((x) => x ?? s[0]?.id); }); }, []);
+  const check = async (r, store) => { setErr(''); setPrev(null); if (!r || !store) return; try { setPrev(await api.post('/expenses/import', { store_id: store, rows: r, dry_run: true })); } catch (e) { setErr(e.message); } };
+  const pick = async (e) => { const f = e.target.files?.[0]; if (!f) return; setDone(null); try { const r = rowsFromCsv(await f.text()); setRows(r); await check(r, sid); } catch (x) { setRows(null); setPrev(null); setErr(x.message); } e.target.value = ''; };
+  const go = async () => { setBusy(true); setErr(''); try { setDone(await api.post('/expenses/import', { store_id: sid, rows })); setPrev(null); setRows(null); } catch (e) { setErr(e.message); } finally { setBusy(false); } };
+  const usd = (n) => `$${Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 })}`; const khr = (n) => `${Number(n).toLocaleString('en-US')}៛`;
+  return (
+    <div className="card" style={{ maxWidth: 620 }}>
+      <h3>Import old records</h3>
+      <p className="muted small">Bring old expenses into one shop from a reviewed sheet saved as CSV. Only rows with Import ticked are used. Rows that are already in Expenses (same day, category and amount) are skipped, so it is safe to run twice.</p>
+      <label>Shop</label><Choice value={sid} onChange={(v) => { setSid(v); check(rows, v); }} label="Store" options={stores.map((s) => ({ value: s.id, label: s.name }))} />
+      <div className="row" style={{ margin: '14px 0' }}><label className="btn" style={{ cursor: 'pointer' }}>Choose the CSV file<input type="file" accept=".csv,text/csv" onChange={pick} style={{ display: 'none' }} /></label></div>
+      {prev && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6, margin: '10px 0' }}>
+          <div><b>{prev.to_add}</b> to add · <b>{prev.skipped}</b> already there (skipped)</div>
+          <div className="muted small">Total to add: {usd(prev.total_usd)}{prev.total_khr ? ` and ${khr(prev.total_khr)}` : ''}</div>
+          {prev.new_categories.length > 0 && <div className="muted small">New categories: {prev.new_categories.join(', ')}</div>}
+          <div className="row"><button className="btn primary" disabled={busy || !prev.to_add} onClick={go}>Import {prev.to_add} rows</button></div>
+        </div>
+      )}
+      {done && <div className="muted" style={{ margin: '10px 0' }}>Done. Added {done.added}, skipped {done.skipped}. They are in Expenses and in the Activity log.</div>}
+      {err && <div className="error">{err}</div>}
+    </div>
+  );
+}
 
 // Which Telegram group belongs to which shop, which AI reads the invoice photos, and the 10 PM totals.
 function InvoiceSettings() {

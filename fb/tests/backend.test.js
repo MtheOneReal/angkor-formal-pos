@@ -888,3 +888,26 @@ test('per-person switches: owner turns a function off for one manager; it leaves
   const me = await api.get('/me'); assert.ok(!me.perms.includes('audit.view')); assert.ok(me.perms.includes('pos.sell')); assert.ok(!me.perms.includes('payroll.view'));
   await fails(api.get('/change-log?from=2026-10-21&to=2026-10-21'), 'FORBIDDEN');
 });
+
+test('import old records: owner only, skips what is already there, creates new categories, safe to run twice', async () => {
+  const { api, mgr } = await setup();
+  const rows = [
+    { date: '2026-10-29', category: 'Advertising', amount: 110, currency: 'USD', paid_by: 'Sokha', note: 'Facebook boost' },
+    { date: '2026-12-15', category: 'Advertising', amount: 70000, currency: 'KHR', paid_by: 'Sokha', note: 'TikTok boost' },
+    { date: '2026-12-15', category: 'Advertising', amount: 70000, currency: 'KHR', paid_by: 'Sokha', note: 'TikTok boost (second)' },
+  ];
+  const dry = await api.post('/expenses/import', { store_id: 1, rows, dry_run: true });
+  assert.equal(dry.to_add, 3); assert.equal(dry.added, 0); assert.deepEqual(dry.new_categories, ['Advertising']); assert.equal(dry.total_usd, 110); assert.equal(dry.total_khr, 140000);
+  assert.equal((await api.get('/expenses?store_id=1&from=2026-10-01&to=2026-12-31')).rows.length, 0);
+  const r1 = await api.post('/expenses/import', { store_id: 1, rows });
+  assert.equal(r1.added, 3);
+  const list = await api.get('/expenses?store_id=1&from=2026-10-01&to=2026-12-31');
+  assert.equal(list.rows.length, 3); assert.equal(list.rows.filter((x) => x.input_currency === 'KHR').length, 2);
+  const r2 = await api.post('/expenses/import', { store_id: 1, rows });
+  assert.equal(r2.added, 0); assert.equal(r2.skipped, 3);
+  assert.equal((await api.get('/expenses?store_id=1&from=2026-10-01&to=2026-12-31')).rows.length, 3);
+  assert.ok((await api.get('/expense-categories')).some((c) => c.name === 'Advertising'));
+  await api.post('/auth/logout').catch(() => {});
+  await api.post('/auth/login', { email: 'mgr@x.com', password: 'Mgr-pass-123' });
+  await fails(api.post('/expenses/import', { store_id: 1, rows }), 'FORBIDDEN');
+});

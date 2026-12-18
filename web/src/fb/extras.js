@@ -118,6 +118,43 @@ export function createExtras(B) {
     auditIn(wb, storeId, 'expense.add', 'expense', r.id, { category, cents, date }); await wb.commit().catch(wrap('Could not save the expense'));
     return { id: r.id };
   }
+  // Owner only: bring in old expenses from a reviewed sheet. Skips any row that already exists (same shop, day, category and amount),
+  // so running it twice never doubles anything. dry_run only counts. New categories are created on the way.
+  async function expensesImport(b) {
+    if (S().user.role !== 'owner') throw forbidden('Only the owner can import old records.');
+    const storeId = assertStore(b.store_id); const src = Array.isArray(b.rows) ? b.rows : [];
+    if (!src.length) throw bad('BAD_INPUT', 'There are no rows to import.'); if (src.length > 400) throw bad('BAD_INPUT', 'Import at most 400 rows at a time.');
+    const rate = await B.currentRate(); const rows = [];
+    for (const [i, r] of src.entries()) {
+      const date = dateOk(r.date); const category = txt(r.category, 40).trim(); const currency = r.currency === 'KHR' ? 'KHR' : 'USD'; const amount = Number(r.amount);
+      if (!date || !category || !(amount > 0)) throw bad('BAD_INPUT', `Row ${i + 1} is not complete (date, category and amount are needed).`);
+      const cents = currency === 'USD' ? Math.round(amount * 100) : khrToUsdCents(Math.round(amount), rate);
+      if (!(cents > 0)) throw bad('BAD_INPUT', `Row ${i + 1}: that amount is too small.`);
+      rows.push({ date, category, currency, amount, cents, paidBy: txt(r.paid_by, 60).trim(), note: txt(r.note, 200) });
+    }
+    const months = [...new Set(rows.map((r) => r.date.slice(0, 7)))]; const have = new Map();
+    for (const m of months) for (const e of await list('expenses', where('storeId', '==', storeId), where('month', '==', m))) { const k = `${e.date}|${String(e.category).toLowerCase()}|${e.amountCents}`; have.set(k, (have.get(k) || 0) + 1); }
+    const fresh = []; let skipped = 0;
+    for (const r of rows) { const k = `${r.date}|${r.category.toLowerCase()}|${r.cents}`; if ((have.get(k) || 0) > 0) { have.set(k, have.get(k) - 1); skipped += 1; } else fresh.push(r); }
+    const known = new Set((await list('expenseCategories')).map((c) => String(c.name).toLowerCase())); const newCats = [...new Set(fresh.map((r) => r.category))].filter((c) => !known.has(c.toLowerCase()));
+    const sum = (cur) => fresh.filter((r) => r.currency === cur).reduce((a, r) => a + r.amount, 0);
+    const out = { dry_run: !!b.dry_run, to_add: fresh.length, skipped, new_categories: newCats, total_usd: sum('USD'), total_khr: sum('KHR') };
+    if (b.dry_run || !fresh.length) return { ...out, added: 0 };
+    if (newCats.length) {
+      await seedIfEmpty(); let ord = Math.max(-1, ...(await list('expenseCategories')).filter((x) => x.name !== 'Other').map((x) => x.ord ?? 0)) + 1;
+      for (const name of newCats) { await setDoc(ref('expenseCategories', slug(name)), { name, ord: ord++, subs: [] }); await audit(null, 'expense_category.add', 'expense_category', slug(name), { name }); }
+    }
+    for (let i = 0; i < fresh.length; i += 150) {
+      const wb = writeBatch(db);
+      for (const r of fresh.slice(i, i + 150)) {
+        const d = doc(collection(db, 'expenses'));
+        wb.set(d, { hasPhoto: false, storeId, date: r.date, month: r.date.slice(0, 7), category: r.category, subCategory: '', payMethod: '', paidBy: r.paidBy, amountCents: r.cents, inputCurrency: r.currency, inputAmount: r.currency === 'USD' ? Math.round(r.amount * 100) / 100 : Math.round(r.amount), rate, note: r.note, imported: true, createdBy: S().uid, createdByName: S().user.name, createdTs: now() });
+        auditIn(wb, storeId, 'expense.add', 'expense', d.id, { category: r.category, cents: r.cents, date: r.date, imported: true });
+      }
+      await wb.commit().catch(wrap('Could not import'));
+    }
+    return { ...out, added: fresh.length };
+  }
   async function expenseDelete(id) {
     need('expenses.manage'); const e = await read('expenses', id); if (!e) throw notFound('Expense not found.'); assertStore(e.storeId);
     const wb = writeBatch(db); wb.delete(ref('expenses', id)); if (e.hasPhoto) wb.delete(ref('expensePhotos', id)); auditIn(wb, e.storeId, 'expense.delete', 'expense', id, { category: e.category, cents: e.amountCents, date: e.date, note: e.note });
@@ -550,6 +587,7 @@ export function createExtras(B) {
     if (method === 'GET' && path === '/expense-settings') { need('expenses.manage'); return { photo_required_cents: await photoThreshold() }; }
     if (method === 'POST' && path === '/expense-settings') return expenseSettings(b);
     if (method === 'GET' && (m = path.match(/^\/expenses\/([^/]+)\/photo$/))) return expensePhoto(m[1]);
+    if (method === 'POST' && path === '/expenses/import') return expensesImport(b);
     if (method === 'POST' && path === '/expenses') return expenseAdd(b);
     if (method === 'GET' && path === '/income-pending') return pendingList(q);
     if (method === 'GET' && path === '/income-pending/count') return pendingCount();
