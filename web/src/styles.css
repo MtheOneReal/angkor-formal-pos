@@ -668,3 +668,8 @@ input[type=password]::placeholder { letter-spacing:0; font-size:15px; }
 .pm-sw { flex:none; width:46px; height:28px; border-radius:14px; background:var(--line); position:relative; transition:background .15s; }
 .pm-sw::after { content:''; position:absolute; top:3px; left:3px; width:22px; height:22px; border-radius:50%; background:#fff; box-shadow:0 1px 3px rgba(0,0,0,.3); transition:transform .15s; }
 .pm-sw.on { background:var(--ok); } .pm-sw.on::after { transform:translateX(18px); }
+
+/* amount + image icon: side by side on desktop, icon under the amount on mobile */
+.xp-amtcol { display:flex; align-items:center; gap:8px; flex:0 0 auto; }
+.xp-amtcol > b.num { width:100px; text-align:right; white-space:nowrap; }
+@media (max-width:600px){ .xp-amtcol { flex-direction:column; align-items:flex-end; gap:2px; } .xp-amtcol > b.num { width:auto; min-width:70px; font-size:15px; } .xp-amtcol .xp-ibtn { width:26px; height:26px; } }
