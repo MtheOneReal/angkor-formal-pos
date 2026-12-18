@@ -1,3 +1,4 @@
+import { catLabel } from './catNames.js';
 import React, { useRef, useState } from 'react';
 import { shrinkAll, MAX_PHOTOS } from './photos.js';
 import { Choice, MoneyInput } from '../ui.jsx';
@@ -17,7 +18,7 @@ export default function EditRecord({ kind, row, cats = [], payers = [], L, busy,
       <div className="xp-amount"><span className="xp-cur">{f.currency === 'KHR' ? '៛' : '$'}</span><MoneyInput placeholder="0.00" decimals={f.currency === 'KHR' ? 0 : 2} value={f.amount} onChange={(e) => set('amount', e.target.value)} aria-label="Amount" />
         <Choice small value={f.currency} onChange={(v) => setF((x) => ({ ...x, currency: String(v), amount: '' }))} label="Currency" options={[{ value: 'USD', label: 'USD $' }, { value: 'KHR', label: '៛ Riel' }]} /></div>
       <div className="row"><span className="muted small">{L('Date', 'កាលបរិច្ឆេទ')}</span><input type="date" className="xp-date" value={f.date} onChange={(e) => set('date', e.target.value)} aria-label="Date" /></div>
-      {kind === 'expense' && catNames.length > 0 && <><div className="muted small">{L('Category', 'ប្រភេទ')}</div><Choice value={f.category} onChange={(v) => set('category', String(v))} label="Category" options={catNames.map((n) => ({ value: n, label: n }))} /></>}
+      {kind === 'expense' && catNames.length > 0 && <><div className="muted small">{L('Category', 'ប្រភេទ')}</div><Choice value={f.category} onChange={(v) => set('category', String(v))} label="Category" options={catNames.map((n) => ({ value: n, label: catLabel(n, km) }))} /></>}
       <div className="muted small">{L('Paid with', 'បង់ជាមួយ')}</div>
       <Choice value={f.method} onChange={(v) => set('method', String(v))} label="Paid with" options={methods} />
       {kind === 'expense' && people.length > 0 && <><div className="muted small">{L('Paid by', 'បង់ដោយ')}</div><Choice value={f.paid_by} onChange={(v) => set('paid_by', String(v))} label="Paid by" options={people.map((n) => ({ value: n, label: n }))} /></>}

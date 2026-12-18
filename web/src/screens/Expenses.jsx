@@ -1,3 +1,4 @@
+import { catLabel } from './catNames.js';
 import React, { useEffect, useRef, useState } from 'react';
 import { api, qs } from '../api.js';
 import EditRecord from './EditRecord.jsx';
@@ -86,7 +87,7 @@ export default function Expenses() {
       </div>
           <div className="xp-cards">
             <div className="xp-card"><div className="muted small">{L(`Spent ${period}`, `ចំណាយ ${period}`)}</div><div className="xp-big">{usd(total)}</div><div className="muted small">{data ? `${data.rows.length} ${L('expenses', 'ចំណាយ')}` : ''}</div></div>
-            <div className="xp-card"><div className="muted small">{L('Biggest category', 'ប្រភេទធំជាងគេ')}</div>{top ? <><div className="xp-big" style={{ fontSize: 22 }}>{top.category}</div><div className="muted small">{usd(top.cents)} · {total ? Math.round((top.cents / total) * 100) : 0}%</div></> : <div className="muted">—</div>}</div>
+            <div className="xp-card"><div className="muted small">{L('Biggest category', 'ប្រភេទធំជាងគេ')}</div>{top ? <><div className="xp-big" style={{ fontSize: 22 }}>{catLabel(top.category, km)}</div><div className="muted small">{usd(top.cents)} · {total ? Math.round((top.cents / total) * 100) : 0}%</div></> : <div className="muted">—</div>}</div>
             <div className="xp-card"><div className="muted small">{L('Without invoice', 'គ្មានវិក្កយបត្រ')}</div><div className="xp-big" style={noInvoice ? { color: 'var(--warn)' } : null}>{noInvoice}</div><div className="muted small">{L('expenses with no photo', 'ចំណាយគ្មានរូបថត')}</div></div>
           </div>
 
@@ -99,7 +100,7 @@ export default function Expenses() {
                   {byCat.map((c) => { const pct = total ? (c.cents / total) * 100 : 0; return (
                     <div className="xp-bar" key={c.category}>
                       <span className="ico" style={{ '--h': c.h }}><NavIcon k={iconFor(c.category)} /></span>
-                      <div className="xp-barbody"><div className="xp-barline"><b>{c.category}</b><span className="num">{usd(c.cents)}</span></div><div className="xp-track"><i style={{ width: `${Math.max(pct, 2)}%`, background: `linear-gradient(90deg, hsl(${c.h} 75% 55%), hsl(${(c.h + 55) % 360} 85% 58%))` }} /></div></div>
+                      <div className="xp-barbody"><div className="xp-barline"><b>{catLabel(c.category, km)}</b><span className="num">{usd(c.cents)}</span></div><div className="xp-track"><i style={{ width: `${Math.max(pct, 2)}%`, background: `linear-gradient(90deg, hsl(${c.h} 75% 55%), hsl(${(c.h + 55) % 360} 85% 58%))` }} /></div></div>
                       <span className="muted small xp-pct">{Math.round(pct)}%</span>
                     </div>); })}
                 </div>
@@ -113,7 +114,7 @@ export default function Expenses() {
               <React.Fragment key={r.id}>
               <div className={`xp-row tap${openRow === r.id ? ' open' : ''}`} role="button" tabIndex={0} aria-expanded={openRow === r.id} onClick={() => setOpenRow(openRow === r.id ? null : r.id)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpenRow(openRow === r.id ? null : r.id); } }}>
                 <span className="ico" style={{ '--h': hueFor(r.category, names) }}><NavIcon k={iconFor(r.category)} /></span>
-                <div className="xp-rowmain"><b>{r.category}{r.sub_category ? <span className="muted" style={{ fontWeight: 400 }}> · {r.sub_category}</span> : null}</b>{r.note ? <span className="xp-sep"> | </span> : null}{r.note ? <span className="xp-note">{r.note}</span> : null}<div className="muted small">{[r.pay_method ? { bank: L('Bank', 'ធនាគារ'), cash: L('Cash', 'សាច់ប្រាក់'), card: L('Card', 'កាត') }[r.pay_method] : null, r.paid_by ? `${L('Paid by', 'បង់ដោយ')} ${r.paid_by}` : (r.created_by_name || null), r.input_currency === 'KHR' ? `${Math.round(r.input_amount).toLocaleString()} ៛` : null].filter(Boolean).join(' · ')}</div></div>
+                <div className="xp-rowmain"><b>{catLabel(r.category, km)}{r.sub_category ? <span className="muted" style={{ fontWeight: 400 }}> · {r.sub_category}</span> : null}</b>{r.note ? <span className="xp-sep"> | </span> : null}{r.note ? <span className="xp-note">{r.note}</span> : null}<div className="muted small">{[r.pay_method ? { bank: L('Bank', 'ធនាគារ'), cash: L('Cash', 'សាច់ប្រាក់'), card: L('Card', 'កាត') }[r.pay_method] : null, r.paid_by ? `${L('Paid by', 'បង់ដោយ')} ${r.paid_by}` : (r.created_by_name || null), r.input_currency === 'KHR' ? `${Math.round(r.input_amount).toLocaleString()} ៛` : null].filter(Boolean).join(' · ')}</div></div>
                 <span className="xp-date-col muted small" title={r.date}>{shortDate(r.date)}</span>
                 <div className="xp-amtcol"><b className="num">{usd(r.amount_cents)}</b><div className="xp-subline"><span className="xp-date-m muted small">{shortDate(r.date)}</span>
                 {r.has_photo ? <button className="xp-ibtn" title={L('View invoice', 'មើលវិក្កយបត្រ')} aria-label="View invoice" onClick={(e) => { e.stopPropagation(); showPhoto(r); }}><NavIcon k="image" /></button> : <span className="xp-ibtn off" title={L('No invoice', 'គ្មានវិក្កយបត្រ')}><NavIcon k="image" /></span>}</div></div>
@@ -135,12 +136,12 @@ export default function Expenses() {
           <div className={`xp-tiles${allCats ? ' all' : ''}`} role="radiogroup" aria-label="Category">
             {cats.map((c, i) => { const on = f.category === c.name; return (
               <button type="button" key={c.id ?? c.name} role="radio" aria-checked={on} className={`xp-tile${on ? ' on' : ''}${i >= 6 && !on ? ' xp-extra' : ''}`} onClick={() => setF({ ...f, category: c.name, sub: '' })}>
-                <span className="ico" style={{ '--h': hueFor(c.name, names) }}><NavIcon k={iconFor(c.name)} /></span>{c.name}
+                <span className="ico" style={{ '--h': hueFor(c.name, names) }}><NavIcon k={iconFor(c.name)} /></span>{catLabel(c.name, km)}
               </button>); })}
           </div>
           {cats.length > 6 && <button type="button" className="xp-more" onClick={() => setAllCats(!allCats)}>{allCats ? L('Fewer categories', 'ប្រភេទតិចជាង') : L(`More categories (${cats.length - 6})`, `ប្រភេទផ្សេងទៀត (${cats.length - 6})`)}<span className="ico" style={{ '--h': 260 }}><NavIcon k={allCats ? 'up' : 'down'} /></span></button>}
           {(cats.find((c) => c.name === f.category)?.subs || []).length > 0 && (
-            <div className="xp-sub"><span className="muted small">↳ {f.category}</span>
+            <div className="xp-sub"><span className="muted small">↳ {catLabel(f.category, km)}</span>
               <Choice small value={f.sub} onChange={(v) => setF({ ...f, sub: String(v) })} label="Sub-category" max={30} options={[{ value: '', label: L('None', 'គ្មាន') }, ...cats.find((c) => c.name === f.category).subs.map((x) => { const si = SUB_ICON[String(x).toLowerCase()]; return { value: x, label: x, icon: si && si[0], h: si && si[1] }; })]} />
             </div>
           )}

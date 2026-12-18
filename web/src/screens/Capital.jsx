@@ -1,3 +1,4 @@
+import { catLabel } from './catNames.js';
 import React, { useEffect, useState } from 'react';
 import { api } from '../api.js';
 import { useApp, useToast, Modal, Choice, BI, MoneyInput } from '../ui.jsx';
@@ -55,7 +56,7 @@ export default function Capital() {
                 {edit && <td>{p.kind === 'payment' && !p.reversed && <button className="btn" onClick={() => setRev({ id: p.id, reason: '' })}>{L('Reverse', 'បញ្ច្រាស')}</button>}</td>}</tr>))}
               {!d.payments.length && <tr><td colSpan="4" className="muted">{L('No payments recorded.', 'មិនទាន់មានការបង់ប្រាក់ទេ។')}</td></tr>}</tbody></table></div>
         <div className="card tbl"><h3 style={{ marginBottom: 8 }}>{L('Where the money went', 'ចំណាយទៅលើអ្វី')}</h3>
-          <table><tbody>{d.expenses_by_category.map((c) => <tr key={c.category}><td>{c.category}</td><td className="right num">{usd(c.cents)}</td></tr>)}
+          <table><tbody>{d.expenses_by_category.map((c) => <tr key={c.category}><td>{catLabel(c.category, km)}</td><td className="right num">{usd(c.cents)}</td></tr>)}
             {!d.expenses_by_category.length && <tr><td className="muted">{L('No expenses yet.', 'មិនទាន់មានចំណាយទេ។')}</td></tr>}</tbody></table></div>
       </div>
       {err && <div className="error">{err}</div>}
