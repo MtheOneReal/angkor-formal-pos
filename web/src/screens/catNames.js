@@ -1,5 +1,6 @@
 // Khmer display names for expense categories (the stored name stays in English so reports and imports keep working).
 const KM = {
+  'startup cost': 'ចំណាយចាប់ផ្តើម', 'startup costs': 'ចំណាយចាប់ផ្តើម', 'workers meals': 'អាហារបុគ្គលិក', 'worker meals': 'អាហារបុគ្គលិក', 'staff meals': 'អាហារបុគ្គលិក',
   'delivery': 'ដឹកជញ្ជូន', 'plastic bag': 'ថង់ផ្លាស្ទិក', 'electricity': 'ភ្លើង', 'water': 'ទឹក', 'rental': 'ជួលទីតាំង', 'rent': 'ជួលទីតាំង', 'salary': 'ប្រាក់ខែ', 'internet': 'អ៊ីនធឺណិត', 'other': 'ផ្សេងៗ', 'others': 'ផ្សេងៗ',
   'advertising': 'ផ្សាយពាណិជ្ជកម្ម', 'marketing': 'ទីផ្សារ', 'transport': 'ដឹកជញ្ជូន', 'transportation': 'ធ្វើដំណើរ', 'food': 'អាហារ', 'meals': 'អាហារ', 'repair': 'ជួសជុល', 'repairs': 'ជួសជុល', 'maintenance': 'ថែទាំ',
   'fabric': 'ក្រណាត់', 'tailoring': 'កាត់ដេរ', 'packaging': 'វេចខ្ចប់', 'supplies': 'សម្ភារៈ', 'office supplies': 'សម្ភារៈការិយាល័យ', 'stationery': 'ក្រដាស និងសម្ភារៈ', 'cleaning': 'សម្អាត', 'laundry': 'បោកអ៊ុត',
