@@ -185,6 +185,17 @@ export function createExtras(B) {
     }
     return { ...out, added: fresh.length };
   }
+  // Owner only: attach receipt photos to ONE existing income row (matched by shop, day and amount, first one that has no photo yet).
+  async function incomeAttach(b) {
+    if (S().user.role !== 'owner') throw forbidden('Only the owner can attach photos.');
+    const storeId = assertStore(b.store_id); const date = dateOk(b.date); const cents = Math.round(Number(b.amount) * 100); const photos = readPhotos(b);
+    if (!date || !(cents > 0) || !photos.length) throw bad('BAD_INPUT', 'Date, amount and photos are needed.');
+    const rows = (await list('income', where('storeId', '==', storeId), where('month', '==', date.slice(0, 7)))).filter((e) => e.date === date && e.amountCents === cents && !e.hasPhoto);
+    if (!rows.length) return { attached: 0 };
+    rows.sort((a, c) => (a.createdTs || 0) - (c.createdTs || 0)); const e = rows[0];
+    const wb = writeBatch(db); wb.set(ref('incomePhotos', e.id), photoDoc(storeId, photos)); wb.update(ref('income', e.id), { hasPhoto: true });
+    await wb.commit().catch(wrap('Could not attach')); return { attached: 1, id: e.id };
+  }
   async function expenseDelete(id) {
     need('expenses.manage'); const e = await read('expenses', id); if (!e) throw notFound('Expense not found.'); assertStore(e.storeId);
     const wb = writeBatch(db); wb.delete(ref('expenses', id)); if (e.hasPhoto) wb.delete(ref('expensePhotos', id)); auditIn(wb, e.storeId, 'expense.delete', 'expense', id, { category: e.category, cents: e.amountCents, date: e.date, note: e.note });
@@ -623,6 +634,7 @@ export function createExtras(B) {
     if (method === 'GET' && (m = path.match(/^\/expenses\/([^/]+)\/photo$/))) return expensePhoto(m[1]);
     if (method === 'POST' && path === '/expenses/import') return expensesImport(b);
     if (method === 'POST' && path === '/income/import') return incomeImport(b);
+    if (method === 'POST' && path === '/income/attach') return incomeAttach(b);
     if (method === 'POST' && path === '/expenses') return expenseAdd(b);
     if (method === 'GET' && path === '/income-pending') return pendingList(q);
     if (method === 'GET' && path === '/income-pending/count') return pendingCount();

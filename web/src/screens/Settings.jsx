@@ -6,6 +6,7 @@ import { SOCIALS, SocialIcon } from '../socials.jsx';
 import PhoneDrop from './PhoneDrop.jsx';
 import { RANGES, rangeOf, addDays } from './Expenses.jsx';
 import { todayISO } from '../format.js';
+import { shrinkAll } from './photos.js';
 
 const SWITCHES = [
   ['require_scan_to_sell', 'Require scan to sell', 'Typed items need a manager PIN.'], ['blind_counts', 'Blind cash count', 'Cashier does not see the difference at shift close.'],
@@ -23,7 +24,7 @@ export default function Settings() {
       <div className="tabs" style={{ margin: '12px 0' }}>
         {[['stores', 'Stores & rules'], ['users', 'Staff'], ['rate', 'Exchange rate'], ['categories', 'Expense categories'], ['audit', 'Activity log'], ...(owner ? [['telegram', 'Telegram'], ['invoices', 'Telegram invoices'], ['checklist', 'Daily checklist'], ['import', 'Import old records']] : []), ...(sup ? [['backup', 'Recovery & backup'], ['reset', 'Test reset']] : [])].map(([k, l], i) => <button key={k} className={`chip tab ${tab === k ? 'on' : ''}`} onClick={() => setTab(k)}><MiniIcon k={{ stores: 'store', users: 'customers', rate: 'transfers', categories: 'tag', audit: 'history', telegram: 'telegram', invoices: 'income', checklist: 'checklist', import: 'upload', backup: 'backup', reset: 'test' }[k]} h={(i * 47 + 210) % 360} />{l}</button>)}
       </div>
-      {tab === 'stores' && owner && <Stores />}{tab === 'users' && <Users />}{tab === 'rate' && <Rate />}{tab === 'categories' && owner && <Categories />}{tab === 'audit' && <Audit />}{tab === 'telegram' && owner && <Telegram />}{tab === 'invoices' && owner && <InvoiceSettings />}{tab === 'checklist' && owner && <ChecklistSettings />}{tab === 'import' && owner && <ImportOld />}{tab === 'backup' && sup && <Backup />}{tab === 'reset' && sup && <TestReset />}
+      {tab === 'stores' && owner && <Stores />}{tab === 'users' && <Users />}{tab === 'rate' && <Rate />}{tab === 'categories' && owner && <Categories />}{tab === 'audit' && <Audit />}{tab === 'telegram' && owner && <Telegram />}{tab === 'invoices' && owner && <InvoiceSettings />}{tab === 'checklist' && owner && <ChecklistSettings />}{tab === 'import' && owner && <><ImportOld /><AttachPhotos /></>}{tab === 'backup' && sup && <Backup />}{tab === 'reset' && sup && <TestReset />}
     </div>
   );
 }
@@ -398,6 +399,35 @@ function ImportOld() {
       )}
       {done && <div className="muted" style={{ margin: '10px 0' }}>Done. Added {done.added}, skipped {done.skipped}. They are in Expenses or Income, and in the Activity log.</div>}
       {err && <div className="error">{err}</div>}
+    </div>
+  );
+}
+
+// Owner only: pick the exported photos plus the map file, and each photo set is attached to the matching income row (same shop, day and amount).
+function AttachPhotos() {
+  const [stores, setStores] = useState([]); const [sid, setSid] = useState(null); const [msg, setMsg] = useState(''); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
+  useEffect(() => { api.get('/public/stores').then((s) => { setStores(s); setSid((x) => x ?? s[0]?.id); }); }, []);
+  const run = async (e) => {
+    const files = [...(e.target.files || [])]; e.target.value = ''; setErr(''); setMsg('');
+    const mapFile = files.find((f) => /\.json$/i.test(f.name)); if (!mapFile) { setErr('Select the map .json file together with the photos.'); return; }
+    setBusy(true);
+    try {
+      const map = JSON.parse(await mapFile.text()); const byName = new Map(files.map((f) => [f.name, f])); let ok = 0, miss = 0, nofile = 0;
+      for (const [i, it] of map.entries()) {
+        setMsg(`Working… ${i + 1} / ${map.length}`);
+        const fs = (it.files || []).map((n) => byName.get(n)).filter(Boolean); if (!fs.length) { nofile += 1; continue; }
+        const photos = await shrinkAll(fs); const r = await api.post('/income/attach', { store_id: sid, date: it.date, amount: it.amount, photos }); if (r.attached) ok += 1; else miss += 1;
+      }
+      setMsg(`Done. Photos attached to ${ok} rows. No matching row for ${miss}. Photo files missing for ${nofile}.`);
+    } catch (x) { setErr(x.message); } finally { setBusy(false); }
+  };
+  return (
+    <div className="card" style={{ maxWidth: 620, marginTop: 16 }}>
+      <h3>Attach photos to imported income</h3>
+      <p className="muted small">Choose the shop, then select the photo files and the map file together. Each row gets its receipt and bank photos (up to 3).</p>
+      <label>Shop</label><Choice value={sid} onChange={setSid} label="Store" options={stores.map((s) => ({ value: s.id, label: s.name }))} />
+      <div className="row" style={{ margin: '14px 0' }}><label className="btn" style={{ cursor: 'pointer' }}>Choose photos + map<input type="file" multiple accept="image/*,.json,application/json" onChange={run} disabled={busy} style={{ display: 'none' }} /></label></div>
+      {msg && <div className="muted">{msg}</div>}{err && <div className="error">{err}</div>}
     </div>
   );
 }
