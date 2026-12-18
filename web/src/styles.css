@@ -681,3 +681,10 @@ input[type=password]::placeholder { letter-spacing:0; font-size:15px; }
   .xp-amtcol .xp-ibtn svg { width:16px; height:16px; }
   .xp-date-col { line-height:20px; }
 }
+
+.xp-subline { display:contents; } .xp-date-m { display:none; }
+@media (max-width:600px){
+  .xp-row > .xp-date-col { display:none; }
+  .xp-subline { display:flex; align-items:center; gap:8px; }
+  .xp-date-m { display:inline; line-height:22px; font-size:11px; white-space:nowrap; }
+}
