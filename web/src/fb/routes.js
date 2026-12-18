@@ -903,6 +903,8 @@ export function createApi(B, extra = {}) {
     auditIn(batch, null, 'user.create', 'user', uid, { role: b.role, name: b.name });
     await batch.commit(); return { id: uid };
   }
+  // Only known, non-owner-only permissions can be switched off for a person; anything else is dropped.
+  const cleanPerms = (np, old) => { if (np == null) return old || {}; const okp = new Set(Object.values(ROLE_PERMS).flat()); const deny = [...new Set(Array.isArray(np.deny) ? np.deny : [])].filter((p) => typeof p === 'string' && okp.has(p)); return { ...(old?.grant ? { grant: old.grant } : {}), deny }; };
   async function adminUserUpdate(id, b) {
     need('users.manage'); const u = await read('users', id); if (!u) throw notFound();
     const role = b.role || u.role; const active = b.active == null ? u.active : !!b.active;
@@ -915,7 +917,7 @@ export function createApi(B, extra = {}) {
     if (b.password || b.pin) throw bad('USE_RESET', 'Changing a password or PIN is done by the person under My account, or by deleting and re-adding the account.');
     const storeIds = b.store_ids ? b.store_ids.map(Number) : (u.storeIds || []);
     const batch = writeBatch(db);
-    batch.update(ref('users', id), { name: txt(b.name ?? u.name, 80).trim(), role, active, perms: b.perms ?? u.perms ?? {}, lang: b.lang ?? u.lang ?? 'en', storeIds: ['owner', 'shareholder'].includes(role) ? [] : storeIds, phone: (b.phones != null ? phonesIn(b.phones)[0] : b.phone == null ? phonesOfUser(u)[0] : phonesIn([b.phone])[0]) || '', phones: b.phones != null ? phonesIn(b.phones) : b.phone == null ? phonesOfUser(u) : phonesIn([b.phone]), salaryCents: b.salary_usd == null ? (u.salaryCents || 0) : Math.max(0, Math.round(Number(b.salary_usd) * 100)) });
+    batch.update(ref('users', id), { name: txt(b.name ?? u.name, 80).trim(), role, active, perms: ['owner', 'shareholder'].includes(role) ? {} : cleanPerms(b.perms, u.perms), lang: b.lang ?? u.lang ?? 'en', storeIds: ['owner', 'shareholder'].includes(role) ? [] : storeIds, phone: (b.phones != null ? phonesIn(b.phones)[0] : b.phone == null ? phonesOfUser(u)[0] : phonesIn([b.phone])[0]) || '', phones: b.phones != null ? phonesIn(b.phones) : b.phone == null ? phonesOfUser(u) : phonesIn([b.phone]), salaryCents: b.salary_usd == null ? (u.salaryCents || 0) : Math.max(0, Math.round(Number(b.salary_usd) * 100)) });
     const dir = await read('staffDirectory', id);
     const pl = Math.floor(Number(b.pin_length)); const plOk = role === 'cashier' && pl >= 4 && pl <= 6;
     if (dir) batch.update(ref('staffDirectory', id), { name: txt(b.name ?? u.name, 80).trim(), role, active, storeIds: ['owner', 'shareholder'].includes(role) ? [] : storeIds, ...(plOk ? { pinLength: pl } : {}) });

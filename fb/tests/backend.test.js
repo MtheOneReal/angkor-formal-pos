@@ -878,3 +878,13 @@ test('staff pictures: owner sets one, Weekly tasks and staff list show it, bad p
   await api.post(`/admin/users/${me}/photo`, { photo: null });
   assert.equal((await api.get('/tasks?week=2026-10-05')).photos[me], undefined);
 });
+
+test('per-person switches: owner turns a function off for one manager; it leaves their menu and is refused; others unaffected', async () => {
+  const { api } = await setup();
+  const mgr = (await api.get('/admin/users')).users.find((x) => x.email === 'mgr@x.com');
+  await api.put(`/admin/users/${mgr.id}`, { name: mgr.name, role: 'manager', perms: { deny: ['audit.view', 'not.a.perm'], grant: ['payroll.view'] } });
+  assert.deepEqual((await api.get('/admin/users')).users.find((x) => x.id === mgr.id).perms, { deny: ['audit.view'] });
+  await api.post('/auth/logout'); await api.post('/auth/login', { email: 'mgr@x.com', password: 'Mgr-pass-123' });
+  const me = await api.get('/me'); assert.ok(!me.perms.includes('audit.view')); assert.ok(me.perms.includes('pos.sell')); assert.ok(!me.perms.includes('payroll.view'));
+  await fails(api.get('/change-log?from=2026-10-21&to=2026-10-21'), 'FORBIDDEN');
+});

@@ -660,3 +660,11 @@ input[type=password]::placeholder { letter-spacing:0; font-size:15px; }
   .modal-bg { z-index:200; padding:calc(12px + env(safe-area-inset-top)) 12px calc(108px + env(safe-area-inset-bottom)); align-items:flex-end; }
   .modal { max-height:100%; }
 }
+
+/* per-person permission switches */
+.pm-head { all:unset; box-sizing:border-box; width:100%; display:flex; justify-content:space-between; align-items:center; gap:8px; cursor:pointer; }
+.pm-grp { margin:12px 0 2px; font-size:12px; letter-spacing:.04em; text-transform:uppercase; color:var(--muted); }
+.pm-row { all:unset; box-sizing:border-box; width:100%; display:flex; justify-content:space-between; align-items:center; gap:10px; padding:10px 4px; border-bottom:1px solid var(--line); cursor:pointer; font-size:15px; }
+.pm-sw { flex:none; width:46px; height:28px; border-radius:14px; background:var(--line); position:relative; transition:background .15s; }
+.pm-sw::after { content:''; position:absolute; top:3px; left:3px; width:22px; height:22px; border-radius:50%; background:#fff; box-shadow:0 1px 3px rgba(0,0,0,.3); transition:transform .15s; }
+.pm-sw.on { background:var(--ok); } .pm-sw.on::after { transform:translateX(18px); }

@@ -132,7 +132,7 @@ function Users() {
             </div>);
         })}
       </div>
-      {edit && <UserForm u={edit} stores={stores} onClose={() => { setEdit(null); load(); }} onSaved={() => { setEdit(null); load(); }} />}
+      {edit && <UserForm u={edit} stores={stores} rolePerms={data.role_perms || {}} onClose={() => { setEdit(null); load(); }} onSaved={() => { setEdit(null); load(); }} />}
     </div>
   );
 }
@@ -144,13 +144,39 @@ function squarePhoto(file, px = 160) {
     img.onerror = () => { URL.revokeObjectURL(url); no(new Error('Could not read that picture.')); }; img.src = url; });
 }
 
-function UserForm({ u, stores, onClose, onSaved }) {
+const PERM_GROUPS = [
+  ['Selling', [['pos.sell', 'Sell at the register'], ['pos.discount', 'Give discounts'], ['pos.approve', 'Approve discounts and returns'], ['sales.view', 'See sales history'], ['sales.void', 'Cancel (void) a sale'], ['sales.return', 'Take returns'], ['customers.manage', 'Manage customers']]],
+  ['Stock', [['catalog.view', 'See the catalog'], ['cost.view', 'See cost prices'], ['stock.view', 'See stock'], ['stock.view_other', 'See stock in other shops'], ['stock.in', 'Receive new stock'], ['stock.adjust', 'Correct stock counts'], ['transfer.request', 'Ask for a transfer'], ['transfer.approve', 'Approve transfers'], ['transfer.send', 'Send transfers'], ['transfer.receive', 'Receive transfers']]],
+  ['Money', [['expenses.manage', 'Expenses (add, edit, delete)'], ['income.add', 'Add income'], ['income.approve', 'Approve income']]],
+  ['Team and tasks', [['tasks.use', 'Weekly tasks'], ['checklist.use', 'Daily checklist'], ['attendance.use', 'Own attendance'], ['attendance.manage', 'Everyone’s attendance'], ['shift.use', 'Open and close shifts'], ['shift.review', 'Review shifts']]],
+  ['Reports', [['dashboard.view', 'Dashboard'], ['report.view', 'Reports'], ['rank.view', 'Sales ranking'], ['audit.view', 'Activity log'], ['rates.set', 'Set the exchange rate']]],
+];
+function PermSwitches({ role, perms, rolePerms, onChange }) {
+  const base = new Set(rolePerms[role] || []); const deny = new Set(perms?.deny || []);
+  const groups = PERM_GROUPS.map(([g, rows]) => [g, rows.filter(([k]) => base.has(k))]).filter(([, rows]) => rows.length);
+  const [open, setOpen] = useState(false);
+  if (!groups.length) return null;
+  const flip = (k) => { const d = new Set(deny); d.has(k) ? d.delete(k) : d.add(k); onChange({ ...(perms || {}), deny: [...d] }); };
+  return (
+    <div className="card" style={{ marginTop: 10 }}>
+      <button type="button" className="pm-head" onClick={() => setOpen(!open)}><b>What can this person do?</b><span className="small muted">{deny.size ? `${deny.size} switched off` : 'Everything their role allows'} {open ? '▴' : '▾'}</span></button>
+      {open && <>
+        <p className="small muted" style={{ margin: '6px 0 2px' }}>Switch off what this person should not use. It disappears from their menus and is refused inside the app. Other people with the same role are not affected.</p>
+        {groups.map(([g, rows]) => (<div key={g}><div className="pm-grp">{g}</div>
+          {rows.map(([k, label]) => { const on = !deny.has(k); return (
+            <button type="button" key={k} className="pm-row" onClick={() => flip(k)} aria-pressed={on}><span>{label}</span><i className={`pm-sw ${on ? 'on' : ''}`} /></button>); })}
+        </div>))}
+        {deny.size > 0 && <button type="button" className="btn" style={{ marginTop: 8 }} onClick={() => onChange({ ...(perms || {}), deny: [] })}>Switch everything back on</button>}
+      </>}
+    </div>);
+}
+function UserForm({ u, stores, rolePerms = {}, onClose, onSaved }) {
   const { me } = useApp();
   const remove = async () => { if (!window.confirm(`Delete ${u.name} for good?`)) return; try { await api.post(`/admin/users/${u.id}/delete`); onSaved(); } catch (e) { setErr(e.message); } };
   const [f, setF] = useState(u); const [err, setErr] = useState(''); const isNew = !u.id;
   const save = async () => {
     try {
-      const body = { name: f.name, role: f.role, store_ids: f.store_ids, email: f.email || null, lang: f.lang, salary_usd: f.salary_usd === '' || f.salary_usd == null ? 0 : Number(f.salary_usd), phones: (f.phones || []).map((x) => x.trim()).filter(Boolean) };
+      const body = { name: f.name, role: f.role, store_ids: f.store_ids, email: f.email || null, lang: f.lang, perms: ['owner', 'shareholder'].includes(f.role) ? {} : (f.perms || {}), salary_usd: f.salary_usd === '' || f.salary_usd == null ? 0 : Number(f.salary_usd), phones: (f.phones || []).map((x) => x.trim()).filter(Boolean) };
       if (f.password) body.password = f.password; if (f.pin) body.pin = f.pin; if (f.pin_length) body.pin_length = Number(f.pin_length);
       if (isNew) await api.post('/admin/users', body); else await api.put(`/admin/users/${u.id}`, { ...body, active: f.active });
       onSaved();
@@ -169,6 +195,7 @@ function UserForm({ u, stores, onClose, onSaved }) {
       {!['owner', 'shareholder'].includes(f.role) && <><label>Stores</label><div className="row wrap">{stores.map((s) => <button key={s.id} className={`chip ${f.store_ids.includes(s.id) ? 'on' : ''}`} onClick={() => setF({ ...f, store_ids: f.store_ids.includes(s.id) ? f.store_ids.filter((x) => x !== s.id) : [...f.store_ids, s.id] })} title={s.code}>{s.name}</button>)}</div></>}
       {isNew && f.role !== 'cashier' && <><label>Email</label><input value={f.email || ''} onChange={(e) => setF({ ...f, email: e.target.value })} /><label>Password (8+ characters)</label><input type="password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} /></>}
       {isNew && f.role === 'cashier' && <><label>PIN (4–6 digits; it signs in by itself once all digits are typed)</label><input inputMode="numeric" value={f.pin} onChange={(e) => setF({ ...f, pin: e.target.value })} /></>}
+      {!isNew && !['owner', 'shareholder'].includes(f.role) && <PermSwitches role={f.role} perms={f.perms} rolePerms={rolePerms} onChange={(perms) => setF({ ...f, perms })} />}
       <label>Phone numbers (optional)</label>
       {(f.phones?.length ? f.phones : ['']).map((p, i, arr) => (
         <div className="row" style={{ gap: 8, marginBottom: 6 }} key={i}>
