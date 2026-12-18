@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import React, { createContext, useContext, useState, useEffect, useRef, useCallback, useLayoutEffect } from 'react';
 import { tr } from './i18n.js';
 
@@ -9,13 +10,16 @@ export function Modal({ title, onClose, children, wide }) {
   // Keep the page behind still while the pop-up is open (scrolling then moves the pop-up, not the page).
   useEffect(() => { const b = document.body; const prev = b.style.overflow; b.style.overflow = 'hidden'; return () => { b.style.overflow = prev; }; }, []);
   useEffect(() => { const h = (e) => e.key === 'Escape' && onClose?.(); window.addEventListener('keydown', h); return () => window.removeEventListener('keydown', h); }, [onClose]);
-  return (
-    <div className="modal-bg" onMouseDown={(e) => e.target === e.currentTarget && onClose?.()}>
+  // Drawn straight into <body> so no page container can ever stack it under the bottom menu.
+  const themeCls = (document.querySelector('[class*="theme-"]')?.className.match(/theme-\w+/) || [''])[0];
+  return createPortal(
+    <div className={themeCls} style={{ display: 'contents' }}><div className="modal-bg" onMouseDown={(e) => e.target === e.currentTarget && onClose?.()}>
       <div className="modal" style={wide ? { width: 'min(860px,100%)' } : null} role="dialog" aria-modal="true">
         <div className="row between" style={{ marginBottom: 12 }}><h2>{title || ''}</h2><button className="btn" onClick={onClose} aria-label="Close"><BI k="x" h={20} /></button></div>
         {children}
       </div>
-    </div>
+    </div></div>,
+    document.body
   );
 }
 

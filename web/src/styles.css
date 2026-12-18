@@ -654,3 +654,9 @@ input[type=password]::placeholder { letter-spacing:0; font-size:15px; }
 .modal-foot { position:sticky; bottom:-22px; display:flex; gap:10px; align-items:stretch; margin:14px -22px -22px; padding:12px 22px 16px; background:var(--bg); border-top:1px solid var(--line); border-radius:0 0 16px 16px; }
 @media (max-width:560px) { .modal-foot { bottom:-16px; margin:14px -16px -16px; padding:10px 16px 14px; border-radius:0 0 14px 14px; } }
 .wk-av { background:hsl(var(--h, 210) 80% 82%); color:hsl(var(--h, 210) 70% 22%); } .theme-dark .wk-av { background:hsl(var(--h, 210) 45% 32%); color:hsl(var(--h, 210) 85% 88%); } .wk-av img { background:#fff; }
+
+/* phone: the pop-up lives in the space ABOVE the floating bottom menu and scrolls inside itself */
+@media (max-width:860px) {
+  .modal-bg { z-index:200; padding:calc(12px + env(safe-area-inset-top)) 12px calc(108px + env(safe-area-inset-bottom)); align-items:flex-end; }
+  .modal { max-height:100%; }
+}
