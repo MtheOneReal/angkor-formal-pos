@@ -331,6 +331,7 @@ export function createExtras(B) {
   async function incomeUpdate(id, b) {
     need('expenses.manage'); const e = await read('income', id); if (!e) throw notFound('Entry not found.'); assertStore(e.storeId);
     const up = await moneyPatch(e, b);
+    if (b.receipt_no !== undefined) up.receiptNo = txt(b.receipt_no, 40).trim().toUpperCase();
     const add = readPhotos({ photos: b.add_photos }); let merged = null;
     if (add.length) { const old = await read('incomePhotos', id); merged = [...(old ? photoList(old) : []), ...add].slice(0, 3); up.hasPhoto = true; }
     if (!Object.keys(up).length) return { ok: true };
