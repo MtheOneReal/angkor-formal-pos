@@ -646,3 +646,6 @@ input[type=password]::placeholder { letter-spacing:0; font-size:15px; }
 }
 
 .sname-in { display:flex; align-items:center; gap:10px; min-width:0; } .sname-txt { min-width:0; }
+
+/* pop-ups: own the scroll, and sit above the bottom menu */
+.modal-bg { z-index:95; overscroll-behavior:contain; } .modal { overscroll-behavior:contain; -webkit-overflow-scrolling:touch; max-height:92vh; max-height:92dvh; }

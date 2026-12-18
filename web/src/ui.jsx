@@ -6,6 +6,8 @@ export const useApp = () => useContext(Ctx);
 export function useT() { const { lang } = useApp(); return (k) => tr(lang, k); }
 
 export function Modal({ title, onClose, children, wide }) {
+  // Keep the page behind still while the pop-up is open (scrolling then moves the pop-up, not the page).
+  useEffect(() => { const b = document.body; const prev = b.style.overflow; b.style.overflow = 'hidden'; return () => { b.style.overflow = prev; }; }, []);
   useEffect(() => { const h = (e) => e.key === 'Escape' && onClose?.(); window.addEventListener('keydown', h); return () => window.removeEventListener('keydown', h); }, [onClose]);
   return (
     <div className="modal-bg" onMouseDown={(e) => e.target === e.currentTarget && onClose?.()}>
