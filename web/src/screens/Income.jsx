@@ -169,6 +169,7 @@ export default function Income() {
           <div className="xp-paycol"><span className="muted small">{L('Paid with', 'បង់ដោយ')}</span>
             <Choice small value={f.method} onChange={(v) => setF({ ...f, method: String(v) })} label="Paid with" options={['bank', 'cash', 'card'].map((k) => ({ value: k, label: mName(k) }))} />
           </div>
+          <div className="xp-two"><input placeholder={L('Product code (optional)', 'កូដផលិតផល (ជាជម្រើស)')} maxLength={40} value={f.receipt_no} onChange={(e) => setF({ ...f, receipt_no: e.target.value })} aria-label="Product code" /></div>
           <div className="xp-two"><input placeholder={L('Note, e.g. customer name (optional)', 'កំណត់ចំណាំ ឧ. ឈ្មោះអតិថិជន (ជាជម្រើស)')} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></div>
           {f.photos.length > 0 && <div className="xp-thumbs" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>{f.photos.map((p, i) => <div key={i} className="xp-thumb"><img src={p} alt="Receipt" /><button type="button" className="xp-ibtn" aria-label="Remove photo" onClick={() => setF({ ...f, photos: f.photos.filter((_, j) => j !== i) })}><NavIcon k="x" /></button></div>)}<span className="muted small">{f.photos.length} {L('photo(s) added', 'រូបបានភ្ជាប់')}</span></div>}
           {store === 'all' && <p className="muted small">New entries are added to your current store ({me.stores.find((s) => s.id === me.store_id)?.name}).</p>}
