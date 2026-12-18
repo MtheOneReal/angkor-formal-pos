@@ -372,14 +372,15 @@ function rowsFromCsv(text) {
   if (hi < 0) throw new Error('This file has no Date and Amount columns.');
   const h = all[hi].map((x) => x.trim().toLowerCase()); const ix = (n) => h.indexOf(n);
   const get = (r, n) => (ix(n) >= 0 ? String(r[ix(n)] ?? '').trim() : '');
+  if (ix('category') < 0) return all.slice(hi + 1).filter((r) => get(r, 'date')).map((r) => ({ kind: 'income', date: isoDate(get(r, 'date')), amount: Number(get(r, 'amount').replace(/,/g, '')), ref: get(r, 'ref'), note: get(r, 'note') }));
   return all.slice(hi + 1).filter((r) => get(r, 'import').toUpperCase() === 'TRUE' && get(r, 'date')).map((r) => ({ date: isoDate(get(r, 'date')), category: get(r, 'category'), amount: Number(get(r, 'amount').replace(/,/g, '')), currency: get(r, 'currency').toUpperCase() === 'KHR' ? 'KHR' : 'USD', paid_by: get(r, 'paid by'), note: get(r, 'what') }));
 }
 function ImportOld() {
   const [stores, setStores] = useState([]); const [sid, setSid] = useState(null); const [rows, setRows] = useState(null); const [prev, setPrev] = useState(null); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false); const [done, setDone] = useState(null);
   useEffect(() => { api.get('/public/stores').then((s) => { setStores(s); setSid((x) => x ?? s[0]?.id); }); }, []);
-  const check = async (r, store) => { setErr(''); setPrev(null); if (!r || !store) return; try { setPrev(await api.post('/expenses/import', { store_id: store, rows: r, dry_run: true })); } catch (e) { setErr(e.message); } };
+  const check = async (r, store) => { setErr(''); setPrev(null); if (!r || !store) return; try { setPrev(await api.post(r[0]?.kind === 'income' ? '/income/import' : '/expenses/import', { store_id: store, rows: r, dry_run: true })); } catch (e) { setErr(e.message); } };
   const pick = async (e) => { const f = e.target.files?.[0]; if (!f) return; setDone(null); try { const r = rowsFromCsv(await f.text()); setRows(r); await check(r, sid); } catch (x) { setRows(null); setPrev(null); setErr(x.message); } e.target.value = ''; };
-  const go = async () => { setBusy(true); setErr(''); try { setDone(await api.post('/expenses/import', { store_id: sid, rows })); setPrev(null); setRows(null); } catch (e) { setErr(e.message); } finally { setBusy(false); } };
+  const go = async () => { setBusy(true); setErr(''); try { setDone(await api.post(rows[0]?.kind === 'income' ? '/income/import' : '/expenses/import', { store_id: sid, rows })); setPrev(null); setRows(null); } catch (e) { setErr(e.message); } finally { setBusy(false); } };
   const usd = (n) => `$${Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 })}`; const khr = (n) => `${Number(n).toLocaleString('en-US')}៛`;
   return (
     <div className="card" style={{ maxWidth: 620 }}>
@@ -395,7 +396,7 @@ function ImportOld() {
           <div className="row"><button className="btn primary" disabled={busy || !prev.to_add} onClick={go}>Import {prev.to_add} rows</button></div>
         </div>
       )}
-      {done && <div className="muted" style={{ margin: '10px 0' }}>Done. Added {done.added}, skipped {done.skipped}. They are in Expenses and in the Activity log.</div>}
+      {done && <div className="muted" style={{ margin: '10px 0' }}>Done. Added {done.added}, skipped {done.skipped}. They are in Expenses or Income, and in the Activity log.</div>}
       {err && <div className="error">{err}</div>}
     </div>
   );

@@ -155,6 +155,34 @@ export function createExtras(B) {
     }
     return { ...out, added: fresh.length };
   }
+  // Owner only: bring in old income rows. Skips a row only when the same shop, day and amount already exist (counted, so two real sales of the same size both go in). dry_run only counts.
+  async function incomeImport(b) {
+    if (S().user.role !== 'owner') throw forbidden('Only the owner can import old records.');
+    const storeId = assertStore(b.store_id); const src = Array.isArray(b.rows) ? b.rows : [];
+    if (!src.length) throw bad('BAD_INPUT', 'There are no rows to import.'); if (src.length > 400) throw bad('BAD_INPUT', 'Import at most 400 rows at a time.');
+    const rate = await B.currentRate(); const rows = [];
+    for (const [i, r] of src.entries()) {
+      const date = dateOk(r.date); const amount = Number(r.amount);
+      if (!date || !(amount > 0)) throw bad('BAD_INPUT', `Row ${i + 1} is not complete (date and amount are needed).`);
+      const cents = Math.round(amount * 100); rows.push({ date, amount, cents, note: txt(r.note, 200), ref: txt(r.ref, 40).trim() });
+    }
+    const months = [...new Set(rows.map((r) => r.date.slice(0, 7)))]; const have = new Map();
+    for (const m of months) for (const e of await list('income', where('storeId', '==', storeId), where('month', '==', m))) { const k = `${e.date}|${e.amountCents}`; have.set(k, (have.get(k) || 0) + 1); }
+    const fresh = []; let skipped = 0;
+    for (const r of rows) { const k = `${r.date}|${r.cents}`; if ((have.get(k) || 0) > 0) { have.set(k, have.get(k) - 1); skipped += 1; } else fresh.push(r); }
+    const out = { dry_run: !!b.dry_run, to_add: fresh.length, skipped, total_usd: fresh.reduce((a, r) => a + r.amount, 0), total_khr: 0, new_categories: [] };
+    if (b.dry_run || !fresh.length) return { ...out, added: 0 };
+    for (let i = 0; i < fresh.length; i += 150) {
+      const wb = writeBatch(db);
+      for (const r of fresh.slice(i, i + 150)) {
+        const d = doc(collection(db, 'income'));
+        wb.set(d, { hasPhoto: false, storeId, date: r.date, month: r.date.slice(0, 7), receiptNo: r.ref, payMethod: 'bank', amountCents: r.cents, inputCurrency: 'USD', inputAmount: Math.round(r.amount * 100) / 100, rate, note: r.note, imported: true, createdBy: S().uid, createdByName: S().user.name, createdTs: now() });
+        auditIn(wb, storeId, 'income.add', 'income', d.id, { receiptNo: r.ref, cents: r.cents, date: r.date, imported: true });
+      }
+      await wb.commit().catch(wrap('Could not import'));
+    }
+    return { ...out, added: fresh.length };
+  }
   async function expenseDelete(id) {
     need('expenses.manage'); const e = await read('expenses', id); if (!e) throw notFound('Expense not found.'); assertStore(e.storeId);
     const wb = writeBatch(db); wb.delete(ref('expenses', id)); if (e.hasPhoto) wb.delete(ref('expensePhotos', id)); auditIn(wb, e.storeId, 'expense.delete', 'expense', id, { category: e.category, cents: e.amountCents, date: e.date, note: e.note });
@@ -588,6 +616,7 @@ export function createExtras(B) {
     if (method === 'POST' && path === '/expense-settings') return expenseSettings(b);
     if (method === 'GET' && (m = path.match(/^\/expenses\/([^/]+)\/photo$/))) return expensePhoto(m[1]);
     if (method === 'POST' && path === '/expenses/import') return expensesImport(b);
+    if (method === 'POST' && path === '/income/import') return incomeImport(b);
     if (method === 'POST' && path === '/expenses') return expenseAdd(b);
     if (method === 'GET' && path === '/income-pending') return pendingList(q);
     if (method === 'GET' && path === '/income-pending/count') return pendingCount();
