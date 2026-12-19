@@ -169,7 +169,7 @@ service cloud.firestore {
 
     // Daily totals the dashboard reads. Cashiers may add to them but never read them.
     match /dailyStats/{key} {
-      allow read: if active() && isLead() && inStore(resource.data.storeId);
+      allow read: if active() && isLead(); // managers see the dashboard of every shop
       allow create, update: if active() && inStore(request.resource.data.storeId);
       allow delete: if testReset();
     }
@@ -184,7 +184,7 @@ service cloud.firestore {
 
     // Monthly totals (for the year view).
     match /monthStats/{key} {
-      allow read: if active() && (isPartner() || (isLead() && inStore(resource.data.storeId)));
+      allow read: if active() && (isPartner() || isLead());
       allow create, update: if active() && inStore(request.resource.data.storeId);
       allow delete: if testReset();
     }
@@ -212,7 +212,7 @@ service cloud.firestore {
 
     // ---------- transfers between stores ----------
     match /transfers/{id} {
-      allow read: if active() && (isOwner() || inStore(resource.data.fromStoreId) || inStore(resource.data.toStoreId));
+      allow read: if active() && (isLead() || inStore(resource.data.fromStoreId) || inStore(resource.data.toStoreId));
       allow create: if active()
         && (inStore(request.resource.data.fromStoreId) || inStore(request.resource.data.toStoreId))
         && request.resource.data.requestedBy == request.auth.uid
@@ -247,7 +247,7 @@ service cloud.firestore {
     // ---------- expenses ----------
     match /expenseCategories/{id} { allow read: if active(); allow write: if isOwner(); }
     match /expenses/{id} {
-      allow read: if active() && (isPartner() || (isLead() && (resource == null || inStore(resource.data.storeId))));
+      allow read: if active() && (isPartner() || isLead());
       allow create: if leadOf(request.resource.data.storeId) && request.resource.data.createdBy == request.auth.uid;
       allow delete: if leadOf(resource.data.storeId);
       allow update: if leadOf(resource.data.storeId) && request.resource.data.storeId == resource.data.storeId && request.resource.data.createdBy == resource.data.createdBy;

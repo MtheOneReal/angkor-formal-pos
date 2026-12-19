@@ -962,7 +962,8 @@ export function createApi(B, extra = {}) {
     need('dashboard.view');
     const stores = await B.loadStores(); let ids;
     const sel = String(q.store || 'all');
-    if (sel === 'all') ids = (can('dashboard.all_stores') ? stores.filter((s) => s.active !== false).map((s) => s.id) : S().stores).filter((i) => stores.find((s) => s.id === i)?.kind !== 'warehouse'); else ids = sel.split(',').map((x) => assertStore(x));
+    const wide = can('dashboard.all_stores') || ['manager', 'owner'].includes(S().user.role); // every manager sees the dashboard of every shop
+    if (sel === 'all') ids = (wide ? stores.filter((s) => s.active !== false).map((s) => s.id) : S().stores).filter((i) => stores.find((s) => s.id === i)?.kind !== 'warehouse'); else ids = sel.split(',').map((x) => (wide ? (stores.find((s) => s.id === Number(x)) ? Number(x) : assertStore(x)) : assertStore(x)));
     if (!ids.length) throw bad('NO_STORES', 'No store selected.');
     const pr = periodRange(q); const seeCost = can('cost.view'); const costs = seeCost ? await B.loadCosts() : new Map(); const cat = await B.loadCatalog();
     const useMonths = q.period === 'year';
