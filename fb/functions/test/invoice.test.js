@@ -56,3 +56,10 @@ test('re-post with a transfer of the balance: takes the transfer, no question', 
   const d = decideInvoice(read({ invoice: { total: 370, paid: 100, balance: 270, currency: 'USD', date: '2026-12-17' }, transfer: { amount: 270, currency: 'USD' } }), '2026-12-19', { repost: true });
   assert.equal(d.amountCents, 27000); assert.deepEqual(d.questions, []);
 });
+
+test('a misread invoice year files the sale under the day it was posted', () => {
+  const r = decideInvoice({ is_invoice: true, invoice: { total: 120, date: '2022-12-19' }, transfer: { amount: 120 } }, '2026-12-19');
+  assert.equal(r.date, '2026-12-19'); assert.ok(r.warnings.includes('date_differs'));
+  const near = decideInvoice({ is_invoice: true, invoice: { total: 120, date: '2026-12-17' }, transfer: { amount: 120 } }, '2026-12-19');
+  assert.equal(near.date, '2026-12-17');
+});

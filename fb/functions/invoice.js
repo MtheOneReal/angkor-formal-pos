@@ -44,6 +44,8 @@ export function decideInvoice(read, msgDate, opts = {}) {
   out.totalCents = T; out.paidCents = P && P < T ? P : 0; out.transferCents = X; out.receiptNoRead = String(inv.receipt_no || '').slice(0, 30);
   const d = /^\d{4}-\d{2}-\d{2}$/.test(String(inv.date || '')) ? inv.date : null; out.date = d || msgDate;
   if (d && msgDate && dayDiff(d, msgDate) >= 1) out.warnings.push('date_differs');
+  // A handwritten date far from the day it was posted is almost always a misread (e.g. the wrong year): file it under the day it was posted.
+  if (d && msgDate && dayDiff(d, msgDate) > 7) out.date = msgDate;
   const deposit = out.paidCents > 0;
   if (opts.repost && deposit) { // the same invoice posted again later = the balance was paid now; the deposit was already recorded by its own card
     const B = usdInv && cents(inv.balance) ? cents(inv.balance) : T - P; out.amountCents = X || B; out.warnings.push('balance');
