@@ -148,10 +148,26 @@ function Users() {
   const endDrag = async () => { if (!dragId) return; setDragId(null); try { await api.post('/admin/users/order', { ids: orderRef.current }); } catch (x) { alert(x.message); load(); } };
   if (!me.perms.includes('users.manage')) return <p className="muted">Only owners can manage staff.</p>;
   if (!data) return null;
+  const hueOf = (n) => [...String(n || '?')].reduce((h, c) => (h * 31 + c.codePointAt(0)) % 360, 0);
+  const byId = Object.fromEntries(data.users.map((x) => [x.id, x]));
+  const teamPill = (u) => {
+    const boss = u.manager_id && byId[u.manager_id]; const n = data.users.filter((x) => x.active && x.manager_id === u.id).length;
+    if (boss) return <div><span className="teampill" style={{ '--th': hueOf(boss.name) }}>↳ {boss.name}</span></div>;
+    if (n) return <div><span className="teampill lead" style={{ '--th': hueOf(u.name) }}>Leads {n}</span></div>;
+    return null;
+  };
+  const byTeam = async () => {
+    const act = data.users; const leadIds = act.filter((x) => act.some((y) => y.manager_id === x.id)).map((x) => x.id);
+    const ids = []; const add = (id) => { if (!ids.includes(id)) ids.push(id); };
+    for (const l of act.filter((x) => leadIds.includes(x.id) && x.role === 'manager')) { add(l.id); act.filter((x) => x.manager_id === l.id).forEach((x) => add(x.id)); }
+    for (const l of act.filter((x) => leadIds.includes(x.id) && x.role !== 'manager')) { add(l.id); act.filter((x) => x.manager_id === l.id).forEach((x) => add(x.id)); }
+    act.forEach((x) => add(x.id));
+    await api.post('/admin/users/order', { ids }); load();
+  };
   return (
     <div>
       <button className="btn primary" onClick={() => setEdit({ name: '', role: 'cashier', store_ids: [], email: '', password: '', pin: '1212' })}><BI k="plus" h={150} /> Add staff</button>
-      <div className="row" style={{ gap: 8, marginTop: 12 }}><button className={`chip ${view === 'list' ? 'on' : ''}`} onClick={() => setView('list')}>List</button><button className={`chip ${view === 'tree' ? 'on' : ''}`} onClick={() => setView('tree')}>Team structure</button></div>
+      <div className="row" style={{ gap: 8, marginTop: 12 }}><button className={`chip ${view === 'list' ? 'on' : ''}`} onClick={() => setView('list')}>List</button><button className={`chip ${view === 'tree' ? 'on' : ''}`} onClick={() => setView('tree')}>Team structure</button>{view === 'list' && <button className="chip" style={{ marginLeft: 'auto' }} onClick={byTeam}>Arrange by team</button>}</div>
       {view === 'tree' && <Structure users={data.users} stores={stores} onOpen={(u) => setEdit({ ...u, password: '', pin: '' })} />}
       {view === 'list' && <div className="card stafflist" style={{ marginTop: 12 }} ref={listRef}>
         <div className="srow shead"><span>Name</span><span>Role</span><span>Shops</span><span>Phone</span><span className="r">Salary / month</span></div>
@@ -159,7 +175,7 @@ function Users() {
           const shops = u.role === 'owner' || u.role === 'shareholder' ? 'All shops' : u.store_ids.map((id) => stores.find((s) => s.id === id)?.name).filter(Boolean).join(' · ');
           return (
             <div key={u.id} data-uid={u.id} className={`srow click ${dragId === u.id ? 'dragging' : ''}`} role="button" tabIndex={0} onClick={() => setEdit({ ...u, password: '', pin: '' })} onKeyDown={(e) => e.key === 'Enter' && setEdit({ ...u, password: '', pin: '' })} style={{ opacity: u.active ? 1 : .5 }}>
-              <span className="sname"><span className="sname-in"><span className="grip" title="Drag to move" onClick={(e) => e.stopPropagation()} onPointerDown={(e) => startDrag(e, u.id)} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={endDrag}><svg width="14" height="20" viewBox="0 0 14 20" fill="currentColor"><circle cx="4" cy="4" r="1.6"/><circle cx="10" cy="4" r="1.6"/><circle cx="4" cy="10" r="1.6"/><circle cx="10" cy="10" r="1.6"/><circle cx="4" cy="16" r="1.6"/><circle cx="10" cy="16" r="1.6"/></svg></span><Avatar name={u.name} photo={u.photo} hue={[...String(u.name || '?')].reduce((h, c) => (h * 31 + c.codePointAt(0)) % 360, 0)} size={34} /><span className="sname-txt"><b>{u.name}</b>{u.is_super && <span className="badge ok" style={{ marginLeft: 8 }}>👑 Super admin</span>}{u.demo && <span className="badge low" style={{ marginLeft: 8 }}>demo</span>}{!u.active && <span className="badge" style={{ marginLeft: 8 }}>inactive</span>}{u.email && <div className="small muted">{u.email}</div>}</span></span></span>
+              <span className="sname"><span className="sname-in"><span className="grip" title="Drag to move" onClick={(e) => e.stopPropagation()} onPointerDown={(e) => startDrag(e, u.id)} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={endDrag}><svg width="14" height="20" viewBox="0 0 14 20" fill="currentColor"><circle cx="4" cy="4" r="1.6"/><circle cx="10" cy="4" r="1.6"/><circle cx="4" cy="10" r="1.6"/><circle cx="10" cy="10" r="1.6"/><circle cx="4" cy="16" r="1.6"/><circle cx="10" cy="16" r="1.6"/></svg></span><Avatar name={u.name} photo={u.photo} hue={[...String(u.name || '?')].reduce((h, c) => (h * 31 + c.codePointAt(0)) % 360, 0)} size={34} /><span className="sname-txt"><b>{u.name}</b>{u.is_super && <span className="badge ok" style={{ marginLeft: 8 }}>👑 Super admin</span>}{u.demo && <span className="badge low" style={{ marginLeft: 8 }}>demo</span>}{!u.active && <span className="badge" style={{ marginLeft: 8 }}>inactive</span>}{u.email && <div className="small muted">{u.email}</div>}{teamPill(u)}</span></span></span>
               <span><span className="badge">{u.role}</span></span>
               <span className="sshops">{shops || '—'}</span>
               <span className="sphone"><PhoneDrop phones={u.phones || (u.phone ? [u.phone] : [])} /></span>
