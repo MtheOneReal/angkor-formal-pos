@@ -110,11 +110,32 @@ function Stores() {
   );
 }
 
+function Structure({ users, stores, onOpen }) {
+  const shopOf = (u) => (u.role === 'owner' ? 'All shops' : (u.store_ids || []).map((id) => stores.find((s) => s.id === id)?.name).filter(Boolean).join(' · '));
+  const hue = (n) => [...String(n || '?')].reduce((h, c) => (h * 31 + c.codePointAt(0)) % 360, 0);
+  const active = users.filter((u) => u.active);
+  const leads = active.filter((u) => ['manager', 'owner'].includes(u.role) && active.some((x) => x.manager_id === u.id));
+  const ids = new Set(leads.map((l) => l.id));
+  const loose = active.filter((u) => u.role === 'cashier' && !ids.has(u.manager_id));
+  const Person = ({ u, big }) => (
+    <button type="button" className="orgp" onClick={() => onOpen(u)}>
+      <Avatar name={u.name} photo={u.photo} hue={hue(u.name)} size={big ? 44 : 34} />
+      <span className="orgp-t"><b>{u.name}</b><span className="muted small">{big ? `${u.role} · ` : ''}{shopOf(u) || '—'}</span></span>
+    </button>);
+  return (
+    <div className="orggrid" style={{ marginTop: 12 }}>
+      {leads.map((l) => { const team = active.filter((x) => x.manager_id === l.id); return (
+        <div key={l.id} className="card orgcard"><Person u={l} big /><div className="orgteam"><div className="muted small" style={{ marginBottom: 6 }}>{team.length} {team.length === 1 ? 'person' : 'people'}</div>{team.map((m) => <Person key={m.id} u={m} />)}</div></div>); })}
+      {loose.length > 0 && <div className="card orgcard"><b>Not assigned yet</b><div className="orgteam">{loose.map((m) => <Person key={m.id} u={m} />)}</div></div>}
+    </div>
+  );
+}
+
 function Users() {
   const { me } = useApp(); const [data, setData] = useState(null); const [stores, setStores] = useState([]); const [edit, setEdit] = useState(null);
   const load = () => api.get('/admin/users').then(setData);
   useEffect(() => { load(); api.get('/public/stores').then(setStores); }, []);
-  const [dragId, setDragId] = useState(null); const listRef = React.useRef(null); const orderRef = React.useRef([]);
+  const [view, setView] = useState('list'); const [dragId, setDragId] = useState(null); const listRef = React.useRef(null); const orderRef = React.useRef([]);
   const startDrag = (e, id) => { e.preventDefault(); e.stopPropagation(); try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* ignore */ } orderRef.current = data.users.map((u) => u.id); setDragId(id); };
   const moveDrag = (e) => {
     if (!dragId) return;
@@ -130,7 +151,9 @@ function Users() {
   return (
     <div>
       <button className="btn primary" onClick={() => setEdit({ name: '', role: 'cashier', store_ids: [], email: '', password: '', pin: '1212' })}><BI k="plus" h={150} /> Add staff</button>
-      <div className="card stafflist" style={{ marginTop: 12 }} ref={listRef}>
+      <div className="row" style={{ gap: 8, marginTop: 12 }}><button className={`chip ${view === 'list' ? 'on' : ''}`} onClick={() => setView('list')}>List</button><button className={`chip ${view === 'tree' ? 'on' : ''}`} onClick={() => setView('tree')}>Team structure</button></div>
+      {view === 'tree' && <Structure users={data.users} stores={stores} onOpen={(u) => setEdit({ ...u, password: '', pin: '' })} />}
+      {view === 'list' && <div className="card stafflist" style={{ marginTop: 12 }} ref={listRef}>
         <div className="srow shead"><span>Name</span><span>Role</span><span>Shops</span><span>Phone</span><span className="r">Salary / month</span></div>
         {data.users.map((u) => {
           const shops = u.role === 'owner' || u.role === 'shareholder' ? 'All shops' : u.store_ids.map((id) => stores.find((s) => s.id === id)?.name).filter(Boolean).join(' · ');
@@ -143,8 +166,8 @@ function Users() {
               <span className="r snum">{u.salary_usd ? `$${u.salary_usd.toLocaleString()}` : <span className="muted">—</span>}</span>
             </div>);
         })}
-      </div>
-      {edit && <UserForm u={edit} stores={stores} rolePerms={data.role_perms || {}} onClose={() => { setEdit(null); load(); }} onSaved={() => { setEdit(null); load(); }} />}
+      </div>}
+      {edit && <UserForm u={edit} leads={data.users.filter((x) => x.active && ['manager', 'owner'].includes(x.role) && x.id !== edit.id)} stores={stores} rolePerms={data.role_perms || {}} onClose={() => { setEdit(null); load(); }} onSaved={() => { setEdit(null); load(); }} />}
     </div>
   );
 }
@@ -182,13 +205,13 @@ function PermSwitches({ role, perms, rolePerms, onChange }) {
       </>}
     </div>);
 }
-function UserForm({ u, stores, rolePerms = {}, onClose, onSaved }) {
+function UserForm({ u, stores, leads = [], rolePerms = {}, onClose, onSaved }) {
   const { me } = useApp();
   const remove = async () => { if (!window.confirm(`Delete ${u.name} for good?`)) return; try { await api.post(`/admin/users/${u.id}/delete`); onSaved(); } catch (e) { setErr(e.message); } };
   const [f, setF] = useState(u); const [err, setErr] = useState(''); const isNew = !u.id;
   const save = async () => {
     try {
-      const body = { name: f.name, role: f.role, store_ids: f.store_ids, email: f.email || null, lang: f.lang, perms: ['owner', 'shareholder'].includes(f.role) ? {} : (f.perms || {}), salary_usd: f.salary_usd === '' || f.salary_usd == null ? 0 : Number(f.salary_usd), phones: (f.phones || []).map((x) => x.trim()).filter(Boolean) };
+      const body = { manager_id: f.manager_id || '', name: f.name, role: f.role, store_ids: f.store_ids, email: f.email || null, lang: f.lang, perms: ['owner', 'shareholder'].includes(f.role) ? {} : (f.perms || {}), salary_usd: f.salary_usd === '' || f.salary_usd == null ? 0 : Number(f.salary_usd), phones: (f.phones || []).map((x) => x.trim()).filter(Boolean) };
       if (f.password) body.password = f.password; if (f.pin) body.pin = f.pin; if (f.pin_length) body.pin_length = Number(f.pin_length);
       if (isNew) await api.post('/admin/users', body); else await api.put(`/admin/users/${u.id}`, { ...body, active: f.active });
       onSaved();
@@ -208,6 +231,7 @@ function UserForm({ u, stores, rolePerms = {}, onClose, onSaved }) {
       {isNew && f.role !== 'cashier' && <><label>Email</label><input value={f.email || ''} onChange={(e) => setF({ ...f, email: e.target.value })} /><label>Password (8+ characters)</label><input type="password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} /></>}
       {isNew && f.role === 'cashier' && <><label>PIN (4–6 digits; it signs in by itself once all digits are typed)</label><input inputMode="numeric" value={f.pin} onChange={(e) => setF({ ...f, pin: e.target.value })} />{f.pin === '1212' && <p className="small muted">Default PIN 1212. They must choose their own PIN the first time they sign in.</p>}</>}
       {!isNew && !['owner', 'shareholder'].includes(f.role) && <PermSwitches role={f.role} perms={f.perms} rolePerms={rolePerms} onChange={(perms) => setF({ ...f, perms })} />}
+      {!['owner', 'shareholder'].includes(f.role) && f.role !== 'manager' && leads.length > 0 && <><label>Reports to</label><div className="row wrap" style={{ gap: 8 }}><button type="button" className={`chip ${!f.manager_id ? 'on' : ''}`} onClick={() => setF({ ...f, manager_id: '' })}>No one</button>{leads.map((l) => <button type="button" key={l.id} className={`chip ${f.manager_id === l.id ? 'on' : ''}`} onClick={() => setF({ ...f, manager_id: l.id })}>{l.name}</button>)}</div></>}
       <label>Phone numbers (optional)</label>
       {(f.phones?.length ? f.phones : ['']).map((p, i, arr) => (
         <div className="row" style={{ gap: 8, marginBottom: 6 }} key={i}>
