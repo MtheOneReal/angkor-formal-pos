@@ -698,3 +698,7 @@ input[type=password]::placeholder { letter-spacing:0; font-size:15px; }
 .orgp-t { display:flex; flex-direction:column; min-width:0; }
 
 .teampill { display:inline-block; margin-top:3px; padding:2px 10px; border-radius:999px; font-size:12px; font-weight:600; background:hsl(var(--th) 70% 88%); color:hsl(var(--th) 55% 28%); } .teampill.lead { background:hsl(var(--th) 55% 32%); color:#fff; }
+
+.xp-netrow { display: grid; grid-template-columns: 1fr auto auto; gap: 14px; align-items: center; padding: 9px 0; border-top: 1px solid var(--line, #eee); }
+.xp-netrow:first-of-type { border-top: 0; }
+@media (max-width: 640px) { .xp-netrow { grid-template-columns: 1fr auto; } .xp-netrow .muted { grid-column: 1 / -1; order: 3; } }

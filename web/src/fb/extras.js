@@ -280,7 +280,13 @@ export function createExtras(B) {
     for (const id of ids) for (const m of monthsBetween(from.slice(0, 7), to.slice(0, 7))) for (const r of await list('income', where('storeId', '==', id), where('month', '==', m))) if (r.date >= from && r.date <= to) rows.push(r);
     rows.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.createdTs - a.createdTs));
     const byMethod = {}; let total = 0; for (const r of rows) { const k = r.payMethod || 'other'; byMethod[k] = (byMethod[k] || 0) + r.amountCents; total += r.amountCents; }
-    return { month, from, to, total_cents: total, by_method: Object.entries(byMethod).map(([method, cents]) => ({ method, cents })).sort((a, b) => b.cents - a.cents), rows: rows.map(incView) };
+    // Net income = income minus the expenses recorded in the same dates, for each shop (needs expense access).
+    let shops = null;
+    if (can('expenses.manage')) {
+      const exp = await expensesFor(ids, from, to); const names = Object.fromEntries((await B.loadStores()).map((s) => [s.id, s.name]));
+      shops = ids.map((id) => { const inc = rows.filter((r) => r.storeId === id).reduce((a, r) => a + r.amountCents, 0); const ex = exp.filter((r) => r.storeId === id).reduce((a, r) => a + r.amountCents, 0); return { store_id: id, name: names[id] || '', income_cents: inc, expense_cents: ex, net_cents: inc - ex }; });
+    }
+    return { month, from, to, total_cents: total, shops, expense_cents: shops ? shops.reduce((a, s) => a + s.expense_cents, 0) : null, net_cents: shops ? total - shops.reduce((a, s) => a + s.expense_cents, 0) : null, by_method: Object.entries(byMethod).map(([method, cents]) => ({ method, cents })).sort((a, b) => b.cents - a.cents), rows: rows.map(incView) };
   }
   async function incomeAdd(b) {
     need('income.add'); const storeId = assertStore(b.store_id); const date = dateOk(b.date); if (!date) throw bad('BAD_INPUT', 'Choose a date.');

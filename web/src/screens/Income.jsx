@@ -121,9 +121,14 @@ export default function Income() {
       </div>
           <div className="xp-cards">
             <div className="xp-card"><div className="muted small">{L(`Income ${period}`, `ចំណូល ${period}`)}</div><div className="xp-big">{usd(total)}</div><div className="muted small">{data ? `${rows.length} ${L('receipts', 'វិក្កយបត្រ')}` : ''}</div></div>
+            {data && data.net_cents != null && <div className="xp-card"><div className="muted small">{L(`Net income ${period}`, `ចំណូលសុទ្ធ ${period}`)}</div><div className="xp-big" style={{ color: data.net_cents < 0 ? '#c0392b' : undefined }}>{usd(data.net_cents)}</div><div className="muted small">{L('Income', 'ចំណូល')} {usd(total)} − {L('expenses', 'ចំណាយ')} {usd(data.expense_cents)}</div></div>}
             <div className="xp-card"><div className="muted small">{L('Today', 'ថ្ងៃនេះ')}</div><div className="xp-big">{todayIn ? usd(today) : '—'}</div><div className="muted small">{todayIn ? `${rows.filter((r) => r.date === todayISO()).length} ${L('receipts', 'វិក្កយបត្រ')}` : L('not in this period', 'មិនស្ថិតក្នុងអំឡុងពេលនេះ')}</div></div>
           </div>
 
+          {data && data.shops && data.shops.length > 1 && <div className="xp-card">
+            <h3 className="xp-title">{L('Net income by shop', 'ចំណូលសុទ្ធតាមហាង')}</h3>
+            {data.shops.map((s) => <div className="xp-netrow" key={s.store_id}><b>{s.name}</b><span className="muted small">{L('Income', 'ចំណូល')} {usd(s.income_cents)} − {L('expenses', 'ចំណាយ')} {usd(s.expense_cents)}</span><b className="num" style={{ color: s.net_cents < 0 ? '#c0392b' : '#1e8e5a' }}>{usd(s.net_cents)}</b></div>)}
+          </div>}
           <div className="xp-card">
             <h3 className="xp-title">{L('By payment', 'តាមការបង់ប្រាក់')}</h3>
             {parts.length ? (
