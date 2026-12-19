@@ -260,17 +260,17 @@ service cloud.firestore {
       allow update: if leadOf(resource.data.storeId) && request.resource.data.storeId == resource.data.storeId;
     }
 
-    // ---------- income: one entry per paper receipt. Anyone in the shop adds; managers and owners remove a mistake ----------
+    // ---------- income: one entry per paper receipt. Cashiers cannot see or add income; managers and owners (and partners, read only) can ----------
     match /income/{id} {
-      allow read: if active() && (isPartner() || inStore(resource.data.storeId));
-      allow create: if active() && !isPartner() && inStore(request.resource.data.storeId) && request.resource.data.createdBy == request.auth.uid;
+      allow read: if active() && (isPartner() || (isLead() && inStore(resource.data.storeId)));
+      allow create: if active() && isLead() && inStore(request.resource.data.storeId) && request.resource.data.createdBy == request.auth.uid;
       allow delete: if leadOf(resource.data.storeId);
       // Edits: managers/owners of that shop only, and the shop and the person who wrote it cannot be changed. The server-written change log records every edit.
       allow update: if leadOf(resource.data.storeId) && request.resource.data.storeId == resource.data.storeId && request.resource.data.createdBy == resource.data.createdBy;
     }
     match /incomePhotos/{id} {
-      allow read: if active() && !isPartner() && inStore(resource.data.storeId);
-      allow create: if active() && !isPartner() && inStore(request.resource.data.storeId);
+      allow read: if active() && isLead() && inStore(resource.data.storeId);
+      allow create: if active() && isLead() && inStore(request.resource.data.storeId);
       allow delete: if leadOf(resource.data.storeId);
       allow update: if leadOf(resource.data.storeId) && request.resource.data.storeId == resource.data.storeId;
     }
