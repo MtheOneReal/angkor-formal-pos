@@ -208,7 +208,8 @@ export const invoiceProcess = onSchedule({ schedule: 'every 1 minutes', timeZone
     const chat = await alertChat(); const shop = (await db.doc(`stores/${x.storeId}`).get()).data()?.name || `Shop ${x.storeId}`;
     for (let i = 0; i < sales.length; i++) {
       const d = await toPending(i ? `${q.id}_${i + 1}` : q.id, x, sales[i], cfg); if (!d) continue;
-      if (chat) { try { await sendTelegram(TELEGRAM_BOT_TOKEN.value(), chat, buildApprovalNotice({ shop, amountCents: d.amountCents, date: d.date, questions: d.questions.length, warnings: d.warnings })); } catch (e) { console.error('notify failed', e); } }
+      // Only tell the owner group when the amount could not be read; everything else waits quietly in the app + the end-of-day reports.
+      if (chat && (d.warnings || []).includes('no_amount')) { try { await sendTelegram(TELEGRAM_BOT_TOKEN.value(), chat, buildApprovalNotice({ shop, amountCents: d.amountCents, date: d.date, questions: d.questions.length, warnings: d.warnings })); } catch (e) { console.error('notify failed', e); } }
     }
     await ref.delete();
   }
