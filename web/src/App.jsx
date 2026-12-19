@@ -2,7 +2,7 @@ import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { setKhmerDom } from './kmdom.js';
 import { api } from './api.js';
 import { FEATURES } from './features.js';
-import { Ctx, useApp, useT, PinPad, Modal, Spinner, Choice, NavIcon, pageHue } from './ui.jsx';
+import { Ctx, useApp, useT, useToast, PinPad, Modal, Spinner, Choice, NavIcon, pageHue } from './ui.jsx';
 import { tr } from './i18n.js';
 import Register from './screens/Register.jsx';
 import Clock from './screens/Clock.jsx';
@@ -11,7 +11,7 @@ import Capital from './screens/Capital.jsx';
 import Restock from './screens/Restock.jsx';
 import Jobs from './screens/Jobs.jsx';
 import Report from './screens/Report.jsx';
-import Account from './screens/Account.jsx';
+import Account, { PinForm } from './screens/Account.jsx';
 import Inventory from './screens/Inventory.jsx';
 import Transfers from './screens/Transfers.jsx';
 import Sales from './screens/Sales.jsx';
@@ -127,6 +127,21 @@ function FirstSetup({ onDone }) {
           <button className="btn primary big" style={{ width: '100%', marginTop: 16 }} disabled={busy}>Create owner and set up</button>
         </form>
       </div></div>
+    </div>
+  );
+}
+
+function PinGate({ me, lang, onDone, onLogout }) {
+  const km = lang === 'km'; const [toast, show] = useToast();
+  return (
+    <div className="theme-ivory" style={{ minHeight: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', padding: 20 }}>
+      <div style={{ maxWidth: 420, width: '100%' }}>
+        <h1>{km ? `សួស្តី ${me.name}` : `Welcome, ${me.name}`}</h1>
+        <p className="muted">{km ? 'សូមប្តូរលេខ PIN ដែលផ្តល់ឱ្យ (1212) ទៅជា PIN ផ្ទាល់ខ្លួនរបស់អ្នកឥឡូវនេះ។ អ្នកអាចប្តូរម្តងទៀតនៅគណនី។' : 'Please change the PIN you were given (1212) to your own PIN now. You can change it again later in Account.'}</p>
+        <PinForm km={km} show={show} onDone={onDone} />
+        <button className="btn" style={{ marginTop: 14 }} onClick={onLogout}>{km ? 'ចាកចេញ' : 'Sign out'}</button>
+      </div>
+      {toast}
     </div>
   );
 }
@@ -265,6 +280,7 @@ export default function App() {
   if (me === null) return <Login onDone={load} />;
 
   if (me.role === 'owner' && me.stores.length === 0) return <FinishSetup onDone={load} />;
+  if (me.must_change_pin && !me.preview) return <PinGate me={me} lang={lang} onDone={load} onLogout={async () => { await api.post('/auth/logout'); setMe(null); }} />;
   const inWh = me.stores.find((s) => s.id === me.store_id)?.kind === 'warehouse';
   const SHOP_ONLY = ['bestsellers', 'register', 'jobs', 'checklist', 'sales', 'customers', 'income', 'expenses', 'attendance'];
   const allowed = NAV.filter(([k, p]) => me.perms.includes(p) && !(k === 'report' && me.perms.includes('dashboard.view')) && !(inWh && SHOP_ONLY.includes(k)) && !(k === 'settings' && !me.perms.includes('settings.manage') && !me.perms.includes('users.manage')));

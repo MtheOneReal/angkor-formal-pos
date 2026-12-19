@@ -118,7 +118,7 @@ function Users() {
   if (!data) return null;
   return (
     <div>
-      <button className="btn primary" onClick={() => setEdit({ name: '', role: 'cashier', store_ids: [], email: '', password: '', pin: '' })}><BI k="plus" h={150} /> Add staff</button>
+      <button className="btn primary" onClick={() => setEdit({ name: '', role: 'cashier', store_ids: [], email: '', password: '', pin: '1212' })}><BI k="plus" h={150} /> Add staff</button>
       <div className="card stafflist" style={{ marginTop: 12 }}>
         <div className="srow shead"><span>Name</span><span>Role</span><span>Shops</span><span>Phone</span><span className="r">Salary / month</span></div>
         {data.users.map((u) => {
@@ -195,7 +195,7 @@ function UserForm({ u, stores, rolePerms = {}, onClose, onSaved }) {
       <label>Role</label><Choice value={f.role} onChange={(v) => setF({ ...f, role: String(v) })} label="Role" options={[{ value: 'cashier', label: 'Cashier' }, { value: 'manager', label: 'Store manager' }, ...((me.is_super || f.role === 'owner') ? [{ value: 'owner', label: 'Owner' }] : []), { value: 'shareholder', label: 'Shareholder (view capital only)' }]} />
       {!['owner', 'shareholder'].includes(f.role) && <><label>Stores</label><div className="row wrap">{stores.map((s) => <button key={s.id} className={`chip ${f.store_ids.includes(s.id) ? 'on' : ''}`} onClick={() => setF({ ...f, store_ids: f.store_ids.includes(s.id) ? f.store_ids.filter((x) => x !== s.id) : [...f.store_ids, s.id] })} title={s.code}>{s.name}</button>)}</div></>}
       {isNew && f.role !== 'cashier' && <><label>Email</label><input value={f.email || ''} onChange={(e) => setF({ ...f, email: e.target.value })} /><label>Password (8+ characters)</label><input type="password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} /></>}
-      {isNew && f.role === 'cashier' && <><label>PIN (4–6 digits; it signs in by itself once all digits are typed)</label><input inputMode="numeric" value={f.pin} onChange={(e) => setF({ ...f, pin: e.target.value })} /></>}
+      {isNew && f.role === 'cashier' && <><label>PIN (4–6 digits; it signs in by itself once all digits are typed)</label><input inputMode="numeric" value={f.pin} onChange={(e) => setF({ ...f, pin: e.target.value })} />{f.pin === '1212' && <p className="small muted">Default PIN 1212. They must choose their own PIN the first time they sign in.</p>}</>}
       {!isNew && !['owner', 'shareholder'].includes(f.role) && <PermSwitches role={f.role} perms={f.perms} rolePerms={rolePerms} onChange={(perms) => setF({ ...f, perms })} />}
       <label>Phone numbers (optional)</label>
       {(f.phones?.length ? f.phones : ['']).map((p, i, arr) => (

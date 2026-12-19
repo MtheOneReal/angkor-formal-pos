@@ -2,14 +2,14 @@ import React, { useState } from 'react';
 import { api } from '../api.js';
 import { useApp, useToast } from '../ui.jsx';
 
-function PinForm({ km, show }) {
+export function PinForm({ km, show, onDone }) {
   const [f, setF] = React.useState({ cur: '', next: '', again: '' }); const [err, setErr] = React.useState(''); const [busy, setBusy] = React.useState(false);
   const digits = (k) => (e) => setF({ ...f, [k]: e.target.value.replace(/\D/g, '').slice(0, 6) });
   const save = async (e) => {
     e.preventDefault(); setErr('');
     if (f.next !== f.again) { setErr(km ? 'លេខ PIN ថ្មីទាំងពីរមិនដូចគ្នាទេ។' : 'The two new PINs do not match.'); return; }
     setBusy(true);
-    try { await api.post('/auth/change-pin', { current_pin: f.cur, new_pin: f.next }); setF({ cur: '', next: '', again: '' }); show(km ? 'បានប្តូរលេខ PIN' : 'PIN changed'); } catch (x) { setErr(x.message); } finally { setBusy(false); }
+    try { await api.post('/auth/change-pin', { current_pin: f.cur, new_pin: f.next }); setF({ cur: '', next: '', again: '' }); show(km ? 'បានប្តូរលេខ PIN' : 'PIN changed'); if (onDone) onDone(); } catch (x) { setErr(x.message); } finally { setBusy(false); }
   };
   return (
     <form className="card" style={{ maxWidth: 420, marginTop: 14 }} onSubmit={save}>

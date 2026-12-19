@@ -30,7 +30,8 @@ service cloud.firestore {
       // Only owners create or change people. Nobody deletes (deactivate instead).
       // Only the super admin creates owners or changes an owner. Other owners may manage managers, cashiers and shareholders, never the super admin.
       allow create: if isSuper() || (isOwner() && request.resource.data.role != 'owner');
-      allow update: if isSuper()
+      allow update: if (request.auth.uid == uid && onlyChanges(['mustChangePin']) && request.resource.data.mustChangePin == false)
+        || isSuper()
         || (isOwner() && uid != superUid() && resource.data.role != 'owner' && request.resource.data.role != 'owner')
         || (isOwner() && request.auth.uid == uid && request.resource.data.role == resource.data.role && request.resource.data.active == resource.data.active);
       // First owner only: allowed when /setup/state is created in the same batch by this very person.

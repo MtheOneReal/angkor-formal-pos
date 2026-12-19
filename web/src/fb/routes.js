@@ -52,10 +52,12 @@ export function createApi(B, extra = {}) {
     const cur = String(b.current_pin || ''); const next = String(b.new_pin || '');
     if (!/^\d{4,6}$/.test(next)) throw bad('BAD_PIN', 'The new PIN must be 4 to 6 digits.');
     if (next === cur) throw bad('SAME_PIN', 'The new PIN must be different.');
+    if (next === '1212') throw bad('DEFAULT_PIN', 'Choose your own PIN, not 1212.');
     const dir = await read('staffDirectory', S().uid); const want = dir?.pinLength || 0;
     if (want && next.length !== want) throw bad('PIN_LENGTH', `Your PIN has ${want} digits. Choose a new PIN with ${want} digits.`);
     const st = await read('publicStores', S().storeId); if (!st) throw bad('NO_STORE', 'Store not found.');
     try { await auth.changePassword(tillPassword(cur, st.code), tillPassword(next, st.code)); } catch { throw new ApiErr(401, 'BAD_LOGIN', 'Your current PIN is not correct.'); }
+    if (S().user.mustChangePin) { try { await updateDoc(ref('users', S().uid), { mustChangePin: false }); S().user.mustChangePin = false; } catch { /* the PIN itself is changed */ } }
     await audit(S().storeId, 'pin.change', 'user', S().uid, {}); return { ok: true };
   }
   // TESTING ONLY. Remove this, its route, the Settings button and the testReset() rule when the app goes live.
@@ -896,7 +898,7 @@ export function createApi(B, extra = {}) {
     else { email = String(b.email).trim().toLowerCase(); password = b.password; }
     let uid;
     try { uid = await secondary.createUser(email, password); } catch (e) { throw bad('DUPLICATE', 'This email is already used.'); }
-    const row = { name: txt(b.name, 80).trim(), email: b.role === 'cashier' ? null : email, role: b.role, storeIds: ['owner', 'shareholder'].includes(b.role) ? [] : storeIds, active: true, lang: b.lang === 'km' ? 'km' : 'en', perms: b.perms || {}, createdAt: ts(), hasPin: !!b.pin, phone: (b.phones != null ? phonesIn(b.phones) : phonesIn([b.phone]))[0] || '', phones: b.phones != null ? phonesIn(b.phones) : phonesIn([b.phone]), salaryCents: Math.max(0, Math.round(Number(b.salary_usd || 0) * 100)) };
+    const row = { name: txt(b.name, 80).trim(), email: b.role === 'cashier' ? null : email, role: b.role, storeIds: ['owner', 'shareholder'].includes(b.role) ? [] : storeIds, active: true, lang: b.lang === 'km' ? 'km' : 'en', perms: b.perms || {}, createdAt: ts(), hasPin: !!b.pin, ...(b.role === 'cashier' && String(b.pin) === '1212' ? { mustChangePin: true } : {}), phone: (b.phones != null ? phonesIn(b.phones) : phonesIn([b.phone]))[0] || '', phones: b.phones != null ? phonesIn(b.phones) : phonesIn([b.phone]), salaryCents: Math.max(0, Math.round(Number(b.salary_usd || 0) * 100)) };
     const batch = writeBatch(db);
     batch.set(ref('users', uid), row);
     batch.set(ref('staffDirectory', uid), { name: row.name, role: row.role, storeIds: row.storeIds, active: true, authEmail: b.role === 'cashier' ? email : null, ...(b.role === 'cashier' ? { pinLength: String(b.pin).length } : {}) });
