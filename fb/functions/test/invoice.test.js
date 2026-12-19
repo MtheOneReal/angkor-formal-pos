@@ -45,3 +45,14 @@ test('salesOf: one album can hold several sales', () => {
   assert.equal(salesOf({ is_invoice: true, invoice: { total: 49 } }).length, 1);
   assert.equal(salesOf({ sales: [{ is_invoice: true }, { is_invoice: true }, null] }).length, 2);
 });
+test('same invoice posted again later (re-post): the balance is the new income, deposit stays its own record', () => {
+  const r = read({ invoice: { total: 370, paid: 100, balance: 270, currency: 'USD', date: '2026-12-17' }, transfer: null });
+  const d = decideInvoice(r, '2026-12-19', { repost: true });
+  assert.equal(d.amountCents, 27000); assert.ok(d.warnings.includes('balance'));
+  const first = decideInvoice(r, '2026-12-17');
+  assert.equal(first.amountCents, 10000); assert.ok(first.warnings.includes('deposit'));
+});
+test('re-post with a transfer of the balance: takes the transfer, no question', () => {
+  const d = decideInvoice(read({ invoice: { total: 370, paid: 100, balance: 270, currency: 'USD', date: '2026-12-17' }, transfer: { amount: 270, currency: 'USD' } }), '2026-12-19', { repost: true });
+  assert.equal(d.amountCents, 27000); assert.deepEqual(d.questions, []);
+});

@@ -149,12 +149,13 @@ export const invoiceHook = onRequest({ region: REGION, secrets: [TELEGRAM_BOT_TO
     const pick = m.photo ? pickPhotoSize(m.photo) : (m.document && String(m.document.mime_type || '').startsWith('image/') && (m.document.file_size || 0) <= 600000 ? { file_id: m.document.file_id, file_unique_id: m.document.file_unique_id } : null);
     const unique = (m.photo && m.photo.length ? m.photo[m.photo.length - 1].file_unique_id : pick && pick.file_unique_id) || '';
     if (!pick || !unique) { res.send('ok'); return; }           // text, stickers, voice... are ignored: nothing is read or kept
-    const seen = db.doc(`invoiceSeen/${unique}`); if ((await seen.get()).exists) { res.send('ok'); return; }
+    const seen = db.doc(`invoiceSeen/${unique}`); const seenDoc = await seen.get(); let repost = false;
+    if (seenDoc.exists) { if (Date.now() - (seenDoc.data().ts || 0) < 15 * 60000) { res.send('ok'); return; } repost = true; } // Telegram retries come within minutes; the same photo posted again later is a real re-post (e.g. the balance paid)
     const img = await downloadPhoto(TELEGRAM_BOT_TOKEN.value(), pick.file_id); if (img.bytes > 420000) { res.send('ok'); return; }
     const key = m.media_group_id ? `${chatId}_${m.media_group_id}` : `${chatId}_${m.message_id}`; const ref = db.doc(`invoiceInbox/${key}`);
     await db.runTransaction(async (tx) => {
       const d = await tx.get(ref); const x = d.exists ? d.data() : { chatId, storeId, status: 'collecting', msgTs: (m.date || 0) * 1000, photos: [], attempts: 0 };
-      if (x.photos.length >= 4) return; x.photos.push(img.dataUrl); x.lastTs = Date.now(); x.status = x.status === 'reading' ? 'reading' : 'collecting'; tx.set(ref, x);
+      if (x.photos.length >= 4) return; if (repost) x.repost = true; x.photos.push(img.dataUrl); x.lastTs = Date.now(); x.status = x.status === 'reading' ? 'reading' : 'collecting'; tx.set(ref, x);
     });
     await seen.set({ ts: Date.now() });
   } catch (e) { console.error('invoiceHook', e); }
@@ -180,7 +181,7 @@ async function readWithClaude(photos, model) {
 }
 
 async function toPending(key, x, read, cfg) {
-  const msgDate = phnomPenhDate(x.msgTs || Date.now()); const d = read ? decideInvoice(read, msgDate) : { isInvoice: true, amountCents: 0, totalCents: 0, paidCents: 0, transferCents: 0, date: msgDate, receiptNoRead: '', note: '', questions: [], warnings: ['no_amount'] };
+  const msgDate = phnomPenhDate(x.msgTs || Date.now()); const d = read ? decideInvoice(read, msgDate, { repost: !!x.repost }) : { isInvoice: true, amountCents: 0, totalCents: 0, paidCents: 0, transferCents: 0, date: msgDate, receiptNoRead: '', note: '', questions: [], warnings: ['no_amount'] };
   if (!d.isInvoice) return null;
   if (d.amountCents) { // same shop, same day, same amount already in Income or waiting
     const inc = (await db.collection('income').where('storeId', '==', x.storeId).where('date', '==', d.date).get()).docs.some((q) => q.data().amountCents === d.amountCents);

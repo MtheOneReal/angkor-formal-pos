@@ -36,7 +36,7 @@ const usd = (c) => `$${((c || 0) / 100).toFixed(2)}`;
 export { usd as usdText };
 
 // Turn what the AI read into a card for the approvers: the amount, the date, warnings, and tap-button questions when unsure.
-export function decideInvoice(read, msgDate) {
+export function decideInvoice(read, msgDate, opts = {}) {
   const inv = (read && read.invoice) || {}; const tr = read && read.transfer; const out = { isInvoice: !!(read && read.is_invoice), amountCents: 0, totalCents: 0, paidCents: 0, transferCents: 0, date: msgDate, receiptNoRead: '', note: '', questions: [], warnings: [] };
   if (!out.isInvoice) return out;
   const usdInv = !inv.currency || inv.currency === 'USD'; const usdTr = tr && (!tr.currency || tr.currency === 'USD');
@@ -45,7 +45,10 @@ export function decideInvoice(read, msgDate) {
   const d = /^\d{4}-\d{2}-\d{2}$/.test(String(inv.date || '')) ? inv.date : null; out.date = d || msgDate;
   if (d && msgDate && dayDiff(d, msgDate) >= 1) out.warnings.push('date_differs');
   const deposit = out.paidCents > 0;
-  if (X) {
+  if (opts.repost && deposit) { // the same invoice posted again later = the balance was paid now; the deposit was already recorded by its own card
+    const B = usdInv && cents(inv.balance) ? cents(inv.balance) : T - P; out.amountCents = X || B; out.warnings.push('balance');
+    if (X && B && Math.abs(X - B) > 1) out.questions.push({ field: 'amount', text_en: 'Balance payment: the transfer and the invoice balance differ. Which amount was received?', text_km: 'ការទូទាត់ប្រាក់នៅសល់៖ ចំនួនផ្ទេរប្រាក់ និងចំនួនសល់លើវិក្កយបត្រខុសគ្នា។ តើទទួលបានចំនួនប៉ុន្មាន?', options: [{ label: `${usd(X)} · transfer`, value: X / 100 }, { label: `${usd(B)} · invoice balance`, value: B / 100 }] });
+  } else if (X) {
     out.amountCents = X;
     const known = [X, T, deposit ? P : 0].filter(Boolean); const mismatch = known.some((k) => Math.abs(k - X) > 1);
     if (mismatch && !(deposit && Math.abs(P - X) <= 1)) {
