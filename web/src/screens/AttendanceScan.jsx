@@ -24,6 +24,12 @@ function QRModal({ storeId, onClose, L }) {
   let svg = ''; if (q) { const c = qrcode(0, 'M'); c.addData(q.payload); c.make(); svg = c.createSvgTag({ cellSize: 8, margin: 2, scalable: true }); }
   return (
     <Modal title={L('Staff clock-in QR', 'QR ចូលធ្វើការ')} onClose={onClose}>
+      {denied && <div className="card" style={{ marginTop: 10, padding: 12, textAlign: 'left' }}>
+        <b>{L('Location is blocked', 'ទីតាំងត្រូវបានបិទ')}</b>
+        <p className="small" style={{ margin: '6px 0 0' }}><b>iPhone:</b> {L('Settings → Privacy & Security → Location Services → Safari Websites → While Using. Then reload this page.', 'ការកំណត់ → ឯកជនភាព និងសុវត្ថិភាព → សេវាទីតាំង → Safari Websites → While Using។ បន្ទាប់មកផ្ទុកទំព័រនេះឡើងវិញ។')}</p>
+        <p className="small" style={{ margin: '6px 0 0' }}><b>Android:</b> {L('Tap the lock icon next to the web address → Permissions → Location → Allow.', 'ចុចរូបសោក្បែរអាសយដ្ឋានគេហទំព័រ → ការអនុញ្ញាត → ទីតាំង → អនុញ្ញាត។')}</p>
+        <button className="btn" style={{ width: '100%', marginTop: 10 }} onClick={() => { setDenied(false); setGeoTry((n) => n + 1); }}>{L('Try again', 'ព្យាយាមម្តងទៀត')}</button>
+      </div>}
       {err && <div className="error">{err}</div>}
       {q && <div style={{ textAlign: 'center' }}>
         <div style={{ background: '#fff', padding: 8, borderRadius: 12, width: 'min(360px,100%)', margin: '0 auto' }} dangerouslySetInnerHTML={{ __html: svg }} />
@@ -37,14 +43,14 @@ function QRModal({ storeId, onClose, L }) {
 // Staff phone: scan the shop QR, then take a live selfie. Nothing can be picked from the gallery.
 export function ClockInFlow({ storeId, checks, onDone, onClose }) {
   const { lang } = useApp(); const L = (en, km) => (lang === 'km' ? km : en);
-  const qrOn = !!checks?.qr; const geoOn = !!checks?.geo; const [step, setStep] = useState(qrOn ? 'scan' : 'selfie'); const [pos, setPos] = useState(null); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
+  const qrOn = !!checks?.qr; const geoOn = !!checks?.geo; const [step, setStep] = useState(qrOn ? 'scan' : 'selfie'); const [pos, setPos] = useState(null); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false); const [denied, setDenied] = useState(false); const [geoTry, setGeoTry] = useState(0);
   useEffect(() => {
     if (!geoOn) return undefined;
     if (!navigator.geolocation) { setErr(L('This phone cannot share its location.', 'ទូរស័ព្ទនេះមិនអាចចែករំលែកទីតាំងបានទេ។')); return undefined; }
-    const id = navigator.geolocation.watchPosition((p) => { setPos({ lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy }); setErr((e) => (/location/i.test(e) ? '' : e)); },
-      () => setErr(L('Allow location for this site in your phone settings, so the app can see you are at the shop.', 'សូមអនុញ្ញាតទីតាំងសម្រាប់គេហទំព័រនេះក្នុងការកំណត់ទូរស័ព្ទ ដើម្បីបញ្ជាក់ថាអ្នកនៅហាង។')), { enableHighAccuracy: true, maximumAge: 10000, timeout: 20000 });
+    const id = navigator.geolocation.watchPosition((p) => { setPos({ lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy }); setDenied(false); setErr((e) => (/location/i.test(e) ? '' : e)); },
+      (ge) => (ge && ge.code === 1 ? (setDenied(true), setErr('')) : setErr(L('Allow location for this site in your phone settings, so the app can see you are at the shop.', 'សូមអនុញ្ញាតទីតាំងសម្រាប់គេហទំព័រនេះក្នុងការកំណត់ទូរស័ព្ទ ដើម្បីបញ្ជាក់ថាអ្នកនៅហាង។'))), { enableHighAccuracy: true, maximumAge: 10000, timeout: 20000 });
     return () => navigator.geolocation.clearWatch(id);
-  }, [geoOn]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [geoOn, geoTry]); // eslint-disable-line react-hooks/exhaustive-deps
   const video = useRef(null); const stream = useRef(null); const code = useRef('');
   const stop = () => { stream.current?.getTracks().forEach((t) => t.stop()); stream.current = null; };
   const start = async (facing) => {
