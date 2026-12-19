@@ -1089,6 +1089,7 @@ export function createApi(B, extra = {}) {
       if (method === 'POST' && path === '/auth/unlock') { const dir = await read('staffDirectory', S().uid); const st = await storeById(S().storeId); try { await secondary.signInAs(dir.authEmail, tillPassword(String(b.pin), st.code)).then((c) => c.done()); } catch { throw new ApiErr(401, 'BAD_LOGIN', 'PIN is not correct.'); } return { ok: true }; }
       if (method === 'POST' && path === '/setup/seed') return await setupSeed();
       if (method === 'POST' && path === '/preview') return B.setPreview(b.role);
+    if (method === 'GET' && path === '/session/check') return B.checkSignOut();
       if (method === 'POST' && path === '/me/store') { const id = assertStore(b.store_id); S().storeId = id; B.localStorageSet('af_store', String(id)); return { ok: true }; }
       if (method === 'POST' && path === '/me/prefs') { const upd = {}; if (['en', 'km'].includes(b.lang)) upd.lang = b.lang; if (['light', 'dark'].includes(b.theme)) upd.theme = b.theme; if (Object.keys(upd).length) { await updateDoc(ref('users', S().uid), upd).catch(() => {}); Object.assign(S().user, upd); } return { ok: true }; }
       // catalogue and stock

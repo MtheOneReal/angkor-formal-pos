@@ -362,6 +362,13 @@ service cloud.firestore {
     // ---------- attendance ----------
     // Clocking in or out must happen "now" (within 5 minutes of the server clock), so a time cannot be made up.
     // Managers can add or correct records for others in their own store, but not for themselves.
+    // Simple "who is working today" board: everyone signed in can read; each person writes only their own arrival and leave time.
+    match /attendancePresence/{id} {
+      allow read: if active();
+      allow create: if active() && request.resource.data.userId == request.auth.uid && inStore(request.resource.data.storeId);
+      allow update: if active() && resource.data.userId == request.auth.uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['outTs']);
+      allow delete: if leadOf(resource.data.storeId);
+    }
     match /attendance/{id} {
       allow read: if active() && (resource == null || resource.data.userId == request.auth.uid || (isLead() && inStore(resource.data.storeId)));
       allow create: if active() && (

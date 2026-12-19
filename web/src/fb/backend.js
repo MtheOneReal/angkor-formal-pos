@@ -141,6 +141,7 @@ export function createBackend(deps) {
     let u;
     try { u = await read('users', cu.uid); } catch { u = null; }
     if (!u || u.active !== true) { await auth.signOut(); S = null; throw new ApiErr(401, 'LOGIN_REQUIRED', 'This account is not active.'); }
+    if (u.signOutAfter && Number(u.signOutAfter) > Date.parse(cu.metadata?.lastSignInTime || '') ) { await auth.signOut(); S = null; throw new ApiErr(401, 'LOGIN_REQUIRED', 'You were signed out at the end of the day. Please sign in.'); }
     const stores = await loadStores(true);
     const ids = ['owner', 'shareholder'].includes(u.role) ? stores.filter((s) => s.active !== false).map((s) => s.id) : (u.storeIds || []).map(Number).filter((id) => stores.find((s) => s.id === id)?.active !== false);
     let storeId = Number(localStorageGet('af_store')) || null;
@@ -149,6 +150,13 @@ export function createBackend(deps) {
     ORIG = null;
     S = { uid: cu.uid, user: u, perms: permsFor(u), stores: ids, storeId, superUid, isSuper: !!superUid && superUid === cu.uid };
     return S;
+  }
+  // Called while the app is open: if the server signed this person out (11pm auto leave), sign out here too.
+  async function checkSignOut() {
+    const cu = auth.current(); if (!cu || !S || ORIG) return { ok: true };
+    let u = null; try { u = await read('users', cu.uid); } catch { return { ok: true }; }
+    if (u?.signOutAfter && Number(u.signOutAfter) > Date.parse(cu.metadata?.lastSignInTime || '')) { await auth.signOut(); S = null; globalThis.dispatchEvent?.(new Event('af-logged-out')); return { ok: false }; }
+    return { ok: true };
   }
   const localStorageGet = (k) => { try { return globalThis.localStorage?.getItem(k); } catch { return null; } };
   const localStorageSet = (k, v) => { try { globalThis.localStorage?.setItem(k, v); } catch { /* ignore */ } };
@@ -218,6 +226,6 @@ export function createBackend(deps) {
   }
 
   return { S: () => S, db, deps, ref, read, list, need, can, assertStore, isLead, wrap, audit, auditIn, loadStores, loadCatalog, loadCosts, invalidateStock, stockOfStore, stockOfAll, quant, itemRow, itemRows,
-    normaliseCode, startSession, currentRate, publicUser, withLead, asLead, ctxOfSelf, permsFor, C, setSession: (s) => { S = s; ORIG = null; }, setPreview, previewRole, localStorageSet, localStorageGet, dayRange, bad, forbidden, notFound, approval, now,
+    normaliseCode, startSession, checkSignOut, currentRate, publicUser, withLead, asLead, ctxOfSelf, permsFor, C, setSession: (s) => { S = s; ORIG = null; }, setPreview, previewRole, localStorageSet, localStorageGet, dayRange, bad, forbidden, notFound, approval, now,
     clearCaches: () => { C.stores = null; C.catalog = null; C.costs = null; C.stock.clear(); C.stockAll = null; C.rate = null; } };
 }

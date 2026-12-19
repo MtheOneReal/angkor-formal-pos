@@ -9,7 +9,7 @@ import { GoogleAuth } from 'google-auth-library';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { INVOICE_PROMPT, salesOf, parseAiJson, decideInvoice, pickPhotoSize, buildApprovalNotice, buildReminder, buildShopTotal, buildOwnerTotal, buildTasksNudge } from './invoice.js';
 import { WATCHED, describeChange } from './changelog.js';
-import { buildSummary, buildChecklistMorning, buildChecklistEvening, DEFAULT_TASKS, phnomPenhDate, tillPassword, validPin } from './logic.js';
+import { autoOutTs, buildSummary, buildChecklistMorning, buildChecklistEvening, DEFAULT_TASKS, phnomPenhDate, tillPassword, validPin } from './logic.js';
 
 initializeApp();
 const db = getFirestore();
@@ -276,4 +276,17 @@ export const logChanges = onDocumentWrittenWithAuthContext({ document: '{col}/{i
   const e = describeChange({ col, id: event.params.id, before, after, authType: event.authType, authId: event.authId, ts: Date.now() }); if (!e) return;
   if (e.userId) { try { e.userName = ((await db.doc(`users/${e.userId}`).get()).data() || {}).name || ''; } catch { e.userName = ''; } }
   await db.collection('changeLog').add(e);
+});
+
+// 23:00 every night: anyone who never pressed Leave work is clocked out at their own finishing time (or 23:00) and signed out of the app.
+export const attendanceAutoOut = onSchedule({ schedule: '0 23 * * *', timeZone: 'Asia/Phnom_Penh', region: REGION }, async () => {
+  const run = Date.now(); const date = phnomPenhDate(run);
+  const open = (await db.collection('attendance').where('date', '==', date).where('outTs', '==', null).get()).docs;
+  for (const d of open) {
+    const a = d.data(); const out = autoOutTs(date, a.schedEnd, run);
+    await d.ref.update({ outTs: out, autoOut: true });
+    await db.doc(`attendancePresence/${date}_${a.userId}`).update({ outTs: out }).catch(() => {});
+    await db.doc(`users/${a.userId}`).update({ signOutAfter: run }).catch((e) => console.error('signOutAfter failed', a.userId, String(e.message || e)));
+  }
+  console.log('attendanceAutoOut', date, open.length);
 });

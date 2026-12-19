@@ -86,3 +86,9 @@ export function buildChecklistEvening({ date, stores, ticks, tasks = DEFAULT_TAS
   const head = allDone ? `🎉 ការងារថ្ងៃនេះរួចរាល់ទាំងអស់ — ${date}` : `🔔 ការងារមិនទាន់ចប់ — ${date}`;
   return { allDone, text: [head, '', ...lines, ...(allDone ? [] : ['', ...TICK_HELP])].join('\n') };
 }
+
+// 11pm auto leave: the person's own finishing time that day if one is set (never later than now), else the moment it runs.
+export function autoOutTs(date, schedEnd, runTs) {
+  if (!Number.isInteger(schedEnd) || schedEnd < 0 || schedEnd > 1439) return runTs;
+  return Math.min(Date.parse(`${date}T00:00:00+07:00`) + schedEnd * 60000, runTs);
+}

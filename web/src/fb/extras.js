@@ -406,7 +406,7 @@ export function createExtras(B) {
   const lateInfo = (a, sw) => { const start = a.schedStart ?? sw?.work_start_minutes ?? 540; const grace = sw?.late_grace_minutes ?? 0; const mins = localMinutes(a.inTs) - start; return { late_minutes: mins > grace ? mins : 0, late: mins > grace && !a.excused }; };
   const earlyInfo = (a) => { if (a.outTs == null || a.schedEnd == null) return 0; const m = a.schedEnd - localMinutes(a.outTs); return m > 0 && m < 720 ? m : 0; };
   const schedOf = async (uid) => { const d = await read('staffDirectory', uid).catch(() => null); return { schedStart: Number.isInteger(d?.workStartMin) ? d.workStartMin : null, schedEnd: Number.isInteger(d?.workEndMin) ? d.workEndMin : null, dayOff: Number.isInteger(d?.dayOff) ? d.dayOff : null }; };
-  const attView = (a, sw) => ({ id: a.id, store_id: a.storeId, user_id: a.userId, user_name: a.userName, date: a.date, in_ts: a.inTs, out_ts: a.outTs ?? null, manual: !!a.manual, excused: !!a.excused, has_selfie: !!a.selfie, dist_m: a.distM ?? null, sched_start: a.schedStart ?? null, sched_end: a.schedEnd ?? null, left_early_minutes: earlyInfo(a), ...lateInfo(a, sw) });
+  const attView = (a, sw) => ({ id: a.id, store_id: a.storeId, user_id: a.userId, user_name: a.userName, date: a.date, in_ts: a.inTs, out_ts: a.outTs ?? null, manual: !!a.manual, excused: !!a.excused, has_selfie: !!a.selfie, dist_m: a.distM ?? null, sched_start: a.schedStart ?? null, sched_end: a.schedEnd ?? null, left_early_minutes: earlyInfo(a), auto_out: !!a.autoOut, ...lateInfo(a, sw) });
   const attId = (storeId, uid, date) => `${storeId}_${uid}_${date}`;
   // Shop QR: a 6-digit code that changes every 30 seconds, made from a secret the owner's first visit creates.
   const SLOT = 30000;
@@ -470,12 +470,28 @@ export function createExtras(B) {
       selfie = b.selfie;
     }
     await setDoc(ref('attendance', id), { storeId, userId: S().uid, userName: S().user.name, date, month: date.slice(0, 7), inTs: t, outTs: null, manual: false, excused: false, ...(selfie ? { selfie } : {}), ...(distM != null ? { distM } : {}), ...(sch.schedStart != null ? { schedStart: sch.schedStart } : {}), ...(sch.schedEnd != null ? { schedEnd: sch.schedEnd } : {}) }).catch(wrap('Could not clock in'));
+    // Simple "who is in" board for the team: a small copy of the arrival, readable by everyone signed in.
+    { const sw0 = await swOf(storeId); const li = lateInfo({ inTs: t, schedStart: sch.schedStart, excused: false }, sw0); await setDoc(ref('attendancePresence', `${date}_${S().uid}`), { date, userId: S().uid, userName: S().user.name, storeId, inTs: t, outTs: null, late: li.late, lateMin: li.late_minutes }).catch(() => {}); }
     return attMine({ store_id: storeId });
   }
   async function clockOut(b) {
     need('attendance.use'); const storeId = assertStore(b.store_id); const date = dateOf(now()); const id = attId(storeId, S().uid, date);
     const a = await read('attendance', id); if (!a) throw bad('NOT_IN', 'You have not clocked in today.'); if (a.outTs) throw bad('ALREADY_OUT', 'You have already clocked out.');
-    await updateDoc(ref('attendance', id), { outTs: now() }).catch(wrap('Could not clock out')); return attMine({ store_id: storeId });
+    const tOut = now(); await updateDoc(ref('attendance', id), { outTs: tOut }).catch(wrap('Could not clock out'));
+    await updateDoc(ref('attendancePresence', `${date}_${S().uid}`), { outTs: tOut }).catch(() => {});
+    return attMine({ store_id: storeId });
+  }
+  // Who is working today, across every shop. Only people who have clocked in today can open it.
+  async function attBoard() {
+    need('attendance.use'); const date = dateOf(now()); const mine = await read('attendancePresence', `${date}_${S().uid}`).catch(() => null);
+    if (!mine) return { locked: true, date };
+    const dow = new Date(`${date}T00:00:00Z`).getUTCDay();
+    const present = new Map((await list('attendancePresence', where('date', '==', date))).map((r) => [r.userId, r]));
+    const shops = (await list('publicStores')).filter((x) => x.active !== false && x.kind !== 'warehouse');
+    const staff = (await list('staffDirectory')).filter((r) => r.active !== false && ['manager', 'cashier'].includes(r.role));
+    const out = shops.map((sh) => ({ id: sh.id, name: sh.name, people: staff.filter((r) => (r.storeIds || []).map(Number).includes(Number(sh.id)) || present.get(r.id)?.storeId === sh.id).map((r) => { const p = present.get(r.id); const off = Number.isInteger(r.dayOff) && r.dayOff === dow;
+      return { id: r.id, name: r.name, state: p ? (p.outTs ? 'left' : 'in') : off ? 'off' : 'not_in', in_ts: p?.inTs ?? null, out_ts: p?.outTs ?? null, late_minutes: p?.late ? p.lateMin : 0, late: !!p?.late }; }).sort((a, b) => ({ in: 0, left: 1, not_in: 2, off: 3 }[a.state] - { in: 0, left: 1, not_in: 2, off: 3 }[b.state]) || a.name.localeCompare(b.name)) })).filter((x) => x.people.length);
+    return { date, shops: out };
   }
   async function attList(q) {
     need('attendance.manage'); const month = monthOk(q.month); const fee = await deductionCents();
@@ -668,6 +684,7 @@ export function createExtras(B) {
     if (method === 'GET' && (m = path.match(/^\/attendance\/([^/]+)\/selfie$/))) return attSelfie(m[1]);
     if (method === 'POST' && path === '/attendance/clock-in') return clockIn(b);
     if (method === 'POST' && path === '/attendance/clock-out') return clockOut(b);
+    if (method === 'GET' && path === '/attendance/board') return attBoard();
     if (method === 'GET' && path === '/attendance/staff') return attStaff(q);
     if (method === 'GET' && path === '/expense-payers') return expPayers(q);
     if (method === 'GET' && path === '/attendance') return attList(q);

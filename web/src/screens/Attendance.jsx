@@ -8,25 +8,49 @@ import PhoneDrop from './PhoneDrop.jsx';
 const hhmm = (mins) => `${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`;
 const clock = (ts) => (ts ? new Date(ts).toLocaleTimeString('en-GB', { timeZone: 'Asia/Phnom_Penh', hour: '2-digit', minute: '2-digit' }) : '—');
 
+function Board() {
+  const [b, setB] = useState(null); const km = useApp().lang === 'km'; const L = (en, kmt) => (km ? kmt : en);
+  useEffect(() => { api.get('/attendance/board').then(setB).catch(() => {}); const id = setInterval(() => api.get('/attendance/board').then(setB).catch(() => {}), 60000); return () => clearInterval(id); }, []);
+  if (!b || b.locked || !b.shops) return null;
+  const tag = (p) => (p.state === 'in' ? (p.late ? <span className="badge out">{L(`Late ${p.late_minutes} min`, `យឺត ${p.late_minutes} នាទី`)}</span> : <span className="badge ok">{L('On time', 'ទាន់ម៉ោង')}</span>) : null);
+  const txt = (p) => (p.state === 'in' ? `${L('In', 'ចូល')} ${clock(p.in_ts)}` : p.state === 'left' ? `${clock(p.in_ts)} – ${clock(p.out_ts)}` : p.state === 'off' ? L('Day off', 'ឈប់សម្រាក') : L('Not in yet', 'មិនទាន់ចូល'));
+  return (
+    <div style={{ marginTop: 14, maxWidth: 460 }}>
+      {b.shops.map((sh) => (
+        <div className="card" key={sh.id} style={{ marginBottom: 10 }}>
+          <h3 style={{ marginBottom: 6 }}>{sh.name}</h3>
+          {sh.people.map((p) => (
+            <div key={p.id} className="row" style={{ justifyContent: 'space-between', alignItems: 'center', padding: '6px 0', borderTop: '1px solid var(--line, #eee)' }}>
+              <span><b>{p.name}</b> <span className="muted small">{txt(p)}</span></span>
+              <span style={{ display: 'flex', gap: 6, alignItems: 'center' }}><span className={`badge ${p.state === 'in' ? 'ok' : p.state === 'left' ? 'low' : ''}`}>{p.state === 'in' ? L('Working', 'កំពុងធ្វើការ') : p.state === 'left' ? L('Left', 'បានចេញ') : p.state === 'off' ? L('Off', 'ឈប់') : L('Not working', 'មិនធ្វើការ')}</span>{tag(p)}</span>
+            </div>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function Mine() {
-  const { me } = useApp(); const t = useT(); const [m, setM] = useState(null); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false); const [scan, setScan] = useState(false);
+  const { me } = useApp(); const [m, setM] = useState(null); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false); const [scan, setScan] = useState(false);
   const load = () => api.get(`/attendance/me${qs({ store_id: me.store_id })}`).then(setM).catch((e) => setErr(e.message));
   useEffect(() => { load(); }, [me.store_id]);
   const act = async (what) => { setBusy(true); setErr(''); try { setM(await api.post(`/attendance/${what}`, { store_id: me.store_id })); } catch (e) { setErr(e.message); } finally { setBusy(false); } };
   if (!m) return null;
   const r = m.record;
   return (
-    <div className="card" style={{ maxWidth: 460 }}>
-      <h3>My attendance — {m.date}</h3>
-      <p className="muted">Your work starts at {hhmm(m.my_start_minutes ?? m.work_start_minutes)}{m.my_end_minutes != null ? ` and ends at ${hhmm(m.my_end_minutes)}` : ''}{m.late_grace_minutes ? ` (${m.late_grace_minutes} min allowed)` : ''}.</p>
-      {!r && <button className="btn primary big" style={{ width: '100%' }} disabled={busy} onClick={() => setScan(true)}><BI k="camera" h={150} /> Clock in</button>}
-      {r && <>
-        <p>Arrived at <b>{clock(r.in_ts)}</b> {r.late_minutes > 0 && <span className={`badge ${r.excused ? 'ok' : 'out'}`}>{r.excused ? 'late (excused)' : `late ${r.late_minutes} min`}</span>}</p>
-        {r.out_ts ? <p>Left at <b>{clock(r.out_ts)}</b> {r.left_early_minutes > 0 && <span className="badge low">left {r.left_early_minutes} min early</span>}</p> : <button className="btn primary big" style={{ width: '100%' }} disabled={busy} onClick={() => act('clock-out')}>Clock out</button>}
-      </>}
-      {err && <div className="error">{err}</div>}
-      {scan && <ClockInFlow storeId={me.store_id} checks={m.checks} onClose={() => setScan(false)} onDone={() => { setScan(false); load(); }} />}
-    </div>
+    <>
+      <div className="card" style={{ maxWidth: 460 }}>
+        {!r && <button className="btn primary big" style={{ width: '100%' }} disabled={busy} onClick={() => setScan(true)}><BI k="camera" h={150} /> Clock in</button>}
+        {r && <>
+          <p>Arrived at <b>{clock(r.in_ts)}</b> {r.late_minutes > 0 && <span className={`badge ${r.excused ? 'ok' : 'out'}`}>{r.excused ? 'late (excused)' : `late ${r.late_minutes} min`}</span>}</p>
+          {r.out_ts ? <p>Left at <b>{clock(r.out_ts)}</b> {r.auto_out && <span className="muted small">(automatic)</span>} {r.left_early_minutes > 0 && <span className="badge low">left {r.left_early_minutes} min early</span>}</p> : <button className="btn primary big" style={{ width: '100%' }} disabled={busy} onClick={() => act('clock-out')}>Clock out</button>}
+        </>}
+        {err && <div className="error">{err}</div>}
+        {scan && <ClockInFlow storeId={me.store_id} checks={m.checks} onClose={() => setScan(false)} onDone={() => { setScan(false); load(); }} />}
+      </div>
+      {r && <Board key={r.out_ts || 'in'} />}
+    </>
   );
 }
 
