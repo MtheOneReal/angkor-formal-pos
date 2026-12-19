@@ -182,7 +182,7 @@ function ViewAsModal({ current, onPick, onClose }) {
 
 // Phone menu: 4 main pages + a "More" arrow that opens every page in a sheet.
 const PRIMARY = ['register', 'income', 'expenses', 'inventory', 'jobs', 'sales', 'checklist', 'customers'];
-function BottomNav({ allowed, cur, go, t, lang, logout, pendingN, uid, onView }) {
+function BottomNav({ allowed, cur, go, t, lang, logout, pendingN, uid, onView, role }) {
   const [open, setOpen] = useState(false);
   const keys = allowed.map(([k]) => k);
   const defaults = [...PRIMARY.filter((k) => keys.includes(k)), ...keys.filter((k) => !PRIMARY.includes(k))].slice(0, 4);
@@ -190,7 +190,14 @@ function BottomNav({ allowed, cur, go, t, lang, logout, pendingN, uid, onView })
   const storeKey = `af_nav_${uid}`;
   const [saved, setSaved] = useState(() => { try { return JSON.parse(localStorage.getItem(storeKey)) || null; } catch { return null; } });
   const chosen = saved ? saved.filter((k) => keys.includes(k)) : [];
-  const main = chosen.length === 4 ? chosen : defaults;
+  let main = chosen.length === 4 ? chosen : defaults;
+  // Cashier: Attendance always sits in the middle of the bottom bar (3rd of 5 with More).
+  if (role === 'cashier' && keys.includes('attendance')) {
+    const rest = main.filter((k) => k !== 'attendance');
+    if (main.length >= 4 && !main.includes('attendance')) rest.pop();
+    main = [...rest.slice(0, 2), 'attendance', ...rest.slice(2, 3)].slice(0, 4);
+    if (main.length < 4) main = [...main, ...keys.filter((k) => !main.includes(k))].slice(0, 4);
+  }
   const [editing, setEditing] = useState(false); const [sel, setSel] = useState([]);
   const startEdit = () => { setSel(main); setEditing(true); };
   const toggle = (k) => setSel((a) => a.includes(k) ? a.filter((x) => x !== k) : a.length < 4 ? [...a, k] : a);
@@ -312,7 +319,7 @@ export default function App() {
             {store && <ErrorBoundary key={`${cur}-${me.store_id}`}><Screen /></ErrorBoundary>}
           </main>
         </div>
-        <BottomNav allowed={allowed} cur={cur} go={go} t={t} lang={lang} logout={logout} pendingN={pendingN} uid={`${me.id}${me.preview || ''}`} onView={canView ? () => setShowView(true) : null} />
+        <BottomNav allowed={allowed} cur={cur} go={go} t={t} lang={lang} logout={logout} pendingN={pendingN} uid={`${me.id}${me.preview || ''}`} onView={canView ? () => setShowView(true) : null} role={me.role} />
         {showView && <ViewAsModal current={me.preview || 'owner'} onPick={viewAs} onClose={() => setShowView(false)} />}
         {locked && <LockScreen onUnlock={() => { idle.current = Date.now(); setLocked(false); }} onLogout={logout} />}
       </div>
