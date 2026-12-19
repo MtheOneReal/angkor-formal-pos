@@ -3,17 +3,25 @@
 export const APP_URL = 'https://mtheonereal.github.io/angkor-formal-pos/#/income';
 
 // What the AI is asked. The answer must be JSON only.
-export const INVOICE_PROMPT = `You read photos posted in a men's-suit shop's Telegram sales-report group. The photos belong to ONE sale.
-Typical: a photo of a handwritten Khmer paper invoice (blue "BOT INVOICE" booklet, amounts in USD with $) and, often, a second photo of a phone showing a bank-transfer screenshot (ABA, ACLEDA, Wing, etc.) or a card-machine receipt.
+export const INVOICE_PROMPT = `You read photos posted in a men's-suit shop's Telegram sales-report group. The photos may belong to ONE sale or to SEVERAL sales posted together in one album.
+Typical sale: a photo of a handwritten Khmer paper invoice (blue "BOT INVOICE" booklet, amounts in USD with $) and, often, a second photo of a phone showing a bank-transfer screenshot (ABA, ACLEDA, Wing, etc.) or a card-machine receipt.
 Reply with JSON only, no other text:
-{"is_invoice": boolean, "invoice": {"total": number|null, "paid": number|null, "balance": number|null, "currency": "USD"|"KHR"|null, "date": "YYYY-MM-DD"|null, "receipt_no": string|null}, "transfer": {"amount": number|null, "currency": "USD"|"KHR"|null, "date": "YYYY-MM-DD"|null}|null, "unclear": [string]}
+{"sales": [ {"is_invoice": boolean, "invoice": {"total": number|null, "paid": number|null, "balance": number|null, "currency": "USD"|"KHR"|null, "date": "YYYY-MM-DD"|null, "receipt_no": string|null}, "transfer": {"amount": number|null, "currency": "USD"|"KHR"|null, "date": "YYYY-MM-DD"|null}|null, "unclear": [string]} ]}
 Rules:
-- is_invoice is true only when at least one photo is a paper sales invoice or receipt of a sale. Anything else (selfies, products, chat screenshots, random photos) is false; then leave the other fields null.
+- Give ONE entry in "sales" for each separate sale. Two different invoice numbers, or two different paper invoices, or two different transfers for two different invoices are TWO sales: never merge them into one entry and never add their amounts together. Match each transfer screenshot to its own invoice (by amount, time and photo order). If there is only one sale, "sales" has one entry.
+- is_invoice is true only when the entry has a paper sales invoice or receipt of a sale. Anything else (selfies, products, chat screenshots, random photos) is false; then leave the other fields null.
 - invoice.total is the grand total written on the invoice (the line near "សរុប"). invoice.paid is the amount already paid if the invoice shows a deposit or "paid" line, otherwise null. invoice.balance is the remaining amount if shown.
 - The invoice date is handwritten in Khmer as "ថ្ងៃទី <day> ខែ <month> ឆ្នាំ <year>". Convert it to a Gregorian date YYYY-MM-DD. If you cannot read it, null.
 - receipt_no is the printed number after "No." if clearly readable, else null. It is only a note and is not important.
-- transfer.amount is the amount sent in the bank-transfer or card screenshot (ignore the minus sign). null when there is no such screenshot.
+- transfer.amount is the amount sent in the bank-transfer or card screenshot (ignore the minus sign). null when there is no such screenshot for that sale.
 - Never guess a digit you cannot read: use null and add a short English note to "unclear" instead.`;
+
+// The reader may answer with one sale (old shape) or several ({"sales": [...]}). Always return a list.
+export function salesOf(read) {
+  if (!read) return [];
+  if (Array.isArray(read.sales)) return read.sales.filter(Boolean);
+  return [read];
+}
 
 export function parseAiJson(text) {
   const t = String(text || '').trim().replace(/^```(?:json)?/i, '').replace(/```$/, '').trim();

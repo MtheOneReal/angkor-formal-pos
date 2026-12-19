@@ -7,7 +7,7 @@ import { getAuth } from 'firebase-admin/auth';
 import { getFirestore } from 'firebase-admin/firestore';
 import { GoogleAuth } from 'google-auth-library';
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { INVOICE_PROMPT, parseAiJson, decideInvoice, pickPhotoSize, buildApprovalNotice, buildReminder, buildShopTotal, buildOwnerTotal, buildTasksNudge } from './invoice.js';
+import { INVOICE_PROMPT, salesOf, parseAiJson, decideInvoice, pickPhotoSize, buildApprovalNotice, buildReminder, buildShopTotal, buildOwnerTotal, buildTasksNudge } from './invoice.js';
 import { WATCHED, describeChange } from './changelog.js';
 import { buildSummary, buildChecklistMorning, buildChecklistEvening, DEFAULT_TASKS, phnomPenhDate, tillPassword, validPin } from './logic.js';
 
@@ -174,7 +174,7 @@ async function readWithGemini(photos, model) {
 async function readWithClaude(photos, model) {
   const key = process.env.ANTHROPIC_API_KEY; if (!key) throw new Error('ANTHROPIC_API_KEY is not set for this function');
   const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-    body: JSON.stringify({ model, max_tokens: 800, messages: [{ role: 'user', content: [...photos.map((p) => ({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: b64(p) } })), { type: 'text', text: INVOICE_PROMPT }] }] }) });
+    body: JSON.stringify({ model, max_tokens: 1800, messages: [{ role: 'user', content: [...photos.map((p) => ({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: b64(p) } })), { type: 'text', text: INVOICE_PROMPT }] }] }) });
   const j = await r.json(); if (!r.ok) throw new Error(`Claude ${r.status}: ${JSON.stringify(j).slice(0, 300)}`);
   return parseAiJson((j.content || []).map((x) => x.text || '').join(''));
 }
@@ -202,10 +202,15 @@ export const invoiceProcess = onSchedule({ schedule: 'every 1 minutes', timeZone
     if (!claimed) continue; const x = q.data(); let read = null; let failed = false;
     try { read = provider === 'claude' ? await readWithClaude(x.photos, model) : await readWithGemini(x.photos, model); } catch (e) { console.error('read failed', q.id, String(e.message || e)); failed = true; }
     if (failed && (x.attempts || 0) < 2) { await ref.update({ status: 'collecting', attempts: (x.attempts || 0) + 1, lastTs: Date.now() - 20000 }); continue; }
-    if (!failed && !read.is_invoice) { await ref.delete(); continue; }
-    const d = await toPending(q.id, x, failed ? null : read, cfg); await ref.delete(); if (!d) continue;
+    // One album can hold several sales: make one card per sale (a failed read still makes one card with no amount).
+    const sales = failed ? [null] : salesOf(read).filter((z) => z && z.is_invoice);
+    if (!sales.length) { await ref.delete(); continue; }
     const chat = await alertChat(); const shop = (await db.doc(`stores/${x.storeId}`).get()).data()?.name || `Shop ${x.storeId}`;
-    if (chat) { try { await sendTelegram(TELEGRAM_BOT_TOKEN.value(), chat, buildApprovalNotice({ shop, amountCents: d.amountCents, date: d.date, questions: d.questions.length, warnings: d.warnings })); } catch (e) { console.error('notify failed', e); } }
+    for (let i = 0; i < sales.length; i++) {
+      const d = await toPending(i ? `${q.id}_${i + 1}` : q.id, x, sales[i], cfg); if (!d) continue;
+      if (chat) { try { await sendTelegram(TELEGRAM_BOT_TOKEN.value(), chat, buildApprovalNotice({ shop, amountCents: d.amountCents, date: d.date, questions: d.questions.length, warnings: d.warnings })); } catch (e) { console.error('notify failed', e); } }
+    }
+    await ref.delete();
   }
 });
 

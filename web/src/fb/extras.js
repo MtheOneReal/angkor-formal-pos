@@ -397,7 +397,8 @@ export function createExtras(B) {
   }
   async function invoiceSettingsSave(b) {
     need('settings.manage'); const groups = {}; for (const [k, v] of Object.entries(b.groups || {})) if (/^-?\d{5,20}$/.test(k) && Number.isInteger(Number(v)) && Number(v) > 0) groups[k] = Number(v);
-    await setDoc(ref('settings', 'invoice'), { enabled: !!b.enabled, totals: b.totals !== false, provider: b.provider === 'claude' ? 'claude' : 'gemini', groups, ownerGroup: /^-?\d{5,20}$/.test(String(b.ownerGroup || '')) && !groups[b.ownerGroup] ? String(b.ownerGroup) : '', ts: now(), setBy: S().uid }); await audit(null, 'invoice.settings', 'settings', 'invoice', { groups: Object.keys(groups).length }); return { ok: true };
+    const prev = (await read('settings', 'invoice')) || {}; // keep the AI model name if one was set
+    await setDoc(ref('settings', 'invoice'), { ...(prev.model ? { model: prev.model } : {}), enabled: !!b.enabled, totals: b.totals !== false, provider: b.provider === 'claude' ? 'claude' : 'gemini', groups, ownerGroup: /^-?\d{5,20}$/.test(String(b.ownerGroup || '')) && !groups[b.ownerGroup] ? String(b.ownerGroup) : '', ts: now(), setBy: S().uid }); await audit(null, 'invoice.settings', 'settings', 'invoice', { groups: Object.keys(groups).length }); return { ok: true };
   }
 
   // ---------- attendance ----------

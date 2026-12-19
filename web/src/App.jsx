@@ -157,9 +157,32 @@ function LockScreen({ onUnlock, onLogout }) {
   );
 }
 
+// Owner only: look at the app exactly as another role sees it (nothing can be saved while looking).
+const VIEW_ROLES = [
+  ['owner', 'Owner', 'dashboard', 198, 'Your normal view. Sees and changes everything.'],
+  ['manager', 'Manager', 'checklist', 140, 'Runs the shop: sells, stock, income, expenses, attendance, approvals.'],
+  ['cashier', 'Cashier', 'register', 67, 'At the till: sells, income, tasks, customers, clock-in. No costs or reports.'],
+  ['shareholder', 'Shareholder', 'capital', 292, 'Capital and reports only.'],
+];
+function ViewAsModal({ current, onPick, onClose }) {
+  return (
+    <Modal title="View as" onClose={onClose}>
+      <p className="muted small" style={{ marginTop: 0 }}>Pick a role to see the menu and pages they get. This is a look only: nothing can be saved while you are viewing as someone else.</p>
+      <div className="col" style={{ gap: 8 }}>
+        {VIEW_ROLES.map(([k, name, ic, h, desc]) => (
+          <button key={k} className={`nav ${current === k ? 'on' : ''}`} style={{ textAlign: 'left', height: 'auto', padding: '10px 12px', alignItems: 'center' }} onClick={() => onPick(k)}>
+            <span className="ico" style={{ '--h': h }}><NavIcon k={ic} /></span>
+            <span><b>{name}</b>{current === k ? ' · now' : ''}<br /><span className="muted small">{desc}</span></span>
+          </button>
+        ))}
+      </div>
+    </Modal>
+  );
+}
+
 // Phone menu: 4 main pages + a "More" arrow that opens every page in a sheet.
 const PRIMARY = ['register', 'income', 'expenses', 'inventory', 'jobs', 'sales', 'checklist', 'customers'];
-function BottomNav({ allowed, cur, go, t, lang, logout, pendingN, uid }) {
+function BottomNav({ allowed, cur, go, t, lang, logout, pendingN, uid, onView }) {
   const [open, setOpen] = useState(false);
   const keys = allowed.map(([k]) => k);
   const defaults = [...PRIMARY.filter((k) => keys.includes(k)), ...keys.filter((k) => !PRIMARY.includes(k))].slice(0, 4);
@@ -186,6 +209,7 @@ function BottomNav({ allowed, cur, go, t, lang, logout, pendingN, uid }) {
           <div className="moregrid">
             {allowed.map(([k, , ic]) => <button key={k} className={(editing ? sel.includes(k) : cur === k) ? 'on' : ''} onClick={() => (editing ? toggle(k) : pick(k))}><span className="ico" style={{ '--h': hue(k) }}><NavIcon k={k} fallback={ic} />{editing && sel.includes(k) && <i className="pickno">{sel.indexOf(k) + 1}</i>}{!editing && k === 'income' && <Dot n={pendingN} />}</span>{t(k)}</button>)}
             {!editing && <><button className={cur === 'account' ? 'on' : ''} onClick={() => pick('account')}><span className="ico" style={{ '--h': 150 }}><NavIcon k="account" /></span>{km ? 'គណនី' : 'Account'}</button>
+            {onView && <button onClick={() => { setOpen(false); onView(); }}><span className="ico" style={{ '--h': 300 }}><NavIcon k="eye" /></span>{km ? 'មើលជា' : 'View as'}</button>}
             <button onClick={() => { setOpen(false); logout(); }}><span className="ico" style={{ '--h': 20 }}><NavIcon k="logout" /></span>{t('logout')}</button></>}
           </div>
         </div>
@@ -206,6 +230,7 @@ export default function App() {
   const [locked, setLocked] = useState(false);
   const idle = useRef(Date.now());
   const [pendingN, setPendingN] = useState(0);
+  const [showView, setShowView] = useState(false);
 
   const load = useCallback(async () => {
     try { const u = await api.get('/me'); setMe(u); setLang(u.lang || 'en'); setTheme(u.theme || null); } catch { setMe(null); }
@@ -222,7 +247,7 @@ export default function App() {
     ['pointerdown', 'keydown', 'touchstart'].forEach((e) => window.addEventListener(e, bump));
     const iv = setInterval(() => {
       const mins = me.switches?.[me.store_id]?.autolock_minutes ?? 2;
-      if (me.role === 'cashier' && mins > 0 && Date.now() - idle.current > mins * 60000) setLocked(true);
+      if (me.role === 'cashier' && !me.preview && mins > 0 && Date.now() - idle.current > mins * 60000) setLocked(true);
     }, 5000);
     return () => { ['pointerdown', 'keydown', 'touchstart'].forEach((e) => window.removeEventListener(e, bump)); clearInterval(iv); };
   }, [me]);
@@ -239,6 +264,8 @@ export default function App() {
   const Screen = SCREENS[cur];
   const effTheme = theme === 'dark' ? 'dark' : theme === 'light' ? 'ivory' : (me.role === 'cashier' ? 'ivory' : 'dark');
   const go = (k) => { location.hash = '/' + k; };
+  const canView = me.real_role === 'owner';
+  const viewAs = async (role) => { setShowView(false); try { await api.post('/preview', { role }); await load(); location.hash = '/'; } catch (e) { alert(e.message); } };
   const logout = async () => { await api.post('/auth/logout'); setMe(null); setLocked(false); };
   const setStore = async (id) => { await api.post('/me/store', { store_id: Number(id) }); await load(); };
   const prefs = async (p) => { await api.post('/me/prefs', p); if (p.lang) setLang(p.lang); if (p.theme) setTheme(p.theme); };
@@ -251,11 +278,17 @@ export default function App() {
       <div className={`theme-${effTheme}`} style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
         <BgSync dark={effTheme === 'dark'} />
         {me.demo && <div className="banner">{t('demo_banner')}</div>}
+        {me.preview && <div className="banner" style={{ display: 'flex', gap: 10, alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap' }}>
+          <b>Viewing as {me.preview}</b><span>· look only, nothing is saved</span>
+          <Choice small value={me.preview} onChange={viewAs} label="View as" options={VIEW_ROLES.filter(([k]) => k !== 'owner').map(([k, n]) => ({ value: k, label: n }))} />
+          <button className="chip on" onClick={() => viewAs('owner')}>Exit preview</button>
+        </div>}
         <div className="shell" style={{ flex: 1, minHeight: 0 }}>
           <aside className="side">
             <img className="logo" src={`./brand/angkor-formal-logo-${effTheme === 'dark' ? 'gold' : 'bronze'}.svg`} alt="Angkor Formal" role="link" tabIndex={0} title="Register" style={{ cursor: 'pointer' }} onClick={() => go(home)} onKeyDown={(e) => { if (e.key === 'Enter') go(home); }} />
             {allowed.map(([k, , ic], i) => <button key={k} className={`nav ${cur === k ? 'on' : ''}`} onClick={() => go(k)}><span className="ico" style={{ '--h': pageHue(k, (i * 47 + 210) % 360) }}><NavIcon k={k} fallback={ic} />{k === 'income' && <Dot n={pendingN} />}</span>{t(k)}</button>)}
             <div style={{ flex: 1 }} />
+            {canView && <button className={`nav ${me.preview ? 'on' : ''}`} onClick={() => setShowView(true)}><span className="ico" style={{ '--h': 300 }}><NavIcon k="eye" /></span>View as</button>}
             <button className={`nav ${cur === 'account' ? 'on' : ''}`} onClick={() => go('account')} style={{ fontSize: 13 }}><span className="ico" style={{ '--h': 150 }}><NavIcon k="account" /></span>{me.name} · {me.role}</button>
             <div className="row" style={{ padding: 8 }}>
               <button className="chip" onClick={() => prefs({ lang: lang === 'en' ? 'km' : 'en' })}>{lang === 'en' ? 'ខ្មែរ' : 'EN'}</button>
@@ -279,7 +312,8 @@ export default function App() {
             {store && <ErrorBoundary key={`${cur}-${me.store_id}`}><Screen /></ErrorBoundary>}
           </main>
         </div>
-        <BottomNav allowed={allowed} cur={cur} go={go} t={t} lang={lang} logout={logout} pendingN={pendingN} uid={me.id} />
+        <BottomNav allowed={allowed} cur={cur} go={go} t={t} lang={lang} logout={logout} pendingN={pendingN} uid={`${me.id}${me.preview || ''}`} onView={canView ? () => setShowView(true) : null} />
+        {showView && <ViewAsModal current={me.preview || 'owner'} onPick={viewAs} onClose={() => setShowView(false)} />}
         {locked && <LockScreen onUnlock={() => { idle.current = Date.now(); setLocked(false); }} onLogout={logout} />}
       </div>
     </Ctx.Provider>

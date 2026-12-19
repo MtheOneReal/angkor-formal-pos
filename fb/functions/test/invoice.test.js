@@ -38,3 +38,10 @@ test('messages: shop total, reminder (empty when nothing waits), approval notice
   assert.equal(buildReminder([{ name: 'A', count: 0 }]), ''); assert.match(buildReminder([{ name: 'A', count: 3 }]), /A៖ 3/);
   assert.match(buildApprovalNotice({ shop: 'S', amountCents: 12000, date: '2026-12-17', questions: 1, warnings: ['dup'] }), /\$120\.00[\s\S]*❓[\s\S]*⚠️/);
 });
+
+import { salesOf } from '../invoice.js';
+test('salesOf: one album can hold several sales', () => {
+  assert.equal(salesOf(null).length, 0);
+  assert.equal(salesOf({ is_invoice: true, invoice: { total: 49 } }).length, 1);
+  assert.equal(salesOf({ sales: [{ is_invoice: true }, { is_invoice: true }, null] }).length, 2);
+});

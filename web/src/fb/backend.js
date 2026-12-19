@@ -146,6 +146,7 @@ export function createBackend(deps) {
     let storeId = Number(localStorageGet('af_store')) || null;
     if (!ids.includes(storeId)) storeId = ids.find((i) => stores.find((s) => s.id === i)?.kind !== 'warehouse') ?? ids[0] ?? null;
     let superUid = null; try { superUid = (await read('setup', 'state'))?.firstOwner || null; } catch { /* ignore */ }
+    ORIG = null;
     S = { uid: cu.uid, user: u, perms: permsFor(u), stores: ids, storeId, superUid, isSuper: !!superUid && superUid === cu.uid };
     return S;
   }
@@ -166,10 +167,29 @@ export function createBackend(deps) {
     const dirMe = S.user.role === 'cashier' ? await read('staffDirectory', S.uid).catch(() => null) : null;
     const sw = {}; for (const s of stores) sw[s.id] = s.switches;
     return {
-      id: S.uid, name: S.user.name, role: S.user.role, is_super: !!S.isSuper, lang: S.user.lang || 'en', theme: S.user.theme || null, demo: !!S.user.demo,
+      id: S.uid, name: S.user.name, role: S.user.role, preview: previewRole(), real_role: ORIG ? ORIG.user.role : S.user.role, is_super: !!S.isSuper, lang: S.user.lang || 'en', theme: S.user.theme || null, demo: !!S.user.demo,
       perms: [...S.perms], pin_length: dirMe?.pinLength || 0, store_id: S.storeId, switches: sw, rate: await currentRate(),
       stores: stores.map((s) => { const b = brands.find((x) => String(x.id) === String(s.brandId)); return { id: s.id, code: s.code, name: s.name, kind: s.kind === 'warehouse' ? 'warehouse' : 'shop', brand_id: s.brandId, brand_code: b?.code, brand_name: b?.name }; }),
     };
+  }
+
+  // ---------- owner "View as" preview ----------
+  // Lets the real owner see the app exactly as another role sees it. Only the permissions change, and every save is blocked
+  // while previewing (see routes.js), so nothing can be recorded by accident.
+  let ORIG = null;
+  const previewRole = () => (ORIG && S ? S.user.role : null);
+  function setPreview(role) {
+    if (!S) throw new ApiErr(401, 'LOGIN_REQUIRED', 'Please sign in.');
+    const real = ORIG ? ORIG.user : S.user;
+    if (real.role !== 'owner') throw forbidden('Only the owner can preview other roles.');
+    if (!role || role === 'owner') { if (ORIG) { S.user = ORIG.user; S.perms = ORIG.perms; ORIG = null; } }
+    else {
+      if (!['manager', 'cashier', 'shareholder'].includes(role)) throw bad('BAD_ROLE', 'Unknown role.');
+      if (!ORIG) ORIG = { user: S.user, perms: S.perms };
+      S.user = { ...ORIG.user, role, perms: {} }; S.perms = permsFor(S.user);
+    }
+    C.stores = null; C.catalog = null; C.costs = null; C.stock.clear(); C.stockAll = null;
+    return { ok: true, preview: previewRole() };
   }
 
   // ---------- approvals by a manager who signs in at the till ----------
@@ -198,6 +218,6 @@ export function createBackend(deps) {
   }
 
   return { S: () => S, db, deps, ref, read, list, need, can, assertStore, isLead, wrap, audit, auditIn, loadStores, loadCatalog, loadCosts, invalidateStock, stockOfStore, stockOfAll, quant, itemRow, itemRows,
-    normaliseCode, startSession, currentRate, publicUser, withLead, asLead, ctxOfSelf, permsFor, C, setSession: (s) => { S = s; }, localStorageSet, localStorageGet, dayRange, bad, forbidden, notFound, approval, now,
+    normaliseCode, startSession, currentRate, publicUser, withLead, asLead, ctxOfSelf, permsFor, C, setSession: (s) => { S = s; ORIG = null; }, setPreview, previewRole, localStorageSet, localStorageGet, dayRange, bad, forbidden, notFound, approval, now,
     clearCaches: () => { C.stores = null; C.catalog = null; C.costs = null; C.stock.clear(); C.stockAll = null; C.rate = null; } };
 }
