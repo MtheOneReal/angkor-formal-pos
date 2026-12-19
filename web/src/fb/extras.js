@@ -406,7 +406,7 @@ export function createExtras(B) {
   const lateInfo = (a, sw) => { const start = a.schedStart ?? sw?.work_start_minutes ?? 540; const grace = sw?.late_grace_minutes ?? 0; const mins = localMinutes(a.inTs) - start; return { late_minutes: mins > grace ? mins : 0, late: mins > grace && !a.excused }; };
   const earlyInfo = (a) => { if (a.outTs == null || a.schedEnd == null) return 0; const m = a.schedEnd - localMinutes(a.outTs); return m > 0 && m < 720 ? m : 0; };
   const schedOf = async (uid) => { const d = await read('staffDirectory', uid).catch(() => null); return { schedStart: Number.isInteger(d?.workStartMin) ? d.workStartMin : null, schedEnd: Number.isInteger(d?.workEndMin) ? d.workEndMin : null, dayOff: Number.isInteger(d?.dayOff) ? d.dayOff : null }; };
-  const attView = (a, sw) => ({ id: a.id, store_id: a.storeId, user_id: a.userId, user_name: a.userName, date: a.date, in_ts: a.inTs, out_ts: a.outTs ?? null, manual: !!a.manual, excused: !!a.excused, has_selfie: !!a.selfie, dist_m: a.distM ?? null, sched_start: a.schedStart ?? null, sched_end: a.schedEnd ?? null, left_early_minutes: earlyInfo(a), auto_out: !!a.autoOut, ...lateInfo(a, sw) });
+  const attView = (a, sw) => ({ id: a.id, store_id: a.storeId, user_id: a.userId, user_name: a.userName, date: a.date, in_ts: a.inTs, out_ts: a.outTs ?? null, manual: !!a.manual, excused: !!a.excused, has_selfie: !!a.selfie, dist_m: a.distM ?? null, sched_start: a.schedStart ?? null, sched_end: a.schedEnd ?? null, left_early_minutes: earlyInfo(a), auto_out: !!a.autoOut, leave_reason: a.leaveReason || '', ...lateInfo(a, sw) });
   const attId = (storeId, uid, date) => `${storeId}_${uid}_${date}`;
   // Shop QR: a 6-digit code that changes every 30 seconds, made from a secret the owner's first visit creates.
   const SLOT = 30000;
@@ -448,6 +448,7 @@ export function createExtras(B) {
     need('attendance.use'); const storeId = assertStore(q.store_id || S().storeId); const date = dateOf(now());
     const a = await read('attendance', attId(storeId, S().uid, date)); const sw = await swOf(storeId);
     const mySched = await schedOf(S().uid);
+    if (a && !(await read('attendancePresence', `${date}_${S().uid}`).catch(() => null))) { const li = lateInfo(a, sw); await setDoc(ref('attendancePresence', `${date}_${S().uid}`), { date, userId: S().uid, userName: a.userName || S().user.name, storeId, inTs: a.inTs, outTs: a.outTs ?? null, late: li.late, lateMin: li.late_minutes, earlyMin: Math.max(0, (a.schedStart ?? sw?.work_start_minutes ?? 540) - localMinutes(a.inTs)), feeCents: li.late ? await deductionCents().catch(() => 0) : 0, leftEarlyMin: earlyInfo(a) }).catch(() => {}); }
     return { date, my_start_minutes: mySched.schedStart ?? sw.work_start_minutes, my_end_minutes: mySched.schedEnd, checks: await checksOf(storeId), scan_required: (await checksOf(storeId)).qr, record: a ? attView(a, sw) : null, work_start_minutes: sw.work_start_minutes, late_grace_minutes: sw.late_grace_minutes };
   }
   async function clockIn(b) {
@@ -471,14 +472,16 @@ export function createExtras(B) {
     }
     await setDoc(ref('attendance', id), { storeId, userId: S().uid, userName: S().user.name, date, month: date.slice(0, 7), inTs: t, outTs: null, manual: false, excused: false, ...(selfie ? { selfie } : {}), ...(distM != null ? { distM } : {}), ...(sch.schedStart != null ? { schedStart: sch.schedStart } : {}), ...(sch.schedEnd != null ? { schedEnd: sch.schedEnd } : {}) }).catch(wrap('Could not clock in'));
     // Simple "who is in" board for the team: a small copy of the arrival, readable by everyone signed in.
-    { const sw0 = await swOf(storeId); const li = lateInfo({ inTs: t, schedStart: sch.schedStart, excused: false }, sw0); await setDoc(ref('attendancePresence', `${date}_${S().uid}`), { date, userId: S().uid, userName: S().user.name, storeId, inTs: t, outTs: null, late: li.late, lateMin: li.late_minutes }).catch(() => {}); }
+    { const sw0 = await swOf(storeId); const li = lateInfo({ inTs: t, schedStart: sch.schedStart, excused: false }, sw0); await setDoc(ref('attendancePresence', `${date}_${S().uid}`), { date, userId: S().uid, userName: S().user.name, storeId, inTs: t, outTs: null, late: li.late, lateMin: li.late_minutes, earlyMin: Math.max(0, (sch.schedStart ?? sw0?.work_start_minutes ?? 540) - localMinutes(t)), feeCents: li.late ? await deductionCents().catch(() => 0) : 0, leftEarlyMin: 0 }).catch(() => {}); }
     return attMine({ store_id: storeId });
   }
   async function clockOut(b) {
     need('attendance.use'); const storeId = assertStore(b.store_id); const date = dateOf(now()); const id = attId(storeId, S().uid, date);
     const a = await read('attendance', id); if (!a) throw bad('NOT_IN', 'You have not clocked in today.'); if (a.outTs) throw bad('ALREADY_OUT', 'You have already clocked out.');
-    const tOut = now(); await updateDoc(ref('attendance', id), { outTs: tOut }).catch(wrap('Could not clock out'));
-    await updateDoc(ref('attendancePresence', `${date}_${S().uid}`), { outTs: tOut }).catch(() => {});
+    const tOut = now(); const early = earlyInfo({ outTs: tOut, schedEnd: a.schedEnd }); const reason = String(b.reason || '').trim().slice(0, 200);
+    if (early > 0 && reason.length < 2) throw bad('REASON_REQUIRED', 'You are leaving before your finishing time. Please write the reason.');
+    await updateDoc(ref('attendance', id), { outTs: tOut, ...(early > 0 ? { leaveReason: reason } : {}) }).catch(wrap('Could not clock out'));
+    await updateDoc(ref('attendancePresence', `${date}_${S().uid}`), { outTs: tOut, leftEarlyMin: early }).catch(() => {});
     return attMine({ store_id: storeId });
   }
   // Who is working today, across every shop. Only people who have clocked in today can open it.
@@ -492,6 +495,24 @@ export function createExtras(B) {
     const out = shops.map((sh) => ({ id: sh.id, name: sh.name, people: staff.filter((r) => (r.storeIds || []).map(Number).includes(Number(sh.id)) || present.get(r.id)?.storeId === sh.id).map((r) => { const p = present.get(r.id); const off = Number.isInteger(r.dayOff) && r.dayOff === dow;
       return { id: r.id, name: r.name, state: p ? (p.outTs ? 'left' : 'in') : off ? 'off' : 'not_in', in_ts: p?.inTs ?? null, out_ts: p?.outTs ?? null, late_minutes: p?.late ? p.lateMin : 0, late: !!p?.late }; }).sort((a, b) => ({ in: 0, left: 1, not_in: 2, off: 3 }[a.state] - { in: 0, left: 1, not_in: 2, off: 3 }[b.state]) || a.name.localeCompare(b.name)) })).filter((x) => x.people.length);
     return { date, shops: out };
+  }
+  // Rankings from the daily board copies: late, early, late fines, leaving early. Only for people who have clocked in today.
+  async function attRanks(q) {
+    need('attendance.use'); const today = dateOf(now()); if (!(await read('attendancePresence', `${today}_${S().uid}`).catch(() => null))) return { locked: true };
+    const period = ['week', 'month', 'year'].includes(q.period) ? q.period : 'week';
+    const start = period === 'week' ? weekOf(today) : period === 'month' ? `${today.slice(0, 8)}01` : `${today.slice(0, 4)}-01-01`;
+    const shops = new Map((await list('publicStores')).map((x) => [Number(x.id), x.name]));
+    const per = new Map();
+    for (const r of await list('attendancePresence', where('date', '>=', start))) {
+      const p = per.get(r.userId) || { id: r.userId, name: r.userName, shop: '', lateDays: 0, lateMin: 0, earlyDays: 0, earlyMin: 0, leftDays: 0, leftMin: 0, cents: 0, last: '' };
+      if (r.date >= p.last) { p.last = r.date; p.shop = shops.get(Number(r.storeId)) || ''; p.name = r.userName || p.name; }
+      if (r.late) { p.lateDays += 1; p.lateMin += r.lateMin || 0; p.cents += r.feeCents || 0; }
+      if ((r.earlyMin || 0) > 0) { p.earlyDays += 1; p.earlyMin += r.earlyMin; }
+      if ((r.leftEarlyMin || 0) > 0) { p.leftDays += 1; p.leftMin += r.leftEarlyMin; }
+      per.set(r.userId, p);
+    }
+    const all = [...per.values()]; const top = (key, minKey, tie) => all.filter((x) => x[key] > 0 || (tie && x[tie] > 0)).sort((a, b) => b[key] - a[key] || b[minKey] - a[minKey] || a.name.localeCompare(b.name)).slice(0, 10).map((x) => ({ id: x.id, name: x.name, shop: x.shop, days: x[key], minutes: x[minKey], cents: x.cents }));
+    return { period, from: start, late: top('lateDays', 'lateMin'), early: top('earlyDays', 'earlyMin'), fines: all.filter((x) => x.cents > 0).sort((a, b) => b.cents - a.cents || b.lateDays - a.lateDays).slice(0, 10).map((x) => ({ id: x.id, name: x.name, shop: x.shop, days: x.lateDays, minutes: x.lateMin, cents: x.cents })), left_early: top('leftDays', 'leftMin') };
   }
   async function attList(q) {
     need('attendance.manage'); const month = monthOk(q.month); const fee = await deductionCents();
@@ -685,6 +706,7 @@ export function createExtras(B) {
     if (method === 'POST' && path === '/attendance/clock-in') return clockIn(b);
     if (method === 'POST' && path === '/attendance/clock-out') return clockOut(b);
     if (method === 'GET' && path === '/attendance/board') return attBoard();
+    if (method === 'GET' && path === '/attendance/ranks') return attRanks(q);
     if (method === 'GET' && path === '/attendance/staff') return attStaff(q);
     if (method === 'GET' && path === '/expense-payers') return expPayers(q);
     if (method === 'GET' && path === '/attendance') return attList(q);
