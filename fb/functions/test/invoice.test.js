@@ -15,7 +15,7 @@ test('transfer differs from invoice: asks with tap options, defaults to the tran
 });
 test('deposit with a transfer of the deposit: counts what was received, flags it, no question', () => {
   const d = decideInvoice(read({ invoice: { total: 125, paid: 25, currency: 'USD', date: '2026-12-16' }, transfer: { amount: 25, currency: 'USD' } }), '2026-12-17');
-  assert.equal(d.amountCents, 2500); assert.equal(d.totalCents, 12500); assert.deepEqual(d.questions, []); assert.deepEqual(d.warnings.sort(), ['date_differs', 'deposit']);
+  assert.equal(d.amountCents, 2500); assert.equal(d.totalCents, 12500); assert.deepEqual(d.questions, []); assert.deepEqual(d.warnings.sort(), ['deposit']);
 });
 test('deposit with no transfer: amount is the paid part', () => {
   const d = decideInvoice(read({ invoice: { total: 125, paid: 25, currency: 'USD', date: '2026-12-17' }, transfer: null }), '2026-12-17');
@@ -57,9 +57,9 @@ test('re-post with a transfer of the balance: takes the transfer, no question', 
   assert.equal(d.amountCents, 27000); assert.deepEqual(d.questions, []);
 });
 
-test('a misread invoice year files the sale under the day it was posted', () => {
+test('the sale is dated by the Telegram post day, not the handwritten invoice date', () => {
   const r = decideInvoice({ is_invoice: true, invoice: { total: 120, date: '2022-12-19' }, transfer: { amount: 120 } }, '2026-12-19');
-  assert.equal(r.date, '2026-12-19'); assert.ok(r.warnings.includes('date_differs'));
-  const near = decideInvoice({ is_invoice: true, invoice: { total: 120, date: '2026-12-17' }, transfer: { amount: 120 } }, '2026-12-19');
-  assert.equal(near.date, '2026-12-17');
+  assert.equal(r.date, '2026-12-19'); assert.deepEqual(r.warnings, []);
+  const old = decideInvoice({ is_invoice: true, invoice: { total: 120, date: '2026-12-17' }, transfer: { amount: 120 } }, '2026-12-19');
+  assert.equal(old.date, '2026-12-19');
 });

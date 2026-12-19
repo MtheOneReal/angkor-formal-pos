@@ -52,7 +52,7 @@ function Pending({ store, L, onView, onChanged }) {
       {err && <div className="error">{err}</div>}
       {shown.map((r) => { const v = val(r); const sname = me.stores.find((x) => x.id === r.store_id)?.name || ''; return (
         <div className="xp-pcard" key={r.id}>
-          <div className="xp-phead"><b>{sname}</b><span className="muted small">{r.date}{r.msg_date && r.msg_date !== r.date ? ` · ${L('posted', 'ផ្ញើ')} ${r.msg_date}` : ''}{r.receipt_no_read ? ` · #${r.receipt_no_read}` : ''}</span>
+          <div className="xp-phead"><b>{sname}</b><span className="muted small">{r.date}{r.msg_time ? ` ${r.msg_time}` : ''}{r.msg_date && r.msg_date !== r.date ? ` · ${L('posted', 'ផ្ញើ')} ${r.msg_date}` : ''}{r.receipt_no_read ? ` · #${r.receipt_no_read}` : ''}</span>
             <span className="grow" /><button className="xp-up" onClick={() => photos(r)}><span className="ico" style={{ '--h': 200 }}><NavIcon k="image" /></span>{L('Photos', 'រូបថត')} ({r.photo_count})</button></div>
           {(r.warnings || []).map((w) => <div className="xp-warn small" key={w}>{(WARN[w] ? L(...WARN[w]) : w)}{w === 'deposit' && r.total_cents ? ` · ${L('total', 'សរុប')} ${usd(r.total_cents)}` : ''}</div>)}
           {(r.questions || []).map((q, i) => (
@@ -148,8 +148,8 @@ export default function Income() {
               <div className={`xp-row tap${openRow === r.id ? ' open' : ''}`} role="button" tabIndex={0} aria-expanded={openRow === r.id} onClick={() => setOpenRow(openRow === r.id ? null : r.id)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpenRow(openRow === r.id ? null : r.id); } }}>
                 <span className="ico" style={{ '--h': (METHOD[r.pay_method] || METHOD.other).h }}><NavIcon k={(METHOD[r.pay_method] || METHOD.other).icon} /></span>
                 <div className="xp-rowmain"><b>{r.receipt_no || L('Sale', 'ការលក់')}</b>{r.note ? <span className="xp-sep"> | </span> : null}{r.note ? <span className="xp-note">{r.note}</span> : null}<div className="muted small">{[r.pay_method ? mName(r.pay_method) : null, r.created_by_name ? `${L('By', 'ដោយ')} ${r.created_by_name}` : null, r.input_currency === 'KHR' ? `${Math.round(r.input_amount).toLocaleString()} ៛` : null].filter(Boolean).join(' · ')}</div></div>
-                <span className="xp-date-col muted small" title={r.date}>{shortDate(r.date)}</span>
-                <div className="xp-amtcol"><b className="num">{usd(r.amount_cents)}</b><div className="xp-subline"><span className="xp-date-m muted small">{shortDate(r.date)}</span>
+                <span className="xp-date-col muted small" title={r.date}>{shortDate(r.date)}{r.time ? <><br />{r.time}</> : null}</span>
+                <div className="xp-amtcol"><b className="num">{usd(r.amount_cents)}</b><div className="xp-subline"><span className="xp-date-m muted small">{shortDate(r.date)}{r.time ? ` ${r.time}` : ''}</span>
                 {r.has_photo ? <button className="xp-ibtn" title={L('View receipt', 'មើលវិក្កយបត្រ')} aria-label="View receipt" onClick={(e) => { e.stopPropagation(); showPhoto(r); }}><NavIcon k="image" /></button> : <span className="xp-ibtn off"><NavIcon k="image" /></span>}</div></div>
               </div>
               {openRow === r.id && canDel && (editId === r.id ? <EditRecord kind="income" row={r} L={L} busy={ebusy} onSave={(patch) => saveEdit(r, patch)} onCancel={() => setEditId(null)} /> : <div className="xp-actions">{FEATURES.editRecords && <button type="button" className="chip" onClick={() => setEditId(r.id)}><NavIcon k="edit" />{L('Edit', 'កែ')}</button>}<button type="button" className="xp-delbtn" onClick={() => del(r)}><NavIcon k="trash" />{L('Delete', 'លុប')}</button></div>)}

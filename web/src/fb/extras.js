@@ -203,7 +203,7 @@ export function createExtras(B) {
   }
 
   // ---------- income: one entry per paper receipt ----------
-  const incView = (e) => ({ id: e.id, store_id: e.storeId, date: e.date, receipt_no: e.receiptNo, pay_method: e.payMethod || '', amount_cents: e.amountCents, input_currency: e.inputCurrency, input_amount: e.inputAmount, note: e.note || '', has_photo: !!e.hasPhoto, created_by_name: e.createdByName, created_ts: e.createdTs });
+  const incView = (e) => ({ id: e.id, store_id: e.storeId, date: e.date, time: e.time || '', receipt_no: e.receiptNo, pay_method: e.payMethod || '', amount_cents: e.amountCents, input_currency: e.inputCurrency, input_amount: e.inputAmount, note: e.note || '', has_photo: !!e.hasPhoto, created_by_name: e.createdByName, created_ts: e.createdTs });
   // ---------- weekly tasks: the Wednesday meeting tracker ----------
   const dayAdd = (d, n) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
   const weekOf = (d) => { const dow = (new Date(`${d}T00:00:00Z`).getUTCDay() + 6) % 7; return dayAdd(d, -dow); }; // Monday of that week
@@ -347,7 +347,7 @@ export function createExtras(B) {
   }
 
   // ---------- invoices that came in from the shop Telegram groups: wait here until a manager or owner approves ----------
-  const pendView = (e) => ({ id: e.id, store_id: e.storeId, date: e.date, amount_cents: e.amountCents || 0, total_cents: e.totalCents || 0, paid_cents: e.paidCents || 0, transfer_cents: e.transferCents || 0, note: e.note || '', receipt_no_read: e.receiptNoRead || '', questions: e.questions || [], warnings: e.warnings || [], photo_count: e.photoCount || 0, msg_date: e.msgDate || '', created_ts: e.createdTs });
+  const pendView = (e) => ({ id: e.id, store_id: e.storeId, date: e.date, amount_cents: e.amountCents || 0, total_cents: e.totalCents || 0, paid_cents: e.paidCents || 0, transfer_cents: e.transferCents || 0, note: e.note || '', receipt_no_read: e.receiptNoRead || '', questions: e.questions || [], warnings: e.warnings || [], photo_count: e.photoCount || 0, msg_date: e.msgDate || '', msg_time: e.msgTime || '', created_ts: e.createdTs });
   async function pendingScope(sel) { if (String(sel) === 'all') return (can('dashboard.all_stores') ? (await B.loadStores()).filter((s) => s.active !== false).map((s) => s.id) : S().stores); return [assertStore(sel)]; }
   async function pendingList(q) {
     need('income.approve'); const ids = await pendingScope(q.store_id || S().storeId); const rows = [];
@@ -371,7 +371,7 @@ export function createExtras(B) {
     const cents = Math.round(amount * 100); const rate = await B.currentRate(); const p = await read('incomePendingPhotos', id); const photos = (p && p.photos) || [];
     const wb = writeBatch(db); const r = doc(collection(db, 'income'));
     if (photos.length) wb.set(ref('incomePhotos', r.id), { storeId, photo: photos[0], ...(photos[1] ? { photo2: photos[1] } : {}) });
-    wb.set(r, { hasPhoto: photos.length > 0, storeId, date, month: date.slice(0, 7), receiptNo: '', payMethod: 'bank', amountCents: cents, inputCurrency: 'USD', inputAmount: Math.round(amount * 100) / 100, rate, note: txt(b.note ?? e.note, 200), createdBy: S().uid, createdByName: S().user.name, createdTs: now(), source: 'telegram', pendingId: id });
+    wb.set(r, { hasPhoto: photos.length > 0, storeId, date, ...(e.msgTime ? { time: e.msgTime } : {}), month: date.slice(0, 7), receiptNo: '', payMethod: 'bank', amountCents: cents, inputCurrency: 'USD', inputAmount: Math.round(amount * 100) / 100, rate, note: txt(b.note ?? e.note, 200), createdBy: S().uid, createdByName: S().user.name, createdTs: now(), source: 'telegram', pendingId: id });
     wb.update(ref('incomePending', id), { status: 'approved', approvedBy: S().uid, approvedTs: now(), incomeId: r.id });
     if (p) wb.delete(ref('incomePendingPhotos', id));
     auditIn(wb, storeId, 'income.approve', 'income', r.id, { cents, date, pendingId: id }); await wb.commit().catch(wrap('Could not approve'));

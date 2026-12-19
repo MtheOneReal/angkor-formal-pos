@@ -181,14 +181,14 @@ async function readWithClaude(photos, model) {
 }
 
 async function toPending(key, x, read, cfg) {
-  const msgDate = phnomPenhDate(x.msgTs || Date.now()); const d = read ? decideInvoice(read, msgDate, { repost: !!x.repost }) : { isInvoice: true, amountCents: 0, totalCents: 0, paidCents: 0, transferCents: 0, date: msgDate, receiptNoRead: '', note: '', questions: [], warnings: ['no_amount'] };
+  const msgDate = phnomPenhDate(x.msgTs || Date.now()); const msgTime = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Phnom_Penh', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(x.msgTs || Date.now())); const d = read ? decideInvoice(read, msgDate, { repost: !!x.repost }) : { isInvoice: true, amountCents: 0, totalCents: 0, paidCents: 0, transferCents: 0, date: msgDate, receiptNoRead: '', note: '', questions: [], warnings: ['no_amount'] };
   if (!d.isInvoice) return null;
   if (d.amountCents) { // same shop, same day, same amount already in Income or waiting
     const inc = (await db.collection('income').where('storeId', '==', x.storeId).where('date', '==', d.date).get()).docs.some((q) => q.data().amountCents === d.amountCents);
     const pend = (await db.collection('incomePending').where('storeId', '==', x.storeId).where('date', '==', d.date).get()).docs.some((q) => q.id !== key && q.data().amountCents === d.amountCents && q.data().status !== 'rejected');
     if (inc || pend) d.warnings.push('dup');
   }
-  await db.doc(`incomePending/${key}`).set({ storeId: x.storeId, chatId: x.chatId, status: 'pending', date: d.date, msgDate, amountCents: d.amountCents, totalCents: d.totalCents, paidCents: d.paidCents, transferCents: d.transferCents, receiptNoRead: d.receiptNoRead, note: d.note, questions: d.questions, warnings: d.warnings, photoCount: x.photos.length, createdTs: Date.now() });
+  await db.doc(`incomePending/${key}`).set({ storeId: x.storeId, chatId: x.chatId, status: 'pending', date: d.date, msgDate, msgTime, amountCents: d.amountCents, totalCents: d.totalCents, paidCents: d.paidCents, transferCents: d.transferCents, receiptNoRead: d.receiptNoRead, note: d.note, questions: d.questions, warnings: d.warnings, photoCount: x.photos.length, createdTs: Date.now() });
   await db.doc(`incomePendingPhotos/${key}`).set({ storeId: x.storeId, photos: x.photos });
   return d;
 }
