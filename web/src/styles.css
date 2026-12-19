@@ -688,3 +688,6 @@ input[type=password]::placeholder { letter-spacing:0; font-size:15px; }
   .xp-subline { display:flex; align-items:center; gap:8px; }
   .xp-date-m { display:inline; line-height:22px; font-size:11px; white-space:nowrap; }
 }
+
+.grip { display:inline-flex; align-items:center; justify-content:center; width:28px; height:40px; margin-left:-8px; color:var(--muted); cursor:grab; touch-action:none; user-select:none; flex:none; border-radius:8px; } .grip:hover { background:var(--surface2); color:var(--text); }
+.srow.dragging { background:var(--surface2); box-shadow:0 6px 18px rgba(0,0,0,.18); position:relative; z-index:2; } .srow.dragging .grip { cursor:grabbing; }

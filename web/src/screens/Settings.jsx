@@ -114,18 +114,29 @@ function Users() {
   const { me } = useApp(); const [data, setData] = useState(null); const [stores, setStores] = useState([]); const [edit, setEdit] = useState(null);
   const load = () => api.get('/admin/users').then(setData);
   useEffect(() => { load(); api.get('/public/stores').then(setStores); }, []);
+  const [dragId, setDragId] = useState(null); const listRef = React.useRef(null); const orderRef = React.useRef([]);
+  const startDrag = (e, id) => { e.preventDefault(); e.stopPropagation(); try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* ignore */ } orderRef.current = data.users.map((u) => u.id); setDragId(id); };
+  const moveDrag = (e) => {
+    if (!dragId) return;
+    const rows = [...listRef.current.querySelectorAll('[data-uid]')]; const y = e.clientY; let to = rows.length - 1;
+    for (let i = 0; i < rows.length; i++) { const r = rows[i].getBoundingClientRect(); if (y < r.top + r.height / 2) { to = i; break; } }
+    const ids = orderRef.current; const from = ids.indexOf(dragId); if (from === to || from < 0) return;
+    const next = ids.slice(); next.splice(from, 1); next.splice(to, 0, dragId); orderRef.current = next;
+    setData((d) => ({ ...d, users: next.map((id) => d.users.find((u) => u.id === id)).filter(Boolean) }));
+  };
+  const endDrag = async () => { if (!dragId) return; setDragId(null); try { await api.post('/admin/users/order', { ids: orderRef.current }); } catch (x) { alert(x.message); load(); } };
   if (!me.perms.includes('users.manage')) return <p className="muted">Only owners can manage staff.</p>;
   if (!data) return null;
   return (
     <div>
       <button className="btn primary" onClick={() => setEdit({ name: '', role: 'cashier', store_ids: [], email: '', password: '', pin: '1212' })}><BI k="plus" h={150} /> Add staff</button>
-      <div className="card stafflist" style={{ marginTop: 12 }}>
+      <div className="card stafflist" style={{ marginTop: 12 }} ref={listRef}>
         <div className="srow shead"><span>Name</span><span>Role</span><span>Shops</span><span>Phone</span><span className="r">Salary / month</span></div>
         {data.users.map((u) => {
           const shops = u.role === 'owner' || u.role === 'shareholder' ? 'All shops' : u.store_ids.map((id) => stores.find((s) => s.id === id)?.name).filter(Boolean).join(' · ');
           return (
-            <div key={u.id} className="srow click" role="button" tabIndex={0} onClick={() => setEdit({ ...u, password: '', pin: '' })} onKeyDown={(e) => e.key === 'Enter' && setEdit({ ...u, password: '', pin: '' })} style={{ opacity: u.active ? 1 : .5 }}>
-              <span className="sname"><span className="sname-in"><Avatar name={u.name} photo={u.photo} hue={[...String(u.name || '?')].reduce((h, c) => (h * 31 + c.codePointAt(0)) % 360, 0)} size={34} /><span className="sname-txt"><b>{u.name}</b>{u.is_super && <span className="badge ok" style={{ marginLeft: 8 }}>👑 Super admin</span>}{u.demo && <span className="badge low" style={{ marginLeft: 8 }}>demo</span>}{!u.active && <span className="badge" style={{ marginLeft: 8 }}>inactive</span>}{u.email && <div className="small muted">{u.email}</div>}</span></span></span>
+            <div key={u.id} data-uid={u.id} className={`srow click ${dragId === u.id ? 'dragging' : ''}`} role="button" tabIndex={0} onClick={() => setEdit({ ...u, password: '', pin: '' })} onKeyDown={(e) => e.key === 'Enter' && setEdit({ ...u, password: '', pin: '' })} style={{ opacity: u.active ? 1 : .5 }}>
+              <span className="sname"><span className="sname-in"><span className="grip" title="Drag to move" onClick={(e) => e.stopPropagation()} onPointerDown={(e) => startDrag(e, u.id)} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={endDrag}><svg width="14" height="20" viewBox="0 0 14 20" fill="currentColor"><circle cx="4" cy="4" r="1.6"/><circle cx="10" cy="4" r="1.6"/><circle cx="4" cy="10" r="1.6"/><circle cx="10" cy="10" r="1.6"/><circle cx="4" cy="16" r="1.6"/><circle cx="10" cy="16" r="1.6"/></svg></span><Avatar name={u.name} photo={u.photo} hue={[...String(u.name || '?')].reduce((h, c) => (h * 31 + c.codePointAt(0)) % 360, 0)} size={34} /><span className="sname-txt"><b>{u.name}</b>{u.is_super && <span className="badge ok" style={{ marginLeft: 8 }}>👑 Super admin</span>}{u.demo && <span className="badge low" style={{ marginLeft: 8 }}>demo</span>}{!u.active && <span className="badge" style={{ marginLeft: 8 }}>inactive</span>}{u.email && <div className="small muted">{u.email}</div>}</span></span></span>
               <span><span className="badge">{u.role}</span></span>
               <span className="sshops">{shops || '—'}</span>
               <span className="sphone"><PhoneDrop phones={u.phones || (u.phone ? [u.phone] : [])} /></span>
