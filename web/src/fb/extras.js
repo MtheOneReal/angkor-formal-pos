@@ -460,6 +460,13 @@ export function createExtras(B) {
   async function clockOut(b) {
     need('attendance.use'); const storeId = assertStore(b.store_id); const date = dateOf(now()); const id = attId(storeId, S().uid, date);
     const a = await read('attendance', id); if (!a) throw bad('NOT_IN', 'You have not clocked in today.'); if (a.outTs) throw bad('ALREADY_OUT', 'You have already clocked out.');
+    // Same place rule as clocking in (no selfie): leaving from home would hide an early leave.
+    { const chk = await checksOf(storeId); if (chk.geo) {
+      const la = Number(b.lat); const lo = Number(b.lng); const acc = Math.min(Math.max(Number(b.acc) || 0, 0), 50);
+      if (!Number.isFinite(la) || !Number.isFinite(lo) || b.lat == null) throw bad('NO_LOCATION', 'Allow your phone to share its location, then try again.');
+      const distM = Math.round(meters(chk.geo.lat, chk.geo.lng, la, lo));
+      if (distM > chk.geo.radius + acc) throw bad('TOO_FAR', `You are about ${distM} m from the shop. Clock out when you are at the shop.`);
+    } }
     const tOut = now(); const early = earlyInfo({ outTs: tOut, schedEnd: a.schedEnd }); const reason = String(b.reason || '').trim().slice(0, 200);
     if (early > 0 && reason.length < 2) throw bad('REASON_REQUIRED', 'You are leaving before your finishing time. Please write the reason.');
     await updateDoc(ref('attendance', id), { outTs: tOut, ...(early > 0 ? { leaveReason: reason } : {}) }).catch(wrap('Could not clock out'));

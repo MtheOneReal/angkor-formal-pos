@@ -66,7 +66,13 @@ function Mine({ onIn }) {
   const { me } = useApp(); const [m, setM] = useState(null); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false); const [scan, setScan] = useState(false); const [why, setWhy] = useState(null);
   const load = () => api.get(`/attendance/me${qs({ store_id: me.store_id })}`).then(setM).catch((e) => setErr(e.message));
   useEffect(() => { load(); }, [me.store_id]);
-  const act = async (what, reason) => { setBusy(true); setErr(''); try { setM(await api.post(`/attendance/${what}`, { store_id: me.store_id, ...(reason ? { reason } : {}) })); setWhy(null); } catch (e) { setErr(e.message); } finally { setBusy(false); } };
+  // Clocking out needs the phone's location too (no selfie), so nobody can clock out from home.
+  const here = () => new Promise((res, rej) => {
+    if (!navigator.geolocation) return rej(new Error('This phone cannot share its location.'));
+    navigator.geolocation.getCurrentPosition((p) => res({ lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy }),
+      (e) => rej(new Error(e && e.code === 1 ? 'To clock out, allow Location for this website in your phone settings, then tap Clock out again.' : 'Could not find your location. Turn on Location, then tap Clock out again.')), { enableHighAccuracy: true, timeout: 20000, maximumAge: 10000 });
+  });
+  const act = async (what, reason) => { setBusy(true); setErr(''); try { const geo = what === 'clock-out' && m?.checks?.geo ? await here() : {}; setM(await api.post(`/attendance/${what}`, { store_id: me.store_id, ...geo, ...(reason ? { reason } : {}) })); setWhy(null); } catch (e) { setErr(e.message); } finally { setBusy(false); } };
   useEffect(() => { if (m) onIn(!!m.record); }, [m]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!m) return null;
   const r = m.record;
@@ -117,9 +123,14 @@ function Team() {
               <span className="row" style={{ gap: 8 }}>{(st.phones?.length || st.phone) && !r && <PhoneDrop phones={st.phones?.length ? st.phones : [st.phone]} callLabel="📞 Call" />}{r ? <><span>{clock(r.in_ts)}</span>{r.late_minutes > 0 ? <span className={`badge ${r.excused ? 'ok' : 'out'}`}>{r.excused ? 'late (excused)' : `late ${r.late_minutes} min`}</span> : <span className="badge ok">on time</span>}{r.dist_m != null && <span className="small muted">{r.dist_m} m</span>}{r.has_selfie && <button className="btn" onClick={() => showPhoto(r)}>📷</button>}</>
                 : off ? <span className="badge ok">Day off</span> : <span className={`badge ${started ? 'out' : 'low'}`}>{started ? 'Not in yet' : 'Not in yet (shift not started)'}</span>}</span></div>); })}
             {!staff.length && <p className="muted">No staff are set up for this shop yet.</p>}</div></div>}
-        {(() => { const late = d.summary.filter((x) => x.late_days > 0); const ld = late.reduce((a, x) => a + x.late_days, 0);
-          if (!late.length) return <div className="card" style={{ marginBottom: 12 }}><h3>Late ranking</h3><p className="muted">Nobody was late this month.</p></div>;
-          return <PotRing title="Late ranking" usd={usd} slices={late.map((x) => ({ name: x.user_name, shop: x.shop, cents: x.fee_cents, w: x.late_days }))} weights centerTop="In the pot" centerSub={`${month} · ${ld} late ${ld === 1 ? 'day' : 'days'}`} />; })()}
+        {(() => { const dy = (n) => `${n} ${n === 1 ? 'day' : 'days'}`;
+          const late = d.summary.filter((x) => x.late_days > 0); const ld = late.reduce((a, x) => a + x.late_days, 0);
+          const early = d.summary.filter((x) => x.early_days > 0).sort((p, q) => q.early_days - p.early_days || q.early_minutes - p.early_minutes);
+          return (<div className="lb-split">
+            {late.length ? <PotRing title="Late ranking" usd={usd} slices={late.map((x) => ({ name: x.user_name, shop: `${x.shop || ''} · ${dy(x.late_days)}`, cents: x.fee_cents, w: x.late_days }))} weights centerTop="In the pot" centerSub={`${month} · ${ld} late ${ld === 1 ? 'day' : 'days'}`} />
+              : <div className="card" style={{ marginBottom: 12 }}><h3>Late ranking</h3><p className="muted">Nobody was late this month.</p></div>}
+            <Ranking title="Leave early ranking" empty="Nobody left early this month." rows={early.map((x) => ({ id: x.user_id, name: x.user_name, sub: x.shop, right: `${dy(x.early_days)} · ${x.early_minutes} min`, value: x.early_days }))} />
+          </div>); })()}
         <div className="card" style={{ overflow: 'auto' }}><h3>Summary — shop time {hhmm(d.work_start_minutes)}, each person’s own time if set (most late first)</h3>
           <table><thead><tr><th>Name</th><th className="right">Days present</th><th className="right">Late days</th><th className="right">Late minutes</th><th className="right">Late fee</th><th className="right">Left early</th></tr></thead>
             <tbody>{d.summary.map((s) => <tr key={s.user_id}><td>{s.user_name}</td><td className="right">{s.days}</td><td className="right">{s.late_days}</td><td className="right">{s.late_minutes || '—'}</td><td className="right num">{s.fee_cents ? usd(s.fee_cents) : '—'}</td><td className="right">{s.early_days ? `${s.early_days} d · ${s.early_minutes} min` : '—'}</td></tr>)}{!d.summary.length && <tr><td colSpan="6" className="muted">No records yet.</td></tr>}</tbody></table></div>

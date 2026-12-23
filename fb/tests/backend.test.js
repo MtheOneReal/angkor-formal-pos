@@ -714,6 +714,10 @@ test('attendance location: phone-only shops need a selfie and to be at the shop'
   await fails(api.post('/attendance/clock-in', { store_id: 1, selfie, lat: 11.58, lng: 104.93, acc: 10 }), 'TOO_FAR');
   await fails(api.post('/attendance/clock-in', { store_id: 1, lat: 11.5565, lng: 104.9283, acc: 10 }), 'SELFIE_REQUIRED');
   const ok = await api.post('/attendance/clock-in', { store_id: 1, selfie, lat: 11.5565, lng: 104.9283, acc: 10 }); assert.ok(ok.record);
+  // clocking out needs the shop location too (no selfie)
+  await fails(api.post('/attendance/clock-out', { store_id: 1 }), 'NO_LOCATION');
+  await fails(api.post('/attendance/clock-out', { store_id: 1, lat: 11.58, lng: 104.93, acc: 10 }), 'TOO_FAR');
+  const gone = await api.post('/attendance/clock-out', { store_id: 1, lat: 11.5565, lng: 104.9283, acc: 10 }); assert.ok(gone.record.out_ts);
   await api.post('/auth/logout'); await api.post('/auth/login', { email: 'vibol@x.com', password: 'Strong-pass-1' });
   const l = await api.get('/attendance?store_id=1&month=2026-10'); assert.ok(l.rows[0].dist_m < 30);
 });
