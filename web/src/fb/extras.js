@@ -607,6 +607,40 @@ export function createExtras(B) {
     auditIn(wb, null, 'payroll.record', 'payroll', month, { people: n }); await wb.commit().catch(wrap('Could not record')); return { recorded: n };
   }
 
+  // ---------- factory orders (suits made for us by a factory: what was ordered, paid and received) ----------
+  const orderView = (o) => {
+    const rec = {}; for (const d of o.deliveries || []) for (const [k, v] of Object.entries(d.qty || {})) rec[k] = (rec[k] || 0) + Number(v || 0);
+    const paid = (o.payments || []).reduce((a, p) => a + p.amountCents, 0);
+    const lines = (o.lines || []).map((l) => ({ ...l, received: rec[l.code] || 0 }));
+    return { id: o.id, name: o.name, factory: o.factory, invoice_no: o.invoiceNo || '', order_date: o.orderDate || '', expected_date: o.expectedDate || '', note: o.note || '', terms: o.terms || '', fabric: o.fabric || {}, prices: o.prices || {}, plan: o.plan || null, total_cents: o.totalCents || 0, paid_cents: paid, balance_cents: (o.totalCents || 0) - paid, lines, ordered: lines.reduce((a, l) => a + l.qty, 0), received: lines.reduce((a, l) => a + l.received, 0), payments: o.payments || [], deliveries: o.deliveries || [], can_edit: can('orders.manage') };
+  };
+  async function ordersList() { need('orders.view'); const rows = await list('factoryOrders'); rows.sort((a, b) => (a.orderDate < b.orderDate ? 1 : a.orderDate > b.orderDate ? -1 : 0)); return { rows: rows.map(orderView) }; }
+  async function orderUpdate(id, b) {
+    need('orders.manage'); const o = await read('factoryOrders', id); if (!o) throw notFound('Order not found.'); const up = {};
+    if (b.expected_date !== undefined) { const d = b.expected_date === '' ? '' : dateOk(b.expected_date); if (d === null) throw bad('BAD_INPUT', 'Choose a valid date.'); up.expectedDate = d; }
+    if (b.note !== undefined) up.note = txt(b.note, 400);
+    const wb = writeBatch(db); wb.update(ref('factoryOrders', id), up); auditIn(wb, null, 'order.update', 'factoryOrder', id, up); await wb.commit().catch(wrap('Could not save')); return { ok: true };
+  }
+  async function orderPayment(id, b) {
+    need('orders.manage'); const o = await read('factoryOrders', id); if (!o) throw notFound('Order not found.');
+    const date = dateOk(b.date); if (!date) throw bad('BAD_INPUT', 'Choose the date of the payment.'); const amt = Math.round(Number(b.amount) * 100); if (!(amt > 0)) throw bad('BAD_INPUT', 'Enter the amount paid in dollars.');
+    const payments = [...(o.payments || []), { date, amountCents: amt, ref: txt(b.ref, 60).trim(), note: txt(b.note, 200), by: S().user.name, ts: now() }].sort((x, y) => (x.date < y.date ? -1 : 1));
+    const wb = writeBatch(db); wb.update(ref('factoryOrders', id), { payments }); auditIn(wb, null, 'order.payment', 'factoryOrder', id, { amt, date }); await wb.commit().catch(wrap('Could not save')); return { ok: true };
+  }
+  async function orderDelivery(id, b) {
+    need('orders.manage'); const o = await read('factoryOrders', id); if (!o) throw notFound('Order not found.');
+    const date = dateOk(b.date); if (!date) throw bad('BAD_INPUT', 'Choose the date the goods arrived.'); const qty = {};
+    for (const l of o.lines || []) { const n = Math.floor(Number((b.qty || {})[l.code] || 0)); if (n < 0) throw bad('BAD_INPUT', 'A quantity cannot be negative.'); if (n) qty[l.code] = n; }
+    if (!Object.keys(qty).length) throw bad('BAD_INPUT', 'Enter how many pieces arrived.');
+    const deliveries = [...(o.deliveries || []), { date, qty, note: txt(b.note, 200), by: S().user.name, ts: now() }].sort((x, y) => (x.date < y.date ? -1 : 1));
+    const wb = writeBatch(db); wb.update(ref('factoryOrders', id), { deliveries }); auditIn(wb, null, 'order.delivery', 'factoryOrder', id, { date, qty }); await wb.commit().catch(wrap('Could not save')); return { ok: true };
+  }
+  async function orderEntryDelete(id, b) {
+    need('orders.manage'); const o = await read('factoryOrders', id); if (!o) throw notFound('Order not found.'); const kind = b.kind === 'payment' ? 'payments' : b.kind === 'delivery' ? 'deliveries' : null; if (!kind) throw bad('BAD_INPUT', 'Unknown entry.');
+    const arr = [...(o[kind] || [])]; const i = Number(b.index); if (!(i >= 0 && i < arr.length)) throw notFound('Entry not found.'); const [gone] = arr.splice(i, 1);
+    const wb = writeBatch(db); wb.update(ref('factoryOrders', id), { [kind]: arr }); auditIn(wb, null, `order.${b.kind}.delete`, 'factoryOrder', id, gone); await wb.commit().catch(wrap('Could not delete')); return { ok: true };
+  }
+
   // ---------- shareholder capital (each store has its own investment) ----------
   const cents = (usdv) => Math.round(Number(usdv) * 100);
   async function capitalView(q) {
@@ -697,6 +731,11 @@ export function createExtras(B) {
     if (method === 'POST' && path === '/tasks/carry') return tasksCarry(b);
     if (method === 'POST' && (m = path.match(/^\/tasks\/([^/]+)\/delete$/))) return tasksDelete(m[1]);
     if (method === 'POST' && (m = path.match(/^\/tasks\/([^/]+)$/))) return tasksUpdate(m[1], b);
+    if (method === 'GET' && path === '/orders') return ordersList();
+    if (method === 'POST' && (m = path.match(/^\/orders\/([^/]+)\/payments$/))) return orderPayment(m[1], b);
+    if (method === 'POST' && (m = path.match(/^\/orders\/([^/]+)\/deliveries$/))) return orderDelivery(m[1], b);
+    if (method === 'POST' && (m = path.match(/^\/orders\/([^/]+)\/entries\/delete$/))) return orderEntryDelete(m[1], b);
+    if (method === 'POST' && (m = path.match(/^\/orders\/([^/]+)$/))) return orderUpdate(m[1], b);
     if (method === 'GET' && path === '/income') return incomeList(q);
     if (method === 'POST' && path === '/income') return incomeAdd(b);
     if (method === 'GET' && (m = path.match(/^\/income\/([^/]+)\/photo$/))) return incomePhoto(m[1]);

@@ -1,0 +1,191 @@
+{
+ "name": "Cam56",
+ "factory": "Dewhirst (Cambodia) Co., Ltd",
+ "invoiceNo": "DCC 2026-000012",
+ "orderDate": "2026-12-22",
+ "expectedDate": "",
+ "note": "",
+ "totalCents": 8240615,
+ "terms": "40% before production, 60% before the goods ship",
+ "fabric": {
+  "jkt_m": 1700,
+  "trs_m": 800,
+  "note": "New production, polyester fabric (plan dated 21 Dec 2026)"
+ },
+ "prices": {
+  "suit_full": 225,
+  "suit_disc": 170,
+  "pant_full": 55,
+  "pant_disc": 35
+ },
+ "lines": [
+  {
+   "code": "CAM56JBLACK",
+   "desc": "",
+   "qty": 566,
+   "unitCents": 3661,
+   "amountCents": 2072013
+  },
+  {
+   "code": "CAM56TBLACK",
+   "desc": "",
+   "qty": 566,
+   "unitCents": 1649,
+   "amountCents": 933277
+  },
+  {
+   "code": "CAM56ABLACK",
+   "desc": "",
+   "qty": 666,
+   "unitCents": 1674,
+   "amountCents": 1115017
+  },
+  {
+   "code": "CAM56JNAVY",
+   "desc": "",
+   "qty": 566,
+   "unitCents": 3661,
+   "amountCents": 2072013
+  },
+  {
+   "code": "CAM56TNAVY",
+   "desc": "",
+   "qty": 566,
+   "unitCents": 1649,
+   "amountCents": 933277
+  },
+  {
+   "code": "CAM56ANAVY",
+   "desc": "",
+   "qty": 666,
+   "unitCents": 1674,
+   "amountCents": 1115017
+  }
+ ],
+ "plan": {
+  "jkt": {
+   "sizes": [
+    "36",
+    "38",
+    "40",
+    "42",
+    "44",
+    "46",
+    "48",
+    "50"
+   ],
+   "rows": {
+    "XS": [
+     20,
+     30,
+     30,
+     15,
+     5,
+     0,
+     0,
+     0
+    ],
+    "S": [
+     45,
+     70,
+     70,
+     40,
+     20,
+     15,
+     5,
+     0
+    ],
+    "R": [
+     16,
+     50,
+     45,
+     20,
+     15,
+     10,
+     5,
+     0
+    ],
+    "L": [
+     5,
+     10,
+     10,
+     10,
+     5,
+     0,
+     0,
+     0
+    ]
+   }
+  },
+  "trs": {
+   "sizes": [
+    "30",
+    "31",
+    "32",
+    "33",
+    "34",
+    "35",
+    "36",
+    "38",
+    "40"
+   ],
+   "rows": {
+    "XS": [
+     10,
+     10,
+     30,
+     15,
+     35,
+     10,
+     10,
+     0,
+     0
+    ],
+    "S": [
+     20,
+     21,
+     55,
+     35,
+     70,
+     30,
+     40,
+     15,
+     10
+    ],
+    "R": [
+     20,
+     10,
+     40,
+     20,
+     45,
+     20,
+     25,
+     10,
+     10
+    ],
+    "L": [
+     5,
+     0,
+     15,
+     0,
+     20,
+     0,
+     5,
+     5,
+     0
+    ]
+   }
+  }
+ },
+ "payments": [
+  {
+   "date": "2026-12-23",
+   "amountCents": 3296246,
+   "ref": "30A75C65DA27",
+   "note": "First payment 40% (VAT included), J Trust Royal Bank, from Mr Bunhong Bour",
+   "by": "Owner",
+   "ts": 1798000000000
+  }
+ ],
+ "deliveries": []
+}

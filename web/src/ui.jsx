@@ -142,6 +142,7 @@ const NAV_PATHS = {
   payroll: 'M3 7a2 2 0 0 1 2-2h13v4 M3 7v11a2 2 0 0 0 2 2h15V9H5a2 2 0 0 1-2-2z M16 14.5v.01',
   report: 'M3 17l6-6 4 4 8-8 M15 7h6v6',
   capital: 'M12 3v9h9 M20.5 15A9 9 0 1 1 9 3.5',
+  orders: 'M3 8l9-5 9 5v8l-9 5-9-5z M3 8l9 5 9-5 M12 13v8',
   dashboard: 'M5 20V10 M12 20V4 M19 20v-7',
   settings: 'M4 6h10 M18 6h2 M4 12h4 M12 12h8 M4 18h12 M16 4v4 M10 10v4 M18 16v4',
   account: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M4 21a8 8 0 0 1 16 0',
@@ -192,7 +193,7 @@ export function NavIcon({ k, fallback }) {
 // One distinct starting colour per page, so every menu circle looks different.
 // Icons and colours for the sub-categories we suggest.
 export const SUB_ICON = { decor: ['sofa', 30], renovation: ['hammer', 200], equipment: ['monitor', 260], deposit: ['key', 150] };
-export const PAGE_HUE = { register: 67, inventory: 215, jobs: 318, bestsellers: 335, checklist: 140, transfers: 182, sales: 268, customers: 28, expenses: 161, income: 112, tasks: 352, attendance: 8, payroll: 45, report: 238, capital: 292, dashboard: 198, settings: 250, eye: 300, account: 125, logout: 20 };
+export const PAGE_HUE = { register: 67, inventory: 215, jobs: 318, bestsellers: 335, checklist: 140, transfers: 182, sales: 268, customers: 28, expenses: 161, income: 112, tasks: 352, attendance: 8, payroll: 45, report: 238, capital: 292, orders: 30, dashboard: 198, settings: 250, eye: 300, account: 125, logout: 20 };
 export const pageHue = (k, fb = 210) => (PAGE_HUE[k] ?? fb);
 
 // Small round line icon placed in front of a tab label.

@@ -310,6 +310,11 @@ service cloud.firestore {
       allow read: if isOwner() || isPartner();
       allow write: if isOwner();
     }
+    // Factory orders: managers and partners can read; only the owner changes them.
+    match /factoryOrders/{id} {
+      allow read: if isLead() || isPartner();
+      allow create, update, delete: if isOwner();
+    }
     match /capitalPayments/{id} {
       allow read: if isOwner() || isPartner();
       allow create: if isOwner() && request.resource.data.createdBy == request.auth.uid;
