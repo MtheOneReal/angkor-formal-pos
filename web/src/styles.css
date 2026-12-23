@@ -33,7 +33,7 @@ label { display:block; font-size:12px; color:var(--muted); margin:10px 0 4px; le
 .row { display:flex; gap:10px; align-items:center; } .wrap { flex-wrap:wrap; } .grow { flex:1; min-width:0; } .between { justify-content:space-between; }
 .col { display:flex; flex-direction:column; gap:10px; }
 .muted { color:var(--muted); } .small { font-size:12px; } .right { text-align:right; } .num { font-variant-numeric:tabular-nums; }
-.badge { display:inline-block; padding:2px 9px; border-radius:99px; font-size:12px; border:1px solid var(--line); background:var(--surface2); }
+.badge { white-space:nowrap; display:inline-block; padding:2px 9px; border-radius:99px; font-size:12px; border:1px solid var(--line); background:var(--surface2); }
 .badge.ok { color:var(--ok); border-color:var(--ok); } .badge.low { color:var(--warn); border-color:var(--warn); } .badge.out { color:var(--bad); border-color:var(--bad); }
 .shell { display:grid; grid-template-columns:220px 1fr; height:100%; }
 .side { background:var(--surface); border-right:1px solid var(--line); padding:16px 12px; display:flex; flex-direction:column; gap:4px; overflow:auto; }
@@ -287,13 +287,13 @@ body { min-height:100vh; min-height:100dvh; }
 @media (max-width:860px) { .bottomnav { padding-bottom:env(safe-area-inset-bottom); } }
 
 .stafflist { padding:6px 4px; }
-.srow { display:grid; grid-template-columns:minmax(180px,1.5fr) 90px minmax(160px,2fr) 150px 170px 130px; gap:12px; align-items:center; padding:12px 14px; border-bottom:1px solid var(--line); }
+.srow { display:grid; grid-template-columns:minmax(150px,1.4fr) 80px minmax(120px,1.6fr) minmax(130px,1.3fr) 150px 110px; gap:12px; align-items:center; padding:12px 14px; border-bottom:1px solid var(--line); }
 .srow:last-child { border-bottom:0; }
 .srow.click { cursor:pointer; border-radius:10px; } .srow.click:hover { background:var(--surface2); }
 .srow.shead { font-size:12px; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); padding-top:8px; padding-bottom:8px; }
 .srow .r { text-align:right; } .srow .snum { font-variant-numeric:tabular-nums; font-weight:600; }
 .srow .sshops { font-size:14px; line-height:1.35; } .srow .shours { font-size:13px; line-height:1.35; font-variant-numeric:tabular-nums; } .srow .sphone a { color:var(--accent); text-decoration:none; font-weight:500; }
-@media (max-width:860px) {
+@media (max-width:1180px) {
   .srow { grid-template-columns:1fr auto; gap:4px 12px; padding:14px 12px; }
   .srow.shead { display:none; }
   .srow .sname { grid-column:1; grid-row:1; } .srow > span:nth-child(2) { grid-column:2; grid-row:1; justify-self:end; }
@@ -735,8 +735,8 @@ button.lb-row { cursor:pointer; } button.lb-row:hover, .lb-row.on { border-color
 .lb-dcenter { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; } .lb-dcenter span { color:var(--muted); font-size:13px; } .lb-dcenter b { font-size:30px; line-height:1.1; } .lb-dcenter em { font-style:normal; font-size:12px; margin-top:4px; padding:3px 10px; border-radius:99px; background:var(--surface2); color:var(--muted); }
 .lb-legend { display:flex; flex-wrap:wrap; gap:8px 14px; justify-content:center; margin-top:12px; }
 .lb-lg { display:inline-flex; align-items:center; gap:6px; font-size:13px; } .lb-lg i { width:10px; height:10px; border-radius:50%; }
-.lb-split { display:grid; grid-template-columns:1fr 1fr; gap:22px; align-items:start; }
-@media (max-width:760px) { .lb-split { grid-template-columns:1fr; } .lb-big { font-size:58px; } .lb-bigav { width:70px; height:70px; font-size:25px; } .lb-hero { padding:16px; } }
+.lb-split { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:22px; align-items:start; }
+@media (max-width:760px) { .lb-split { grid-template-columns:minmax(0,1fr); } .lb-big { font-size:58px; } .lb-bigav { width:70px; height:70px; font-size:25px; } .lb-hero { padding:16px; } }
 /* round gradient icon circle for pills used inside pop-ups (outside the .xp page area) */
 .xp-up .ico { flex:none; width:36px; height:36px; border-radius:50%; display:grid; place-items:center; color:hsl(var(--h, 210) 75% 22%); }
 .xp-up .ico svg { width:19px; height:19px; }
