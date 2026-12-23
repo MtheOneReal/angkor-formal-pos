@@ -307,7 +307,7 @@ export default function App() {
         {me.preview && <div className="banner" style={{ display: 'flex', gap: 10, alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap' }}>
           <b>Viewing as {me.preview}</b><span>· look only, nothing is saved</span>
           <Choice small value={me.preview} onChange={viewAs} label="View as" options={VIEW_ROLES.filter(([k]) => k !== 'owner').map(([k, n]) => ({ value: k, label: n }))} />
-          <button className="chip on" onClick={() => viewAs('owner')}>Exit preview</button>
+          <button className="chip on" onClick={() => viewAs('owner')}>Owner</button>
         </div>}
         <div className="shell" style={{ flex: 1, minHeight: 0 }}>
           <aside className="side">
