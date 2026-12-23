@@ -44,7 +44,7 @@ function Board() {
   const txt = (p) => (p.state === 'in' ? `${L('In', 'ចូល')} ${clock(p.in_ts)}` : p.state === 'left' ? `${clock(p.in_ts)} – ${clock(p.out_ts)}` : p.state === 'off' ? L('Day off', 'ឈប់សម្រាក') : L('Not in yet', 'មិនទាន់ចូល'));
   const tabs = [['today', 'Today', 'ថ្ងៃនេះ'], ['week', 'This week', 'សប្តាហ៍នេះ'], ['month', 'This month', 'ខែនេះ'], ['year', 'This year', 'ឆ្នាំនេះ']];
   return (
-    <div style={{ marginTop: 14, maxWidth: 460 }}>
+    <div style={{ marginTop: 14 }}>
       <div className="row" style={{ gap: 6, marginBottom: 10, flexWrap: 'wrap' }}>{tabs.map(([k, en, kmt]) => <button key={k} className={`btn${tab === k ? ' primary' : ''}`} onClick={() => setTab(k)}>{L(en, kmt)}</button>)}</div>
       {tab !== 'today' && <Ranks period={tab} L={L} />}
       {tab === 'today' && b.shops.map((sh) => (
@@ -72,7 +72,7 @@ function Mine({ onIn }) {
   const r = m.record;
   return (
     <>
-      <div className="card" style={{ maxWidth: 460 }}>
+      <div className="card">
         {!r && <button className="btn primary big" style={{ width: '100%' }} disabled={busy} onClick={() => setScan(true)}><BI k="camera" h={150} /> Clock in</button>}
         {r && <>
           <p>Arrived at <b>{clock(r.in_ts)}</b> {r.late_minutes > 0 && <span className={`badge ${r.excused ? 'ok' : 'out'}`}>{r.excused ? 'late (excused)' : `late ${r.late_minutes} min`}</span>}</p>
@@ -155,5 +155,7 @@ function Team() {
 export default function Attendance() {
   const { me } = useApp(); const t = useT(); const [clockedIn, setClockedIn] = useState(false); const admin = !!me.is_super && !me.preview;
   // Everyone except the admin (you) must clock in first: until then they see only the Clock in button.
-  return (<div><h1>{t('attendance')}</h1><div style={{ marginTop: 12 }}><Mine onIn={setClockedIn} />{me.perms.includes('attendance.manage') && (admin || clockedIn) && <Team />}</div></div>);
+  const team = me.perms.includes('attendance.manage') && (admin || clockedIn);
+  // Wide screens: my clock-in and today's shop overview stay in a narrow left column, the team tools use the rest.
+  return (<div><h1>{t('attendance')}</h1><div className={`att ${team ? 'two' : ''}`} style={{ marginTop: 12 }}><div className="att-side"><Mine onIn={setClockedIn} /></div>{team && <div className="att-main"><Team /></div>}</div></div>);
 }

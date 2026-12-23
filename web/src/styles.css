@@ -756,3 +756,7 @@ button.lb-row { cursor:pointer; } button.lb-row:hover, .lb-row.on { border-color
 .lb-bartotal { display:flex; align-items:baseline; gap:8px; flex-wrap:wrap; } .lb-bartotal span { color:var(--muted); font-size:13px; } .lb-bartotal b { font-size:26px; } .lb-bartotal em { font-style:normal; font-size:12px; color:var(--muted); }
 .lb-barhead { display:flex; justify-content:space-between; align-items:flex-end; gap:10px; margin-bottom:6px; } .lb-barhead small { display:block; color:var(--muted); font-size:12px; } .lb-barhead strong { font-variant-numeric:tabular-nums; }
 .lb-bartrack { height:12px; background:var(--surface2); border-radius:999px; overflow:hidden; } .lb-bartrack i { display:block; height:100%; border-radius:999px; }
+
+/* Attendance: two columns on wide screens, never stretched across the whole monitor */
+.att { max-width:1360px; } .att-side, .att-main { min-width:0; }
+@media (min-width:1050px) { .att.two { display:grid; grid-template-columns:400px minmax(0,1fr); gap:22px; align-items:start; } .att:not(.two) { max-width:460px; } }
