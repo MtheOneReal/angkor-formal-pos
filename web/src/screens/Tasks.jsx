@@ -3,10 +3,10 @@ import { api, qs } from '../api.js';
 import { useApp, useToast, Choice, NavIcon, shortDate, Avatar } from '../ui.jsx';
 import { todayISO } from '../format.js';
 import { addDays } from './Expenses.jsx';
+import { Hero, Stats, Ranking, Donut, hueOf } from './StyleKit.jsx';
 
 // Weekly tasks for the Wednesday meeting. One list per week (Monday to Sunday), grouped by person.
 const mondayOf = (d) => { const x = new Date(`${d}T00:00:00Z`); return addDays(d, -((x.getUTCDay() + 6) % 7)); };
-const hueOf = (name) => { let h = 0; for (const c of String(name || '?')) h = (h * 31 + c.codePointAt(0)) % 360; return h; };
 const fmt = (d) => { const [, m, day] = d.split('-').map(Number); return `${day} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][m - 1]}`; };
 
 function Ring({ done, total }) {
@@ -69,19 +69,21 @@ export default function Tasks() {
             <div className="wk-carry"><span>{L(`${data.prev_open} unfinished from last week`, `មិនទាន់ចប់ ${data.prev_open} ពីសប្តាហ៍មុន`)}</span><button type="button" className="chip on" disabled={busy} onClick={carry}>{L('Carry over', 'យកមកបន្ត')}</button></div>
           )}
 
-          <div className="xp-card wk-sum">
-            <Ring done={done} total={rows.length} />
-            <div className="wk-sumtxt">
-              <b className="wk-big">{done} <span className="muted">/ {rows.length}</span></b>
-              <div className="muted small">{L('tasks done this week', 'ការងារបានធ្វើរួចសប្តាហ៍នេះ')}</div>
-              {groups.length > 0 && <div className="wk-people">
-                {groups.map((g) => { const d = g.list.filter((x) => x.status === 'done').length; const h = hueOf(g.name); return (
-                  <button type="button" key={g.id} className={`wk-pchip${who === g.id ? ' on' : ''}`} onClick={() => setWho(who === g.id ? 'all' : g.id)} aria-pressed={who === g.id}>
-                    <Avatar name={g.name} photo={photos[g.id]} hue={h} /><span>{g.name.split(' ')[0]} <b>{d}/{g.list.length}</b></span>
-                  </button>); })}
-              </div>}
-            </div>
-          </div>
+          {rows.length > 0 && (() => {
+            const per = groups.map((g) => ({ g, d: g.list.filter((x) => x.status === 'done').length })).sort((a, b) => b.d - a.d || a.g.name.localeCompare(b.g.name));
+            const top = per[0]; const doing = rows.filter((r) => r.status === 'doing').length; const todo = rows.filter((r) => r.status === 'todo').length; const late = rows.filter((r) => r.due && r.due < todayISO() && r.status !== 'done').length;
+            return (<>
+              {top && <Hero tag={L('Done the most', 'ធ្វើរួចច្រើនជាងគេ')} big={top.d} unit={L(top.d === 1 ? 'task' : 'tasks', 'ការងារ')} name={top.g.name} sub={L(`${done} of ${rows.length} tasks done this week`, `បានធ្វើរួច ${done} / ${rows.length} សប្តាហ៍នេះ`)} hue={hueOf(top.g.name)} />}
+              <Stats items={[
+                { icon: 'check', hue: 150, label: L('Done', 'រួចរាល់'), value: done },
+                { icon: 'play', hue: 215, label: L('Doing', 'កំពុងធ្វើ'), value: doing },
+                { icon: late ? 'alert' : 'list', hue: late ? 10 : 40, label: late ? L('Overdue', 'ហួសកំណត់') : L('To do', 'ត្រូវធ្វើ'), value: late || todo },
+              ]} />
+              <div className="lb-split">
+                <Ranking title={L('Who did the most', 'អ្នកធ្វើបានច្រើនជាងគេ')} rows={per.map(({ g, d }) => ({ id: g.id, name: g.name, photo: photos[g.id], sub: L(`${g.list.length - d} left`, `នៅសល់ ${g.list.length - d}`), right: `${d}/${g.list.length}`, value: d, active: who === g.id, onClick: () => setWho(who === g.id ? 'all' : g.id) }))} />
+                <Donut title={L('Share of done tasks', 'ចំណែកការងាររួច')} slices={per.map(({ g, d }) => ({ name: g.name, value: d, label: String(d) }))} centerTop={L('Done', 'រួចរាល់')} centerBig={`${rows.length ? Math.round((done / rows.length) * 100) : 0}%`} centerSub={`${done}/${rows.length}`} />
+              </div>
+            </>); })()}
 
           {err && <div className="error">{err}</div>}
           {!data && !err && <p className="muted">{L('Loading…', 'កំពុងផ្ទុក…')}</p>}

@@ -4,6 +4,7 @@ import { useApp, useT, useToast, Modal, Choice, BI } from '../ui.jsx';
 import { todayISO, usd } from '../format.js';
 import { ShopQR, ClockInFlow } from './AttendanceScan.jsx';
 import PhoneDrop from './PhoneDrop.jsx';
+import { Hero, Stats, Ranking, Donut, hueOf } from './StyleKit.jsx';
 
 const hhmm = (mins) => `${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`;
 const clock = (ts) => (ts ? new Date(ts).toLocaleTimeString('en-GB', { timeZone: 'Asia/Phnom_Penh', hour: '2-digit', minute: '2-digit' }) : '—');
@@ -19,20 +20,18 @@ function Ranks({ period, L }) {
   useEffect(() => { setD(null); api.get(`/attendance/ranks${qs({ period })}`).then(setD).catch(() => setD({})); }, [period]);
   if (!d) return <p className="muted small">…</p>;
   if (d.locked || !d.late) return null;
+  const dd = (n) => `${n} ${L(n === 1 ? 'day' : 'days', 'ថ្ងៃ')}`;
+  const rowsOf = (k) => d[k].map((p) => ({ id: p.id, name: p.name, sub: p.shop, right: k === 'fines' ? usd(p.cents) : `${dd(p.days)} · ${p.minutes} ${L('min', 'នាទី')}`, value: k === 'fines' ? p.cents : p.days }));
+  const top = d.late[0]; const sum = (k, f) => d[k].reduce((a, p) => a + f(p), 0);
   return (
     <>
-      {RANKS.map(([k, en, kmt, tone]) => (
-        <div className="card" key={k} style={{ marginBottom: 10 }}>
-          <h3 style={{ marginBottom: 6 }}>{L(en, kmt)}</h3>
-          {d[k].length === 0 && <p className="muted small" style={{ margin: 0 }}>{L('Nobody yet.', 'មិនទាន់មាន។')}</p>}
-          {d[k].map((p, i) => (
-            <div key={p.id} className="row" style={{ justifyContent: 'space-between', alignItems: 'center', padding: '6px 0', borderTop: i ? '1px solid var(--line, #eee)' : 'none' }}>
-              <span><b style={{ display: 'inline-block', width: 22 }}>{i + 1}</b><b>{p.name}</b> <span className="muted small">{p.shop}</span></span>
-              <span className={`badge ${tone}`}>{k === 'fines' ? usd(p.cents) : `${p.days} ${L(p.days === 1 ? 'day' : 'days', 'ថ្ងៃ')} · ${p.minutes} ${L('min', 'នាទី')}`}</span>
-            </div>
-          ))}
-        </div>
-      ))}
+      {top && <Hero tag={L('Late the most', 'យឺតច្រើនជាងគេ')} big={top.days} unit={L(top.days === 1 ? 'day' : 'days', 'ថ្ងៃ')} name={top.name} sub={`${top.minutes} ${L('min late in total', 'នាទីយឺតសរុប')} · ${top.shop}`} hue={hueOf(top.name)} />}
+      <Stats items={[
+        { icon: 'clock', hue: 265, label: L('Late days', 'ថ្ងៃយឺត'), value: sum('late', (p) => p.days) },
+        { icon: 'hourglass', hue: 25, label: L('Late minutes', 'នាទីយឺត'), value: sum('late', (p) => p.minutes) },
+        { icon: 'cash', hue: 150, label: L('Late fees', 'ថ្លៃយឺត'), value: usd(sum('fines', (p) => p.cents)) },
+      ]} />
+      {RANKS.map(([k, en, kmt]) => <Ranking key={k} title={L(en, kmt)} rows={rowsOf(k)} empty={L('Nobody yet.', 'មិនទាន់មាន។')} />)}
     </>
   );
 }
@@ -145,11 +144,17 @@ function Team() {
               <span className="row" style={{ gap: 8 }}>{(st.phones?.length || st.phone) && !r && <PhoneDrop phones={st.phones?.length ? st.phones : [st.phone]} callLabel="📞 Call" />}{r ? <><span>{clock(r.in_ts)}</span>{r.late_minutes > 0 ? <span className={`badge ${r.excused ? 'ok' : 'out'}`}>{r.excused ? 'late (excused)' : `late ${r.late_minutes} min`}</span> : <span className="badge ok">on time</span>}{r.dist_m != null && <span className="small muted">{r.dist_m} m</span>}{r.has_selfie && <button className="btn" onClick={() => showPhoto(r)}>📷</button>}</>
                 : off ? <span className="badge ok">Day off</span> : <span className={`badge ${started ? 'out' : 'low'}`}>{started ? 'Not in yet' : 'Not in yet (shift not started)'}</span>}</span></div>); })}
             {!staff.length && <p className="muted">No staff are set up for this shop yet.</p>}</div></div>}
-        <div className="card" style={{ marginBottom: 12 }}><h3>Lateness this month</h3>
-          {d.summary.some((x) => x.late_days > 0) ? <>
-            <p style={{ margin: '4px 0' }}>Most late: <b>{d.summary[0].user_name}</b> — {d.summary[0].late_days} {d.summary[0].late_days === 1 ? 'day' : 'days'}, {d.summary[0].late_minutes} min in total</p>
-            <p style={{ margin: '4px 0' }}>Late fees this month: <b className="num">{usd(d.total_fee_cents)}</b> <span className="muted small">({usd(d.late_fee_cents)} per late day, excused days not counted)</span></p></>
-            : <p className="muted">Nobody was late this month. 👍</p>}</div>
+        {(() => { const late = d.summary.filter((x) => x.late_days > 0); const top = late[0]; const ld = late.reduce((a, x) => a + x.late_days, 0); const lm = late.reduce((a, x) => a + x.late_minutes, 0);
+          if (!top) return <div className="card" style={{ marginBottom: 12 }}><h3>Lateness this month</h3><p className="muted">Nobody was late this month. 👍</p></div>;
+          const dy = (n) => `${n} ${n === 1 ? 'day' : 'days'}`;
+          return (<div style={{ marginBottom: 12 }}>
+            <Hero tag="Late the most" big={top.late_days} unit={top.late_days === 1 ? 'day' : 'days'} name={top.user_name} sub={`${top.late_minutes} min late in total · ${month}`} hue={hueOf(top.user_name)} />
+            <Stats items={[{ icon: 'clock', hue: 265, label: 'Late days', value: ld }, { icon: 'hourglass', hue: 25, label: 'Late minutes', value: lm }, { icon: 'cash', hue: 150, label: 'Late fees', value: usd(d.total_fee_cents) }]} />
+            <p className="muted small" style={{ margin: '-6px 0 14px' }}>{usd(d.late_fee_cents)} per late day, excused days not counted.</p>
+            <div className="lb-split">
+              <Ranking title="Late ranking" rows={late.map((x) => ({ id: x.user_id, name: x.user_name, sub: `${x.fee_cents ? usd(x.fee_cents) : '$0.00'} fee`, right: `${dy(x.late_days)} · ${x.late_minutes} min`, value: x.late_days }))} />
+              <Donut title="Late days by person" slices={late.map((x) => ({ name: x.user_name, value: x.late_days, label: String(x.late_days) }))} centerTop="Late days" centerBig={ld} centerSub={month} />
+            </div></div>); })()}
         <div className="card" style={{ overflow: 'auto' }}><h3>Summary — shop time {hhmm(d.work_start_minutes)}, each person’s own time if set (most late first)</h3>
           <table><thead><tr><th>Name</th><th className="right">Days present</th><th className="right">Late days</th><th className="right">Late minutes</th><th className="right">Late fee</th><th className="right">Left early</th></tr></thead>
             <tbody>{d.summary.map((s) => <tr key={s.user_id}><td>{s.user_name}</td><td className="right">{s.days}</td><td className="right">{s.late_days}</td><td className="right">{s.late_minutes || '—'}</td><td className="right num">{s.fee_cents ? usd(s.fee_cents) : '—'}</td><td className="right">{s.early_days ? `${s.early_days} d · ${s.early_minutes} min` : '—'}</td></tr>)}{!d.summary.length && <tr><td colSpan="6" className="muted">No records yet.</td></tr>}</tbody></table></div>

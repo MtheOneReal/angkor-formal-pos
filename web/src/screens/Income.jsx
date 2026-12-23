@@ -26,9 +26,9 @@ function Pending({ store, L, onView, onChanged }) {
   const [vals, setVals] = useState({}); const [busy, setBusy] = useState(false); const [note, setNote] = useState('');
   const load = () => api.get(`/income-pending${qs({ store_id: store })}`).then((d) => { setRows(d.rows); window.dispatchEvent(new Event('af-pending-changed')); }).catch((e) => setErr(e.message));
   useEffect(() => { load(); }, [store]); // eslint-disable-line react-hooks/exhaustive-deps
-  const val = (r) => ({ amount: String((vals[r.id] && vals[r.id].amount) ?? (r.amount_cents ? r.amount_cents / 100 : '')), date: (vals[r.id] && vals[r.id].date) || r.date || todayISO(), answered: (vals[r.id] && vals[r.id].answered) || {} });
+  const val = (r) => ({ amount: String((vals[r.id] && vals[r.id].amount) ?? (r.amount_cents ? r.amount_cents / 100 : '')), date: (vals[r.id] && vals[r.id].date) || r.date || todayISO(), answered: (vals[r.id] && vals[r.id].answered) || {}, typed: !!(vals[r.id] && vals[r.id].typed) });
   const set = (r, patch) => setVals((v) => ({ ...v, [r.id]: { ...val(r), ...patch } }));
-  const ready = (r) => { const v = val(r); return Number(v.amount) > 0 && (r.questions || []).every((_, i) => v.answered[i]); };
+  const ready = (r) => { const v = val(r); const typed = !!(vals[r.id] && vals[r.id].typed); return Number(v.amount) > 0 && (r.questions || []).every((q, i) => v.answered[i] || (typed && q.field === 'amount')); };
   const shown = (rows || []).filter((r) => (!from || (val(r).date >= from)) && (!to || (val(r).date <= to)));
   const approve = async (r) => { const v = val(r); setErr(''); try { await api.post(`/income-pending/${r.id}/approve`, { amount: Number(v.amount), date: v.date }); await load(); onChanged(); } catch (x) { setErr(x.message); } };
   const reject = async (r) => { if (!window.confirm(L('Reject this invoice? The photos are deleted.', 'បដិសេធវិក្កយបត្រនេះ? រូបថតនឹងត្រូវលុប។'))) return; try { await api.post(`/income-pending/${r.id}/reject`); await load(); } catch (x) { setErr(x.message); } };
@@ -57,9 +57,9 @@ function Pending({ store, L, onView, onChanged }) {
           {(r.warnings || []).map((w) => <div className="xp-warn small" key={w}>{(WARN[w] ? L(...WARN[w]) : w)}{w === 'deposit' && r.total_cents ? ` · ${L('total', 'សរុប')} ${usd(r.total_cents)}` : ''}</div>)}
           {(r.questions || []).map((q, i) => (
             <div className="xp-q" key={i}><div className="small"><b>{L(q.text_en, q.text_km || q.text_en)}</b></div>
-              <Choice small value={v.answered[i] ? String(v.answered[i]) : ''} label="Answer" onChange={(x) => set(r, { answered: { ...v.answered, [i]: String(x) }, ...(q.field === 'date' ? { date: String(x) } : { amount: String(x) }) })} options={q.options.map((o) => ({ value: String(o.value), label: o.label }))} /></div>
+              <Choice small value={v.answered[i] ? String(v.answered[i]) : ''} label="Answer" onChange={(x) => set(r, { answered: { ...v.answered, [i]: String(x) }, ...(q.field === 'date' ? { date: String(x) } : { amount: String(x) }) })} options={[...q.options, ...(q.field === 'amount' && q.options.length > 1 ? [{ value: Math.round(q.options.reduce((a, o) => a + Number(o.value) * 100, 0)) / 100, label: `${usd(Math.round(q.options.reduce((a, o) => a + Number(o.value) * 100, 0)))} · ${L('both added together', 'បូកទាំងពីរ')}` }] : [])].map((o) => ({ value: String(o.value), label: o.label }))} /></div>
           ))}
-          <div className="row xp-pedit"><span className="muted">$</span><MoneyInput value={v.amount} onChange={(e) => set(r, { amount: e.target.value })} aria-label="Amount" style={{ width: 120 }} /><input type="date" value={v.date} onChange={(e) => set(r, { date: e.target.value })} aria-label="Date" />
+          <div className="row xp-pedit"><span className="muted">$</span><MoneyInput value={v.amount} onChange={(e) => set(r, { amount: e.target.value, typed: true })} aria-label="Amount" style={{ width: 120 }} /><input type="date" value={v.date} onChange={(e) => set(r, { date: e.target.value })} aria-label="Date" />
             <span className="grow" /><button className="btn danger" onClick={() => reject(r)}>{L('Reject', 'បដិសេធ')}</button><button className="btn primary" disabled={!ready(r)} onClick={() => approve(r)}>{L('Approve', 'អនុម័ត')}</button></div>
         </div>); })}
       {!shown.length && <p className="muted">{L('Nothing waiting in these dates.', 'គ្មានអ្វីរង់ចាំក្នុងកាលបរិច្ឆេទទាំងនេះទេ។')}</p>}
