@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { api, qs } from '../api.js';
-import { useApp, useT, useToast, Modal, Choice, BI } from '../ui.jsx';
+import { useApp, useT, useToast, Modal, Choice, BI, Ic } from '../ui.jsx';
 import { todayISO, usd } from '../format.js';
 import { ClockInFlow } from './AttendanceScan.jsx';
 import PhoneDrop from './PhoneDrop.jsx';
@@ -120,7 +120,7 @@ function Team() {
         {!all && <div className="card" style={{ marginBottom: 12 }}><h3>Today</h3>
           <div className="col">{staff.map((st) => { const r = d.rows.find((x) => x.user_id === st.id && x.date === today); const pp = new Date(Date.now() + 7 * 3600000); const started = pp.getUTCHours() * 60 + pp.getUTCMinutes() > (st.start_min ?? d.work_start_minutes); const off = st.day_off != null && st.day_off === pp.getUTCDay();
             return (<div key={st.id} className="row between" style={{ borderTop: '1px solid var(--line)', paddingTop: 6 }}><span><b>{st.name}</b> <span className="small muted">{hhmm(st.start_min ?? d.work_start_minutes)}{st.end_min != null ? `–${hhmm(st.end_min)}` : ''}</span></span>
-              <span className="row" style={{ gap: 8 }}>{(st.phones?.length || st.phone) && !r && <PhoneDrop phones={st.phones?.length ? st.phones : [st.phone]} callLabel="📞 Call" />}{r ? <><span>{clock(r.in_ts)}</span>{r.late_minutes > 0 ? <span className={`badge ${r.excused ? 'ok' : 'out'}`}>{r.excused ? 'late (excused)' : `late ${r.late_minutes} min`}</span> : <span className="badge ok">on time</span>}{r.dist_m != null && <span className="small muted">{r.dist_m} m</span>}{r.has_selfie && <button className="btn" onClick={() => showPhoto(r)}>📷</button>}</>
+              <span className="row" style={{ gap: 8 }}>{(st.phones?.length || st.phone) && !r && <PhoneDrop phones={st.phones?.length ? st.phones : [st.phone]} callLabel={<><Ic k="phone" h={150} s={18} />Call</>} />}{r ? <><span>{clock(r.in_ts)}</span>{r.late_minutes > 0 ? <span className={`badge ${r.excused ? 'ok' : 'out'}`}>{r.excused ? 'late (excused)' : `late ${r.late_minutes} min`}</span> : <span className="badge ok">on time</span>}{r.dist_m != null && <span className="small muted">{r.dist_m} m</span>}{r.has_selfie && <button className="btn" onClick={() => showPhoto(r)}><Ic k="camera" h={200} s={18} /></button>}</>
                 : off ? <span className="badge ok">Day off</span> : <span className={`badge ${started ? 'out' : 'low'}`}>{started ? 'Not in yet' : 'Not in yet (shift not started)'}</span>}</span></div>); })}
             {!staff.length && <p className="muted">No staff are set up for this shop yet.</p>}</div></div>}
         {(() => { const dy = (n) => `${n} ${n === 1 ? 'day' : 'days'}`;
@@ -143,7 +143,7 @@ function Team() {
             <button className="btn primary" onClick={() => run(async () => { await api.post('/attendance/manual', { ...f, store_id: store }); show('Saved'); })}>Save</button>
           </div><p className="muted small">Use this when someone forgot to clock in. It is marked “manual” and written to the activity log. You cannot edit your own record.</p></div>}
         <div className="card" style={{ marginTop: 12, overflow: 'auto' }}><table><thead><tr><th>Date</th><th>Name</th>{all && <th>Shop</th>}<th>In</th><th>Out</th><th>Late</th><th></th></tr></thead>
-          <tbody>{d.rows.map((r) => <tr key={r.id}><td>{r.date}</td><td>{r.user_name}{r.manual && <span className="badge low" style={{ marginLeft: 6 }}>manual</span>}</td>{all && <td>{r.store_name}</td>}<td>{clock(r.in_ts)}{r.has_selfie && <button className="btn" style={{ marginLeft: 6 }} onClick={() => showPhoto(r)}>📷</button>}</td><td>{clock(r.out_ts)}{r.left_early_minutes > 0 && <span className="badge low" style={{ marginLeft: 6 }}>early {r.left_early_minutes}m</span>}{r.leave_reason && <div className="muted small">{r.leave_reason}</div>}</td>
+          <tbody>{d.rows.map((r) => <tr key={r.id}><td>{r.date}</td><td>{r.user_name}{r.manual && <span className="badge low" style={{ marginLeft: 6 }}>manual</span>}</td>{all && <td>{r.store_name}</td>}<td>{clock(r.in_ts)}{r.has_selfie && <button className="btn" style={{ marginLeft: 6 }} onClick={() => showPhoto(r)}><Ic k="camera" h={200} s={18} /></button>}</td><td>{clock(r.out_ts)}{r.left_early_minutes > 0 && <span className="badge low" style={{ marginLeft: 6 }}>early {r.left_early_minutes}m</span>}{r.leave_reason && <div className="muted small">{r.leave_reason}</div>}</td>
             <td>{r.late_minutes > 0 ? <span className={`badge ${r.excused ? 'ok' : 'out'}`}>{r.excused ? `${r.late_minutes} min (excused)` : `${r.late_minutes} min`}</span> : '—'}</td>
             <td className="row">{r.late_minutes > 0 && <button className="btn" onClick={() => run(() => api.post(`/attendance/${r.id}/excuse`, { excused: !r.excused }))}>{r.excused ? 'Un-excuse' : 'Excuse'}</button>}
               <button className="btn" onClick={() => window.confirm('Delete this record?') && run(() => api.post(`/attendance/${r.id}/delete`))}>Delete</button></td></tr>)}</tbody></table></div>

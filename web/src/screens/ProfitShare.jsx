@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../api.js';
-import { useToast, Modal, MoneyInput } from '../ui.jsx';
+import { useToast, Modal, MoneyInput, Ic } from '../ui.jsx';
 import { usd, todayISO } from '../format.js';
 
 const Kpi = ({ l, v, tone }) => <div className="card kpi"><div className="l">{l}</div><div className="v" style={tone ? { color: `var(--${tone})` } : undefined}>{usd(v)}</div></div>;
@@ -18,7 +18,7 @@ export default function ProfitShare({ sel, setSel, month, setMonth, L }) {
   return (
     <div className="card printable" style={{ marginBottom: 12 }}>
       <div className="row between wrap"><h3 style={{ margin: 0 }}>{L('Profit share', 'ចែកចំណេញ')} — {where}</h3>
-        <span className="row noprint"><input type="month" value={month} onChange={(e) => setMonth(e.target.value)} style={{ width: 'auto' }} /><button className="btn" onClick={() => window.print()}>🖨 {L('Print / PDF', 'បោះពុម្ព / PDF')}</button></span></div>
+        <span className="row noprint"><input type="month" value={month} onChange={(e) => setMonth(e.target.value)} style={{ width: 'auto' }} /><button className="btn" onClick={() => window.print()}><Ic k="print" h={210} s={18} />{L('Print / PDF', 'បោះពុម្ព / PDF')}</button></span></div>
       {err && <div className="error">{err}</div>}
       <div className="grid g3" style={{ margin: '10px 0' }}>
         <Kpi l={L('Production fund (kept from closed months)', 'ទុនផលិត (ទុកពីខែបិទរួច)')} v={d.fund.balance_cents} tone={d.fund.balance_cents > 0 ? 'ok' : undefined} />
@@ -29,7 +29,7 @@ export default function ProfitShare({ sel, setSel, month, setMonth, L }) {
       {d.mode === 'combined' && <>
         <p className="muted small">{L('All shops added up for this month. Payouts are made shop by shop: tap a shop to open its statement.', 'សរុបគ្រប់សាខាសម្រាប់ខែនេះ។ ការបើកប្រាក់ធ្វើតាមសាខា៖ ចុចលើសាខាដើម្បីបើកតារាងរបស់វា។')}</p>
         <div className="tbl"><table><thead><tr><th>{L('Shop', 'សាខា')}</th><th className="right">{L('Profit', 'ចំណេញ')}</th><th className="right">{L('Kept for production', 'ទុកសម្រាប់ផលិត')}</th><th className="right">{L('To share', 'ចែកគ្នា')}</th><th>{L('Status', 'ស្ថានភាព')}</th></tr></thead>
-          <tbody>{d.rows.map((r) => <tr key={r.store_id} className="click" onClick={() => setSel(String(r.store_id))}><td><b>{r.name}</b></td><td className="right num">{r.hidden ? '—' : usd(r.net_cents)}</td><td className="right num">{r.hidden ? '—' : usd(r.reserve_cents)}</td><td className="right num">{r.hidden ? '—' : usd(r.share_cents)}</td><td>{r.closed ? `🔒 ${L('Closed', 'បិទរួច')}` : L('Draft', 'ព្រាង')}</td></tr>)}
+          <tbody>{d.rows.map((r) => <tr key={r.store_id} className="click" onClick={() => setSel(String(r.store_id))}><td><b>{r.name}</b></td><td className="right num">{r.hidden ? '—' : usd(r.net_cents)}</td><td className="right num">{r.hidden ? '—' : usd(r.reserve_cents)}</td><td className="right num">{r.hidden ? '—' : usd(r.share_cents)}</td><td>{r.closed ? <><Ic k="lock" h={45} s={18} />{L('Closed', 'បិទរួច')}</> : L('Draft', 'ព្រាង')}</td></tr>)}
             <tr><td><b>{L('Total', 'សរុប')}</b></td><td className="right num"><b>{usd(d.totals.net_cents)}</b></td><td className="right num"><b>{usd(d.totals.reserve_cents)}</b></td><td className="right num"><b>{usd(d.totals.share_cents)}</b></td><td /></tr></tbody></table></div>
         <h4 style={{ margin: '14px 0 6px' }}>{L('Each person across all shops (closed months)', 'អ្នកហ៊ុននីមួយៗគ្រប់សាខា (ខែបិទរួច)')}</h4>
         <div className="tbl"><table><thead><tr><th>{L('Shareholder', 'អ្នកហ៊ុន')}</th><th className="right">{L('Earned', 'ទទួលបាន')}</th><th className="right">{L('Paid', 'បានបើក')}</th><th className="right">{L('Still owed', 'នៅជំពាក់')}</th></tr></thead>
@@ -38,9 +38,9 @@ export default function ProfitShare({ sel, setSel, month, setMonth, L }) {
 
       {d.mode === 'statement' && <>
         <div className="row between wrap" style={{ margin: '4px 0 8px' }}>
-          <b>{month} · {st.closed ? `🔒 ${L('Closed', 'បិទរួច')}` : st.hidden ? L('Not closed yet', 'មិនទាន់បិទ') : L('Draft: numbers can still change', 'ព្រាង៖ លេខនៅអាចប្តូរ')}</b>
+          <b>{month} · {st.closed ? <><Ic k="lock" h={45} s={18} />{L('Closed', 'បិទរួច')}</> : st.hidden ? L('Not closed yet', 'មិនទាន់បិទ') : L('Draft: numbers can still change', 'ព្រាង៖ លេខនៅអាចប្តូរ')}</b>
           <span className="row noprint">
-            {d.can_edit && !st.closed && !st.hidden && <button className="btn primary" disabled={!ended} title={ended ? '' : L('A month can be closed after it ends', 'អាចបិទខែបាន បន្ទាប់ពីខែចប់')} onClick={() => window.confirm(L('Close this month? The numbers are locked and the shares become payable.', 'បិទខែនេះ? លេខនឹងត្រូវចាក់សោ ហើយចំណែកអាចបើកបាន។')) && run(() => api.post('/capital/profit/close', { store_id: d.pooled ? 'all' : key, month }), L('Month closed', 'បានបិទខែ'))}>🔒 {L('Close month', 'បិទខែ')}</button>}
+            {d.can_edit && !st.closed && !st.hidden && <button className="btn primary" disabled={!ended} title={ended ? '' : L('A month can be closed after it ends', 'អាចបិទខែបាន បន្ទាប់ពីខែចប់')} onClick={() => window.confirm(L('Close this month? The numbers are locked and the shares become payable.', 'បិទខែនេះ? លេខនឹងត្រូវចាក់សោ ហើយចំណែកអាចបើកបាន។')) && run(() => api.post('/capital/profit/close', { store_id: d.pooled ? 'all' : key, month }), L('Month closed', 'បានបិទខែ'))}><Ic k="lock" h={45} s={18} />{L('Close month', 'បិទខែ')}</button>}
             {d.is_super && st.closed && <button className="btn" onClick={() => window.confirm(L('Reopen this month? Use only to fix a mistake.', 'បើកខែនេះឡើងវិញ? ប្រើតែដើម្បីកែកំហុស។')) && run(() => api.post('/capital/profit/reopen', { store_id: d.pooled ? 'all' : key, month }), L('Reopened', 'បានបើកឡើងវិញ'))}>{L('Reopen', 'បើកឡើងវិញ')}</button>}
           </span>
         </div>

@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { api } from '../api.js';
-import { useApp, Modal, Choice, BI } from '../ui.jsx';
+import { useApp, Modal, Choice, BI, NavIcon } from '../ui.jsx';
 
 // Filters that can sit under the search bar. The owner chooses which ones show, separately for Stock and POS.
 export const FILTERS = {
@@ -72,11 +72,11 @@ function EditFilters({ scope, cfg, onClose }) {
   };
   return (
     <Modal title={L(`Filters under the search bar (${scope === 'pos' ? 'POS' : 'Stock'})`, `តម្រងក្រោមប្រអប់ស្វែងរក (${scope === 'pos' ? 'POS' : 'ស្តុក'})`)} onClose={onClose}>
-      <p className="muted small">{L('Tick the filters everyone should see. Use ▲ ▼ to change the order. This changes the screen for all shops and all staff.', 'ធីកតម្រងដែលអ្នកគ្រប់គ្នាត្រូវឃើញ។ ប្រើ ▲ ▼ ដើម្បីប្តូរលំដាប់។ នេះផ្លាស់ប្តូរសម្រាប់គ្រប់ហាង និងបុគ្គលិកទាំងអស់។')}</p>
+      <p className="muted small">{L('Tick the filters everyone should see. Use the arrow buttons to change the order. This changes the screen for all shops and all staff.', 'ធីកតម្រងដែលអ្នកគ្រប់គ្នាត្រូវឃើញ។ ប្រើប៊ូតុងព្រួញ ដើម្បីប្តូរលំដាប់។ នេះផ្លាស់ប្តូរសម្រាប់គ្រប់ហាង និងបុគ្គលិកទាំងអស់។')}</p>
       {[...on, ...all.filter((k) => !on.includes(k))].map((k) => (
         <div key={k} className="row between" style={{ padding: '6px 0' }}>
           <label style={{ textTransform: 'none', fontSize: 15, color: 'var(--text)', display: 'flex', alignItems: 'center', gap: 8 }}><input type="checkbox" checked={on.includes(k)} onChange={() => toggle(k)} style={{ width: 20, height: 20, minHeight: 0 }} />{km ? FILTERS[k].km : FILTERS[k].en}</label>
-          {on.includes(k) && <span className="row"><button className="btn" onClick={() => move(k, -1)} aria-label="Up">▲</button><button className="btn" onClick={() => move(k, 1)} aria-label="Down">▼</button></span>}
+          {on.includes(k) && <span className="row"><button className="btn" onClick={() => move(k, -1)} aria-label="Up"><NavIcon k="up" /></button><button className="btn" onClick={() => move(k, 1)} aria-label="Down"><NavIcon k="down" /></button></span>}
         </div>))}
       {err && <div className="error">{err}</div>}
       <button className="btn primary big" style={{ width: '100%', marginTop: 12 }} disabled={busy} onClick={save}>{L('Save', 'រក្សាទុក')}</button>

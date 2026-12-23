@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../api.js';
-import { useApp, useT, Modal, useToast, Choice, MiniIcon, SUB_ICON, BI, MoneyInput, NavIcon, Avatar } from '../ui.jsx';
+import { useApp, useT, Modal, useToast, Choice, MiniIcon, SUB_ICON, BI, MoneyInput, NavIcon, Avatar, Ic } from '../ui.jsx';
 import { dt } from '../format.js';
 import { SOCIALS, SocialIcon } from '../socials.jsx';
 import PhoneDrop from './PhoneDrop.jsx';
@@ -95,7 +95,7 @@ function Stores() {
   const wh = s.kind === 'warehouse';
   return (
     <div>
-      <Choice value={sid} onChange={(v) => setSid(Number(v))} label="Shop" options={data.stores.map((x) => ({ value: x.id, label: (x.kind === 'warehouse' ? '🏬 ' : '') + x.name }))} />
+      <Choice value={sid} onChange={(v) => setSid(Number(v))} label="Shop" options={data.stores.map((x) => ({ value: x.id, label: x.name + (x.kind === 'warehouse' ? ' · Warehouse' : '') }))} />
       <div className="card" style={{ marginTop: 12 }}>
         <label>{wh ? 'Warehouse name' : 'Store name'}</label><input defaultValue={s.name} key={`n${s.id}`} onBlur={(e) => e.target.value !== s.name && save({ name: e.target.value })} />
         {!wh && <><label>Brand</label><Choice key={`b${s.id}`} value={s.brand_id ?? ''} onChange={(v) => save({ brand_id: Number(v) })} label="Brand" options={brandList.map((b) => ({ value: b.id, label: b.name }))} /></>}
@@ -199,7 +199,7 @@ function Users() {
   const byId = Object.fromEntries(data.users.map((x) => [x.id, x]));
   const teamPill = (u) => {
     const boss = u.manager_id && byId[u.manager_id]; const n = data.users.filter((x) => x.active && x.manager_id === u.id).length;
-    if (boss) return <div><span className="teampill" style={{ '--th': hueOf(boss.name) }}>↳ {boss.name}</span></div>;
+    if (boss) return <div><span className="teampill" style={{ '--th': hueOf(boss.name) }}><Ic k="arrowR" h={210} s={16} />{boss.name}</span></div>;
     if (n) return <div><span className="teampill lead" style={{ '--th': hueOf(u.name) }}>Leads {n}</span></div>;
     return null;
   };
@@ -222,7 +222,7 @@ function Users() {
           const shops = u.role === 'owner' || u.role === 'shareholder' ? 'All shops' : u.store_ids.map((id) => stores.find((s) => s.id === id)?.name).filter(Boolean).join(' · ');
           return (
             <div key={u.id} data-uid={u.id} className={`srow click ${dragId === u.id ? 'dragging' : ''}`} role="button" tabIndex={0} onClick={() => setEdit({ ...u, password: '', pin: '' })} onKeyDown={(e) => e.key === 'Enter' && setEdit({ ...u, password: '', pin: '' })} style={{ opacity: u.active ? 1 : .5 }}>
-              <span className="sname"><span className="sname-in"><span className="grip" title="Drag to move" onClick={(e) => e.stopPropagation()} onPointerDown={(e) => startDrag(e, u.id)} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={endDrag}><svg width="14" height="20" viewBox="0 0 14 20" fill="currentColor"><circle cx="4" cy="4" r="1.6"/><circle cx="10" cy="4" r="1.6"/><circle cx="4" cy="10" r="1.6"/><circle cx="10" cy="10" r="1.6"/><circle cx="4" cy="16" r="1.6"/><circle cx="10" cy="16" r="1.6"/></svg></span><Avatar name={u.name} photo={u.photo} hue={[...String(u.name || '?')].reduce((h, c) => (h * 31 + c.codePointAt(0)) % 360, 0)} size={34} /><span className="sname-txt"><b>{u.name}</b>{u.is_super && <span className="badge ok" style={{ marginLeft: 8 }}>👑 Super admin</span>}{u.demo && <span className="badge low" style={{ marginLeft: 8 }}>demo</span>}{!u.active && <span className="badge" style={{ marginLeft: 8 }}>inactive</span>}{u.email && <div className="small muted">{u.email}</div>}{teamPill(u)}</span></span></span>
+              <span className="sname"><span className="sname-in"><span className="grip" title="Drag to move" onClick={(e) => e.stopPropagation()} onPointerDown={(e) => startDrag(e, u.id)} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={endDrag}><svg width="14" height="20" viewBox="0 0 14 20" fill="currentColor"><circle cx="4" cy="4" r="1.6"/><circle cx="10" cy="4" r="1.6"/><circle cx="4" cy="10" r="1.6"/><circle cx="10" cy="10" r="1.6"/><circle cx="4" cy="16" r="1.6"/><circle cx="10" cy="16" r="1.6"/></svg></span><Avatar name={u.name} photo={u.photo} hue={[...String(u.name || '?')].reduce((h, c) => (h * 31 + c.codePointAt(0)) % 360, 0)} size={34} /><span className="sname-txt"><b>{u.name}</b>{u.is_super && <span className="badge ok" style={{ marginLeft: 8 }}><Ic k="crown" h={45} s={16} />Super admin</span>}{u.demo && <span className="badge low" style={{ marginLeft: 8 }}>demo</span>}{!u.active && <span className="badge" style={{ marginLeft: 8 }}>inactive</span>}{u.email && <div className="small muted">{u.email}</div>}{teamPill(u)}</span></span></span>
               <span><span className="badge">{u.role}</span></span>
               <span className="sshops">{shops || '—'}</span>
               <span className="shours">{hoursOf(u)}</span>
@@ -258,7 +258,7 @@ function PermSwitches({ role, perms, rolePerms, onChange }) {
   const flip = (k) => { const d = new Set(deny); d.has(k) ? d.delete(k) : d.add(k); onChange({ ...(perms || {}), deny: [...d] }); };
   return (
     <div className="card" style={{ marginTop: 10 }}>
-      <button type="button" className="pm-head" onClick={() => setOpen(!open)}><b>What can this person do?</b><span className="small muted">{deny.size ? `${deny.size} switched off` : 'Everything their role allows'} {open ? '▴' : '▾'}</span></button>
+      <button type="button" className="pm-head" onClick={() => setOpen(!open)}><b>What can this person do?</b><span className="small muted">{deny.size ? `${deny.size} switched off` : 'Everything their role allows'} {open ? <NavIcon k="up" /> : <NavIcon k="down" />}</span></button>
       {open && <>
         <p className="small muted" style={{ margin: '6px 0 2px' }}>Switch off what this person should not use. It disappears from their menus and is refused inside the app. Other people with the same role are not affected.</p>
         {groups.map(([g, rows]) => (<div key={g}><div className="pm-grp">{g}</div>
@@ -289,7 +289,7 @@ function UserForm({ u, stores, leads = [], rolePerms = {}, onClose, onSaved }) {
   };
   return (
     <Modal title={isNew ? 'Add staff' : u.name} onClose={onClose}>
-      {f.is_super && <p className="small muted">👑 Super admin: the one account that can never be removed, switched off or changed by anyone else.</p>}
+      {f.is_super && <p className="small muted"><Ic k="crown" h={45} s={16} />Super admin: the one account that can never be removed, switched off or changed by anyone else.</p>}
       <label>Name</label><input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
       {!isNew && <div className="row" style={{ alignItems: 'center', gap: 12, margin: '10px 0' }}>
         <Avatar name={f.name} photo={f.photo} hue={[...String(f.name || '?')].reduce((h, c) => (h * 31 + c.codePointAt(0)) % 360, 0)} size={56} />
@@ -306,7 +306,7 @@ function UserForm({ u, stores, leads = [], rolePerms = {}, onClose, onSaved }) {
       {(f.phones?.length ? f.phones : ['']).map((p, i, arr) => (
         <div className="row" style={{ gap: 8, marginBottom: 6 }} key={i}>
           <input type="tel" inputMode="tel" value={p} placeholder={i === 0 ? 'Main number' : 'Another number'} onChange={(e) => setF({ ...f, phones: arr.map((x, j) => (j === i ? e.target.value : x)) })} style={{ width: 220 }} />
-          {arr.length > 1 && <button type="button" className="btn" aria-label="Remove number" onClick={() => setF({ ...f, phones: arr.filter((_, j) => j !== i) })}>×</button>}
+          {arr.length > 1 && <button type="button" className="btn" aria-label="Remove number" onClick={() => setF({ ...f, phones: arr.filter((_, j) => j !== i) })}><NavIcon k="x" /></button>}
         </div>))}
       {(f.phones?.length || 1) < 5 && <button type="button" className="btn" onClick={() => setF({ ...f, phones: [...(f.phones?.length ? f.phones : ['']), ''] })}>+ Add another number</button>}
       <label>Monthly salary (USD)</label><MoneyInput value={f.salary_usd ?? ''} onChange={(e) => setF({ ...f, salary_usd: e.target.value })} style={{ width: 160 }} />
@@ -345,10 +345,10 @@ function CatBlock({ c, run }) {
     <div style={{ border: '1px solid var(--line)', borderRadius: 14, padding: '10px 12px' }}>
       <div className="row" style={{ justifyContent: 'space-between' }}>
         <b>{c.name}</b>
-        {c.name !== 'Salary' && <button className="btn" style={{ padding: '0 10px', minHeight: 30 }} onClick={() => window.confirm(`Delete category “${c.name}”? Old expenses keep their label.`) && run(() => api.post(`/expense-categories/${c.id}/delete`))}>✕</button>}
+        {c.name !== 'Salary' && <button className="btn" style={{ padding: '0 10px', minHeight: 30 }} onClick={() => window.confirm(`Delete category “${c.name}”? Old expenses keep their label.`) && run(() => api.post(`/expense-categories/${c.id}/delete`))}><Ic k="x" h={8} s={16} /></button>}
       </div>
       <div className="row wrap" style={{ margin: '8px 0' }}>
-        {(c.subs || []).map((x) => <span key={x} className="chip" style={{ minHeight: 32, padding: '2px 4px 2px 6px' }}>{SUB_ICON[String(x).toLowerCase()] && <MiniIcon k={SUB_ICON[String(x).toLowerCase()][0]} h={SUB_ICON[String(x).toLowerCase()][1]} />}<span style={{ marginLeft: 6 }}>{x}</span><button className="btn" style={{ marginLeft: 6, padding: '0 8px', minHeight: 0, border: 0 }} onClick={() => window.confirm(`Remove sub-category “${x}”?`) && run(() => api.post(`/expense-categories/${c.id}/subs/delete`, { name: x }))}>✕</button></span>)}
+        {(c.subs || []).map((x) => <span key={x} className="chip" style={{ minHeight: 32, padding: '2px 4px 2px 6px' }}>{SUB_ICON[String(x).toLowerCase()] && <MiniIcon k={SUB_ICON[String(x).toLowerCase()][0]} h={SUB_ICON[String(x).toLowerCase()][1]} />}<span style={{ marginLeft: 6 }}>{x}</span><button className="btn" style={{ marginLeft: 6, padding: '0 8px', minHeight: 0, border: 0 }} onClick={() => window.confirm(`Remove sub-category “${x}”?`) && run(() => api.post(`/expense-categories/${c.id}/subs/delete`, { name: x }))}><Ic k="x" h={8} s={16} /></button></span>)}
         {!(c.subs || []).length && <span className="muted small">No sub-categories yet.</span>}
       </div>
       <div className="row"><input placeholder={`Add sub-category to ${c.name}`} value={sub} onChange={(e) => setSub(e.target.value)} className="grow" /><button className="btn" onClick={() => run(async () => { await api.post(`/expense-categories/${c.id}/subs`, { name: sub }); setSub(''); })}>Add</button></div>
@@ -565,7 +565,7 @@ function InvoiceSettings() {
     <div className="card" style={{ maxWidth: 680 }}>
       <h3>Invoices from the shop Telegram groups</h3>
       <p className="muted small">The bot reads invoice photos posted in each shop’s group. Each one waits on the Income page (“Waiting for approval”) until a manager or owner approves it. At 9:45 PM approvers are reminded, and at 10:00 PM each group gets its own shop’s total of approved sales.</p>
-      <div className="row" style={{ alignItems: 'center', gap: 12, marginBottom: 12 }}><button className="btn primary" disabled={busy} onClick={() => connect(false)}>{conn && conn.connected ? 'Reconnect Telegram' : 'Connect Telegram'}</button><span className="muted small">{conn ? (conn.connected ? `Connected ✔${conn.pending ? ` · ${conn.pending} waiting` : ''}${conn.last_error ? ` · last error: ${conn.last_error}` : ''}` : 'Not connected yet') : 'One press links the bot to the app. Nothing to type.'}</span></div>
+      <div className="row" style={{ alignItems: 'center', gap: 12, marginBottom: 12 }}><button className="btn primary" disabled={busy} onClick={() => connect(false)}>{conn && conn.connected ? 'Reconnect Telegram' : 'Connect Telegram'}</button><span className="muted small">{conn ? (conn.connected ? `Connected${conn.pending ? ` · ${conn.pending} waiting` : ''}${conn.last_error ? ` · last error: ${conn.last_error}` : ''}` : 'Not connected yet') : 'One press links the bot to the app. Nothing to type.'}</span></div>
       <label style={{ display: 'flex', gap: 10, alignItems: 'center', textTransform: 'none', fontSize: 15, color: 'var(--text)' }}><input type="checkbox" checked={f.enabled} onChange={(e) => setF({ ...f, enabled: e.target.checked })} style={{ width: 22, height: 22 }} />Read invoices from the groups</label>
       <label style={{ display: 'flex', gap: 10, alignItems: 'center', textTransform: 'none', fontSize: 15, color: 'var(--text)' }}><input type="checkbox" checked={f.totals} onChange={(e) => setF({ ...f, totals: e.target.checked })} style={{ width: 22, height: 22 }} />Send reminder and 10 PM shop totals</label>
       <label>Which AI reads the photos</label>
@@ -590,15 +590,15 @@ function ChecklistSettings() {
   return (
     <div className="card" style={{ maxWidth: 680 }}>
       <h3>Daily checklist for shop managers</h3>
-      <p className="muted small">Managers tick these tasks in the app every day (menu: ✅ Daily tasks). The server posts to ONE Telegram group: at 8:00 AM the late alterations of every shop plus today’s task list, and at 7:00 PM a reminder if any shop has not ticked everything yet (nothing is sent when all shops are done).</p>
+      <p className="muted small">Managers tick these tasks in the app every day (menu: Daily tasks). The server posts to ONE Telegram group: at 8:00 AM the late alterations of every shop plus today’s task list, and at 7:00 PM a reminder if any shop has not ticked everything yet (nothing is sent when all shops are done).</p>
       <label style={{ display: 'flex', gap: 10, alignItems: 'center', textTransform: 'none', fontSize: 15, color: 'var(--text)' }}><input type="checkbox" checked={f.enabled} onChange={(e) => setF({ ...f, enabled: e.target.checked })} style={{ width: 22, height: 22, minHeight: 0 }} /><b>Send to the managers’ group every day</b></label>
       <label>Managers’ Telegram group ID</label><input inputMode="numeric" value={f.chat_id} onChange={(e) => setF({ ...f, chat_id: e.target.value })} placeholder="e.g. -1001234567890" />
       <label>Ticking is allowed between</label><div className="row"><input type="time" value={f.from || '07:00'} onChange={(e) => setF({ ...f, from: e.target.value })} style={{ width: 130 }} /><span>and</span><input type="time" value={f.to || '21:30'} onChange={(e) => setF({ ...f, to: e.target.value })} style={{ width: 130 }} /></div><p className="muted small" style={{ margin: '4px 0 0' }}>Outside these hours managers cannot tick (Cambodia time).</p>
       <label>Tasks (Khmer)</label>
       {f.tasks.map((t, i) => <div key={t.id} className="row" style={{ marginBottom: 8, alignItems: 'flex-start' }}>
         <span className="muted" style={{ width: 22, paddingTop: 12 }}>{i + 1}.</span>
-        <div className="grow"><input value={t.km || ''} onChange={(e) => setTask(i, 'km', e.target.value)} placeholder="ខ្មែរ" /><label style={{ display: 'flex', gap: 8, alignItems: 'center', textTransform: 'none', fontSize: 13, color: 'var(--text)', margin: '6px 0 0' }}><input type="checkbox" checked={!!t.photo} onChange={(e) => setTask(i, 'photo', e.target.checked)} style={{ width: 18, height: 18, minHeight: 0 }} />📷 Photo needed to tick</label></div>
-        <button className="btn" style={{ minHeight: 44 }} disabled={f.tasks.length < 2} onClick={() => setF({ ...f, tasks: f.tasks.filter((_, j) => j !== i) })} title="Remove this task from the list">✕</button>
+        <div className="grow"><input value={t.km || ''} onChange={(e) => setTask(i, 'km', e.target.value)} placeholder="ខ្មែរ" /><label style={{ display: 'flex', gap: 8, alignItems: 'center', textTransform: 'none', fontSize: 13, color: 'var(--text)', margin: '6px 0 0' }}><input type="checkbox" checked={!!t.photo} onChange={(e) => setTask(i, 'photo', e.target.checked)} style={{ width: 18, height: 18, minHeight: 0 }} /><Ic k="camera" h={200} s={18} />Photo needed to tick</label></div>
+        <button className="btn" style={{ minHeight: 44 }} disabled={f.tasks.length < 2} onClick={() => setF({ ...f, tasks: f.tasks.filter((_, j) => j !== i) })} title="Remove this task from the list"><Ic k="x" h={8} s={16} /></button>
       </div>)}
       <button className="btn" disabled={f.tasks.length >= 15} onClick={() => setF({ ...f, tasks: [...f.tasks, { id: `t${Date.now().toString(36)}`, en: '', km: '' }] })}>+ Add a task</button>
       {err && <div className="error">{err}</div>}{msg && <div className="muted small" style={{ marginTop: 8 }}>{msg}</div>}
@@ -620,12 +620,12 @@ function Backup() {
   };
   return (
     <div className="card" style={{ maxWidth: 520 }}>
-      <h3>👑 Recovery &amp; backup (super admin only)</h3>
+      <h3><Ic k="crown" h={45} s={18} />Recovery &amp; backup (super admin only)</h3>
       <p className="muted">Only you, the super admin, see this page. If anyone changes or deletes something by mistake, the <b>Activity log</b> tab shows who did what and when. For big recoveries, Google keeps a daily backup plus a 7-day undo history of the whole database. Only the Google/Firebase account that owns this project can use it (Firebase → Firestore → Disaster recovery). Keep that Google account protected with 2-step verification.</p>
       <h3>Download everything</h3>
       <p className="muted">One Excel file with sales, sale lines, stock, products with cost, expenses, attendance, customers, shareholders, capital payments, balances, alterations and stock counts. Keep a copy somewhere safe, for example once a week. </p>
       {err && <div className="error">{err}</div>}{ok && <p style={{ color: 'var(--ok)' }}>{ok}</p>}
-      <button className="btn primary" disabled={busy} onClick={go}>{busy ? 'Preparing…' : '⬇ Download Excel file'}</button>
+      <button className="btn primary" disabled={busy} onClick={go}>{busy ? 'Preparing…' : <><Ic k="download" h={200} s={18} />Download Excel file</>}</button>
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import { groupsFor } from '../sizeGroups.js';
 import React, { useEffect, useState } from 'react';
 import { api } from '../api.js';
-import { Modal, BI } from '../ui.jsx';
+import { Modal, BI, Ic } from '../ui.jsx';
 
 const TABS = [['brands', 'Brands'], ['types', 'Types'], ['funders', 'Funders'], ['sizes', 'Sizes']];
 
@@ -55,7 +55,7 @@ function Sizes({ sets, run, done, types, typeGroups }) {
   return (
     <div>
       <p className="muted small">Each group is a row of size buttons when you add sizes to a design. Separate sizes with commas.</p>
-      {Object.entries(draft).map(([k, v]) => <div key={k} className="row" style={{ marginBottom: 8 }}><b style={{ width: 90 }}>{k}</b><input className="grow" value={v} onChange={(e) => setDraft({ ...draft, [k]: e.target.value })} /><button className="btn danger" onClick={() => setDraft((d) => { const n = { ...d }; delete n[k]; return n; })}>✕</button></div>)}
+      {Object.entries(draft).map(([k, v]) => <div key={k} className="row" style={{ marginBottom: 8 }}><b style={{ width: 90 }}>{k}</b><input className="grow" value={v} onChange={(e) => setDraft({ ...draft, [k]: e.target.value })} /><button className="btn danger" onClick={() => setDraft((d) => { const n = { ...d }; delete n[k]; return n; })}><Ic k="x" h={8} s={18} /></button></div>)}
       <div className="row"><input style={{ width: 160 }} placeholder="New group (e.g. Shoes)" value={newName} onChange={(e) => setNewName(e.target.value)} /><button className="btn" disabled={!newName.trim()} onClick={() => { setDraft({ ...draft, [newName.trim()]: '' }); setNewName(''); }}>Add group</button></div>
       <h3 style={{ marginTop: 16, fontSize: 16 }}>Which sizes each type uses</h3>
       <p className="muted small">When you add sizes to a design, only the groups ticked for its type are shown, so a shirt never shows waist sizes.</p>
@@ -74,7 +74,7 @@ function Funders({ run, done }) {
   return (
     <div>
       <p className="muted small">Who paid to make a design. Give each combination a short code, for example HHBSK for all five owners or HK for two, and a note. Pick one in New design or Edit design.</p>
-      {rows.map((r, i) => <div key={i} className="row" style={{ marginBottom: 8 }}><input style={{ width: 120 }} placeholder="Code" value={r.code} onChange={(e) => upd(i, 'code', e.target.value.toUpperCase())} /><input className="grow" placeholder="Note (e.g. all 5 owners)" value={r.name || ''} onChange={(e) => upd(i, 'name', e.target.value)} /><button className="btn danger" onClick={() => setRows((x) => x.filter((_, j) => j !== i))}>✕</button></div>)}
+      {rows.map((r, i) => <div key={i} className="row" style={{ marginBottom: 8 }}><input style={{ width: 120 }} placeholder="Code" value={r.code} onChange={(e) => upd(i, 'code', e.target.value.toUpperCase())} /><input className="grow" placeholder="Note (e.g. all 5 owners)" value={r.name || ''} onChange={(e) => upd(i, 'name', e.target.value)} /><button className="btn danger" onClick={() => setRows((x) => x.filter((_, j) => j !== i))}><Ic k="x" h={8} s={18} /></button></div>)}
       <button className="btn" onClick={() => setRows((x) => [...x, { code: '', name: '' }])}><BI k="plus" h={150} /> Add funder</button>
       <div><button className="btn primary" style={{ marginTop: 12 }} onClick={save}>Save funders</button></div>
     </div>

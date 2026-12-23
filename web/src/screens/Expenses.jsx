@@ -3,7 +3,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { api, qs } from '../api.js';
 import EditRecord from './EditRecord.jsx';
 import { FEATURES } from '../features.js';
-import { useApp, useT, useToast, Choice, NavIcon, SUB_ICON, MoneyInput, shortDate } from '../ui.jsx';
+import { useApp, useT, useToast, Choice, NavIcon, SUB_ICON, MoneyInput, shortDate, Ic } from '../ui.jsx';
 import { usd, todayISO } from '../format.js';
 import { shrinkAll, MAX_PHOTOS } from './photos.js';
 
@@ -77,9 +77,9 @@ export default function Expenses() {
       <div className="xp-grid">
         <div className="xp-main">
           <div className="xp-month">
-          {rkey === 'month' && <button className="xp-arrow" aria-label="Previous month" onClick={() => setMonth(shiftMonth(month, -1))}>‹</button>}
+          {rkey === 'month' && <button className="xp-arrow" aria-label="Previous month" onClick={() => setMonth(shiftMonth(month, -1))}><NavIcon k="chevL" /></button>}
           <h1>{monthLabel}</h1>
-          {rkey === 'month' && <button className="xp-arrow" aria-label="Next month" onClick={() => setMonth(shiftMonth(month, 1))}>›</button>}
+          {rkey === 'month' && <button className="xp-arrow" aria-label="Next month" onClick={() => setMonth(shiftMonth(month, 1))}><NavIcon k="chevR" /></button>}
         </div>
       <div className="xp-ranges">
         <div className="xp-seg"><svg className="xp-segico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3" /><path d="M3.5 10h17M8 3v4M16 3v4" /></svg><Choice small value={rkey} onChange={(v) => { const k = String(v); if (k === 'month' && rkey !== 'month') setMonth(todayISO().slice(0, 7)); setRkey(k); }} label="Period" options={RANGES.map(([k, en, kh]) => ({ value: k, label: km ? kh : en }))} /></div>
@@ -141,7 +141,7 @@ export default function Expenses() {
           </div>
           {cats.length > 6 && <button type="button" className="xp-more" onClick={() => setAllCats(!allCats)}>{allCats ? L('Fewer categories', 'ប្រភេទតិចជាង') : L(`More categories (${cats.length - 6})`, `ប្រភេទផ្សេងទៀត (${cats.length - 6})`)}<span className="ico" style={{ '--h': 260 }}><NavIcon k={allCats ? 'up' : 'down'} /></span></button>}
           {(cats.find((c) => c.name === f.category)?.subs || []).length > 0 && (
-            <div className="xp-sub"><span className="muted small">↳ {catLabel(f.category, km)}</span>
+            <div className="xp-sub"><span className="muted small"><Ic k="arrowR" h={210} s={16} />{catLabel(f.category, km)}</span>
               <Choice small value={f.sub} onChange={(v) => setF({ ...f, sub: String(v) })} label="Sub-category" max={30} options={[{ value: '', label: L('None', 'គ្មាន') }, ...cats.find((c) => c.name === f.category).subs.map((x) => { const si = SUB_ICON[String(x).toLowerCase()]; return { value: x, label: x, icon: si && si[0], h: si && si[1] }; })]} />
             </div>
           )}
@@ -157,7 +157,7 @@ export default function Expenses() {
           <div className="xp-two">
             <input placeholder={L('Add a note (optional)', 'កំណត់ចំណាំ (ជាជម្រើស)')} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} />
           </div>
-          {f.photos.length > 0 && <div className="xp-thumbs" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>{f.photos.map((p, i) => <div key={i} className="xp-thumb"><img src={p} alt="Invoice" /><button type="button" className="xp-ibtn" aria-label="Remove photo" onClick={() => setF({ ...f, photos: f.photos.filter((_, j) => j !== i) })}>✕</button></div>)}<span className="muted small">{f.photos.length} {L('photo(s) added', 'រូបបានភ្ជាប់')}</span></div>}
+          {f.photos.length > 0 && <div className="xp-thumbs" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>{f.photos.map((p, i) => <div key={i} className="xp-thumb"><img src={p} alt="Invoice" /><button type="button" className="xp-ibtn" aria-label="Remove photo" onClick={() => setF({ ...f, photos: f.photos.filter((_, j) => j !== i) })}><Ic k="x" h={8} s={18} /></button></div>)}<span className="muted small">{f.photos.length} {L('photo(s) added', 'រូបបានភ្ជាប់')}</span></div>}
           {store === 'all' && <p className="muted small">New expenses are added to your current store ({me.stores.find((s) => s.id === me.store_id)?.name}).</p>}
           {err && <div className="error">{err}</div>}
           <div className="xp-savebar">

@@ -58,9 +58,9 @@ export default function Tasks() {
       <div className="xp-grid">
         <div className="xp-main">
           <div className="xp-month wk-weeknav">
-            <button className="xp-arrow" aria-label="Previous week" onClick={() => setWeek(addDays(week, -7))}>‹</button>
+            <button className="xp-arrow" aria-label="Previous week" onClick={() => setWeek(addDays(week, -7))}><NavIcon k="chevL" /></button>
             <h1 className="wk-h1">{fmt(week)} – {fmt(addDays(week, 6))}</h1>
-            <button className="xp-arrow" aria-label="Next week" onClick={() => setWeek(addDays(week, 7))}>›</button>
+            <button className="xp-arrow" aria-label="Next week" onClick={() => setWeek(addDays(week, 7))}><NavIcon k="chevR" /></button>
             {week !== thisWeek && <button className="chip wk-now" onClick={() => setWeek(thisWeek)}>{L('This week', 'សប្តាហ៍នេះ')}</button>}
           </div>
           <div className="muted small wk-meet"><NavIcon k="attendance" />{L('Meeting', 'ប្រជុំ')}: {L('Wednesday', 'ថ្ងៃពុធ')} {fmt(meeting)}</div>
@@ -94,7 +94,7 @@ export default function Tasks() {
             {shown.map((g) => { const d = g.list.filter((x) => x.status === 'done').length; const h = hueOf(g.name); const pct = g.list.length ? Math.round((d / g.list.length) * 100) : 0; const closed = !!shut[g.id]; return (
               <div className="wk-group" key={g.id} style={{ '--h': h }}>
                 <div className="wk-grow" role="button" tabIndex={0} aria-expanded={!closed} onClick={() => setShut({ ...shut, [g.id]: !closed })} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setShut({ ...shut, [g.id]: !closed }); } }}>
-                  <span className={`wk-chev${closed ? ' shut' : ''}`} aria-hidden="true">⌄</span>
+                  <span className={`wk-chev${closed ? ' shut' : ''}`} aria-hidden="true"><NavIcon k="down" /></span>
                   <span className="wk-sq" aria-hidden="true" />
                   <Avatar name={g.name} photo={photos[g.id]} hue={h} size={36} />
                   <b className="wk-gname">{g.name}</b>

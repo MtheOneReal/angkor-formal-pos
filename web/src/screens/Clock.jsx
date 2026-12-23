@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useApp } from '../ui.jsx';
+import { useApp, Ic } from '../ui.jsx';
 
 // Small clock for the till. Always Phnom Penh time, whatever the device's timezone is set to.
 // It also compares the device clock with the web server's clock and warns when they disagree.
@@ -25,7 +25,7 @@ export default function Clock() {
   return (
     <span className="posclock" title="Phnom Penh time">
       <span>{day} · <b>{time}</b></span>
-      {off && <span className="clockwarn">⚠ {km ? 'ពិនិត្យនាឡិកាឧបករណ៍នេះ' : 'Check this device’s clock'}</span>}
+      {off && <span className="clockwarn"><Ic k="warn" h={40} s={18} /> {km ? 'ពិនិត្យនាឡិកាឧបករណ៍នេះ' : 'Check this device’s clock'}</span>}
     </span>
   );
 }

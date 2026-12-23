@@ -184,6 +184,18 @@ const NAV_PATHS = {
   tag: 'M3 12V4h8l10 10-8 8z M7.5 8v.01',
   flipcam: 'M20 11a8 8 0 0 0-14-4.5L4 8.5 M4 4v4.5h4.5 M4 13a8 8 0 0 0 14 4.5l2-2 M20 20v-4.5h-4.5',
   history: 'M3 12a9 9 0 1 0 3-6.7 M3 4v5h5 M12 8v5l3 2',
+  chevL: 'M15 6l-6 6 6 6',
+  chevR: 'M9 6l6 6-6 6',
+  minus: 'M5 12h14',
+  warn: 'M12 3l10 18H2z M12 10v4.5 M12 17.5v.01',
+  lock: 'M6 11h12v10H6z M8 11V7a4 4 0 0 1 8 0v4',
+  crown: 'M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z',
+  print: 'M7 9V3h10v6 M7 17H4V9h16v8h-3 M7 14h10v7H7z',
+  arrowR: 'M4 12h16 M14 6l6 6-6 6',
+  arrowL: 'M20 12H4 M10 6l-6 6 6 6',
+  sun: 'M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M12 2.5v2 M12 19.5v2 M2.5 12h2 M19.5 12h2 M5.3 5.3l1.4 1.4 M17.3 17.3l1.4 1.4 M5.3 18.7l1.4-1.4 M17.3 6.7l1.4-1.4',
+  moon: 'M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z',
+  download: 'M12 4v11 M7 10l5 5 5-5 M4 20h16',
 };
 export function NavIcon({ k, fallback }) {
   const d = NAV_PATHS[k];
@@ -223,6 +235,9 @@ export function MoneyInput({ value, onChange, decimals = 2, ...rest }) {
 
 // Small gradient icon circle placed inside a button, in front of its label.
 export function BI({ k, h = 35 }) { return <span className="bico" style={{ '--h': h }} aria-hidden="true"><NavIcon k={k} /></span>; }
+
+// Small round pastel icon with a one-colour line icon, for use inside text, buttons and headings.
+export function Ic({ k, h = 210, s = 18 }) { return <span className="ico mini ic" style={{ '--h': h, width: s, height: s }} aria-hidden="true"><NavIcon k={k} /></span>; }
 
 export function MiniIcon({ k, h = 210 }) {
   return <span className="ico mini" style={{ '--h': h }}><NavIcon k={k} /></span>;

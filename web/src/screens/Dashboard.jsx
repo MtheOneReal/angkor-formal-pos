@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { api, qs } from '../api.js';
-import { useApp, useT, StoreSelect, Spinner, Modal } from '../ui.jsx';
+import { useApp, useT, StoreSelect, Spinner, Modal, Ic } from '../ui.jsx';
 import { usd, usdShort, day } from '../format.js';
 import Report from './Report.jsx';
 
@@ -32,7 +32,7 @@ export function DailySummary() {
   const show = async () => { setOpen(true); setErr(''); try { setS(await api.get('/summary/daily')); } catch (e) { setErr(e.message); } };
   const link = () => `https://t.me/share/url?url=${encodeURIComponent(location.origin + location.pathname)}&text=${encodeURIComponent(s.text)}`;
   return (<>
-    <button className="btn" onClick={show}>✈️ Telegram summary</button>
+    <button className="btn" onClick={show}><Ic k="telegram" h={200} s={18} />Telegram summary</button>
     {open && <Modal title="Today's summary" onClose={() => setOpen(false)}>
       {err && <div className="error">{err}</div>}
       {s && <><pre style={{ whiteSpace: 'pre-wrap', fontFamily: 'inherit', background: 'var(--surface2)', padding: 12, borderRadius: 10 }}>{s.text}</pre>

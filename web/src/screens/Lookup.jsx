@@ -15,7 +15,7 @@ export default function Lookup() {
       <p className="muted small" style={{ margin: '4px 0 0' }}>Search every branch and warehouse. You can only look here; to receive or adjust stock, use “Stock in this branch”.</p>
       {me.stores.length > 1 && me.perms.includes('transfer.request') && (
         <div className="row wrap" style={{ gap: 8, marginTop: 10 }}><span className="small">Requests will be sent to:</span>
-          <Choice value={store.id} onChange={(v) => setStore(String(v))} label="Branch" options={me.stores.map((s) => ({ value: s.id, label: (s.kind === 'warehouse' ? '🏬 ' : '') + s.name }))} /></div>
+          <Choice value={store.id} onChange={(v) => setStore(String(v))} label="Branch" options={me.stores.map((s) => ({ value: s.id, label: s.name + (s.kind === 'warehouse' ? ' · Warehouse' : '') }))} /></div>
       )}
       <input className="scanbox" autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Type a code or name" style={{ marginTop: 12 }} />
       {data && !data.items.length && <p className="muted">Nothing found.</p>}

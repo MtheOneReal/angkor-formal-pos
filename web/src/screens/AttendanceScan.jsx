@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { api, qs } from '../api.js';
-import { useApp, Modal, NavIcon } from '../ui.jsx';
+import { useApp, Modal, NavIcon, Ic } from '../ui.jsx';
 
 // Staff phone: take a live selfie to clock in (and be at the shop, if the location check is on). Nothing can be picked from the gallery.
 export function ClockInFlow({ storeId, checks, onDone, onClose }) {
@@ -37,8 +37,8 @@ export function ClockInFlow({ storeId, checks, onDone, onClose }) {
         <video ref={video} playsInline muted style={{ width: '100%', height: '100%', objectFit: 'cover', transform: facing === 'user' ? 'scaleX(-1)' : 'none' }} />
         <button type="button" className="xp-up" aria-label="Switch camera" title="Switch camera" onClick={() => setFlip((f) => !f)} style={{ position: 'absolute', right: 10, bottom: 10, padding: 6, background: 'var(--surface)', border: '1px solid var(--line)', boxShadow: '0 4px 14px rgba(0,0,0,.3)' }}><span className="ico" style={{ '--h': 200 }}><NavIcon k="flipcam" /></span></button>
       </div>
-      {geoOn && <p className="small muted" style={{ textAlign: 'center', margin: '8px 0 0' }}>📍 {pos ? L('Location found', 'បានរកឃើញទីតាំង') : L('Finding your location…', 'កំពុងរកទីតាំង…')}</p>}
-      {<button className="btn primary big" style={{ width: '100%', marginTop: 12 }} disabled={busy} onClick={snap}>{busy ? '…' : `📸 ${L('Take photo and clock in', 'ថតរូប និងចូលធ្វើការ')}`}</button>}
+      {geoOn && <p className="small muted" style={{ textAlign: 'center', margin: '8px 0 0' }}><Ic k="pin" h={150} s={18} />{pos ? L('Location found', 'បានរកឃើញទីតាំង') : L('Finding your location…', 'កំពុងរកទីតាំង…')}</p>}
+      {<button className="btn primary big" style={{ width: '100%', marginTop: 12 }} disabled={busy} onClick={snap}>{busy ? '…' : <><Ic k="camera" h={200} s={18} />{L('Take photo and clock in', 'ថតរូប និងចូលធ្វើការ')}</>}</button>}
       {err && <div className="error" style={{ marginTop: 8 }}>{err}</div>}
     </Modal>
   );

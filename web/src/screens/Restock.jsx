@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { api, qs } from '../api.js';
-import { useApp, useT, useName, LevelBadge, useToast } from '../ui.jsx';
+import { useApp, useT, useName, LevelBadge, useToast, Ic } from '../ui.jsx';
 import { RequestModal } from './Lookup.jsx';
 
 // For cashiers and managers: what is selling best (ranked) and what is running low in this branch, with a one-tap request.
@@ -23,7 +23,7 @@ export default function Restock() {
       {d && (
         <>
           <div className="card tbl" style={{ marginTop: 12 }}>
-            <h3 style={{ marginBottom: 8 }}>🏆 {L('Best sellers, ranked', 'លក់ដាច់ តាមលំដាប់')}</h3>
+            <h3 style={{ marginBottom: 8 }}><Ic k="bestsellers" h={335} s={18} />{L('Best sellers, ranked', 'លក់ដាច់ តាមលំដាប់')}</h3>
             <table><thead><tr><th>#</th><th>{L('Product', 'ទំនិញ')}</th><th className="right">{L('Sold', 'បានលក់')}</th>{stk && <th>{L('In this branch', 'ក្នុងសាខានេះ')}</th>}{stk && d.can_other && <th className="right">{L('Other branches', 'សាខាផ្សេង')}</th>}<th /></tr></thead>
               <tbody>{d.best.map((r) => (
                 <tr key={r.id}><td><b>{r.rank}</b></td><td><Name r={r} /></td><td className="right num"><b>{r.sold}</b></td>
@@ -31,7 +31,7 @@ export default function Restock() {
                 {!d.best.length && <tr><td colSpan="6" className="muted">{L('No sales in this period yet.', 'មិនទាន់មានការលក់ក្នុងរយៈពេលនេះទេ។')}</td></tr>}</tbody></table>
           </div>
           {stk && <div className="card tbl" style={{ marginTop: 12 }}>
-            <h3 style={{ marginBottom: 8 }}>⚠️ {L('Running low or out', 'ជិតអស់ ឬអស់ស្តុក')}</h3>
+            <h3 style={{ marginBottom: 8 }}><Ic k="warn" h={40} s={18} />{L('Running low or out', 'ជិតអស់ ឬអស់ស្តុក')}</h3>
             <table><thead><tr><th>{L('Product', 'ទំនិញ')}</th><th>{L('In this branch', 'ក្នុងសាខានេះ')}</th><th className="right">{L('Sold', 'បានលក់')}</th>{d.can_other && <th className="right">{L('Other branches', 'សាខាផ្សេង')}</th>}<th /></tr></thead>
               <tbody>{d.low.map((r) => (
                 <tr key={r.id}><td><Name r={r} /></td><td><LevelBadge level={r.level} /> <b className="num">{r.here}</b></td><td className="right num">{r.sold}</td>{d.can_other && <td className="right num">{r.others}</td>}<td className="right"><Btn r={r} /></td></tr>))}

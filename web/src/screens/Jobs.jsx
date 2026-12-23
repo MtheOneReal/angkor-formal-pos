@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { api, qs } from '../api.js';
-import { useApp, useT, Modal, useToast, MiniIcon, MoneyInput } from '../ui.jsx';
+import { useApp, useT, Modal, useToast, MiniIcon, MoneyInput, Ic } from '../ui.jsx';
 import { usd, riel, toRiel, todayISO } from '../format.js';
 
 const COLS = [['received', 'Received', 'ទទួលហើយ'], ['in_progress', 'Being altered', 'កំពុងកែ'], ['ready', 'Ready to collect', 'រួចរាល់'], ['collected', 'Collected', 'បានយក']];
@@ -30,14 +30,14 @@ export default function Jobs() {
                   <div className="row between"><b>{j.customer_name || '—'}</b><span className="small muted">{j.receipt_no}</span></div>
                   {j.customer_phone && <a className="small" href={`tel:${j.customer_phone}`}>{j.customer_phone}</a>}
                   <div className="small muted" style={{ marginTop: 4 }}>{j.summary}</div>
-                  {j.notes && <div className="small" style={{ marginTop: 4 }}>✂️ {j.notes}</div>}
+                  {j.notes && <div className="small" style={{ marginTop: 4 }}><Ic k="jobs" h={318} s={18} />{j.notes}</div>}
                   <div className="row between wrap small" style={{ marginTop: 6 }}>
                     <span style={{ color: late(j.due_date) && k !== 'collected' ? 'var(--bad)' : undefined }}>{j.due_date ? `${km ? 'ថ្ងៃយក' : 'Pickup'} ${j.due_date}` : ''}</span>
                     {j.balance_cents > 0 && <span className="badge low">{km ? 'ខ្វះ' : 'Owes'} {usd(j.balance_cents)}</span>}
                   </div>
                   {k !== 'collected' && <div className="row" style={{ marginTop: 8 }}>
-                    {ci > 0 && k !== 'collected' && <button className="btn" style={{ minHeight: 36, padding: '4px 10px' }} onClick={() => move(j, COLS[ci - 1][0])}>←</button>}
-                    <button className="btn primary grow" style={{ minHeight: 36, padding: '4px 10px' }} onClick={() => move(j, COLS[ci + 1][0])}>{km ? COLS[ci + 1][2] : COLS[ci + 1][1]} →</button>
+                    {ci > 0 && k !== 'collected' && <button className="btn" style={{ minHeight: 36, padding: '4px 10px' }} onClick={() => move(j, COLS[ci - 1][0])}><Ic k="arrowL" h={210} s={18} /></button>}
+                    <button className="btn primary grow" style={{ minHeight: 36, padding: '4px 10px' }} onClick={() => move(j, COLS[ci + 1][0])}>{km ? COLS[ci + 1][2] : COLS[ci + 1][1]} <Ic k="arrowR" h={210} s={18} /></button>
                   </div>}
                 </div>
               ))}

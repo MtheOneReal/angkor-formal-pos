@@ -4,7 +4,7 @@ import { api, qs } from '../api.js';
 import GarmentArt from '../GarmentArt.jsx';
 import FilterBar, { useFilterConfig, passes } from './FilterBar.jsx';
 import { FEATURES } from '../features.js';
-import { useApp, useT, Modal, PinPad, ManagerPin, useToast, useName, LevelBadge, Choice, BI, MoneyInput } from '../ui.jsx';
+import { useApp, useT, Modal, PinPad, ManagerPin, useToast, useName, LevelBadge, Choice, BI, MoneyInput, Ic, NavIcon } from '../ui.jsx';
 import { usd, riel, toRiel } from '../format.js';
 
 const BASE = (import.meta.env?.BASE_URL || '/');
@@ -74,7 +74,7 @@ function Receipt({ sale, onDone }) {
         <div className="l"><span></span><span>{riel(sale.total_khr)}</span></div>
         {sale.deposit && <><div className="l"><span>Deposit paid / បានកក់</span><span>{usd(sale.total_cents - sale.balance_cents)}</span></div><div className="l"><b>Balance to pay / នៅខ្វះ</b><b>{usd(sale.balance_cents)}</b></div>{sale.due_date && <div className="small">Pickup / ថ្ងៃមកយក: {sale.due_date}</div>}</>}
         {sale.customer_name && <div className="small">{sale.customer_name} {sale.customer_phone || ''}</div>}
-        {sale.alteration && sale.alteration_note && <div className="small" style={{ whiteSpace: 'pre-line' }}>✂️ Alteration / កែសម្រួល: {sale.alteration_note}</div>}
+        {sale.alteration && sale.alteration_note && <div className="small" style={{ whiteSpace: 'pre-line' }}><Ic k="jobs" h={318} s={18} />Alteration / កែសម្រួល: {sale.alteration_note}</div>}
         <hr />{show.rate && <div style={{ textAlign: 'center' }}>អត្រាប្តូរប្រាក់៖ $1 = {Number(sale.rate_khr_per_usd).toLocaleString('en-US')}រៀល</div>}{show.thanks && <><div style={{ textAlign: 'center' }}>{sale.receipt_footer || 'Thank you'}</div><div style={{ textAlign: 'center' }}>{sale.receipt_footer_km || 'សូមអរគុណ។'}</div></>}
         {!show.social ? null : sale.receipt_social_mode === 'one'
           ? (SOCIALS.some((so) => sale.receipt_socials?.[so.key]?.on) && sale.receipt_social_one && <div className="small" style={{ textAlign: 'center', marginTop: 4 }}>
@@ -343,7 +343,7 @@ export default function Register() {
                   <div className="pmeta"><span className="code2">{g.d.design_code}</span><span>{nm({ name_en: g.d.type_name_en, name_km: g.d.type_name_km })} · {g.d.brand_code}</span></div>
                   <b className="pname">{nm(g.d)}</b>
                   <div className="pstock"><span>{t('this_store')}: <b>{here}</b></span>{oth != null && <span>{t('other_stores')}: <b>{oth}</b></span>}</div>
-                  <div className="pfoot"><span>{g.d.discount_cents > 0 && <s className="small muted" style={{ marginRight: 6 }}>{usd(g.d.full_price_cents)}</s>}<b className="num">{usd(g.d.price_cents)}</b></span><button className="padd" aria-label={t('select_size')} title={t('select_size')} onClick={(e) => { e.stopPropagation(); setPick(g); }}>＋</button></div>
+                  <div className="pfoot"><span>{g.d.discount_cents > 0 && <s className="small muted" style={{ marginRight: 6 }}>{usd(g.d.full_price_cents)}</s>}<b className="num">{usd(g.d.price_cents)}</b></span><button className="padd" aria-label={t('select_size')} title={t('select_size')} onClick={(e) => { e.stopPropagation(); setPick(g); }}><NavIcon k="plus" /></button></div>
                 </div>
               </div>
             );
@@ -353,7 +353,7 @@ export default function Register() {
       <div className="rcol">
       <div className="card cart" ref={cartRef}>
         <div className="grid g2" style={{ gap: 8 }}><input placeholder={t('cust_name')} value={cust.name} onChange={(e) => setCust({ ...cust, name: e.target.value })} /><input inputMode="tel" placeholder={t('cust_phone')} value={cust.phone} onChange={(e) => setCust({ ...cust, phone: e.target.value })} /></div>
-        <label className="row" style={{ textTransform: 'none', fontSize: 14, color: 'var(--text)', margin: '10px 0' }}><input type="checkbox" style={{ width: 20, minHeight: 20 }} checked={cust.alteration} onChange={(e) => setCust({ ...cust, alteration: e.target.checked, ...(e.target.checked && !cust.dueSet ? { due: addDays(altDays(cust.alt)) } : {}) })} />✂️ {t('alteration')}</label>
+        <label className="row" style={{ textTransform: 'none', fontSize: 14, color: 'var(--text)', margin: '10px 0' }}><input type="checkbox" style={{ width: 20, minHeight: 20 }} checked={cust.alteration} onChange={(e) => setCust({ ...cust, alteration: e.target.checked, ...(e.target.checked && !cust.dueSet ? { due: addDays(altDays(cust.alt)) } : {}) })} /><Ic k="jobs" h={318} s={18} />{t('alteration')}</label>
         {cust.alteration && <AltPicker cust={cust} setCust={setCust} />}
         {cust.alteration && <div style={{ marginBottom: 8 }}><label>{t('pickup_date')}</label><input type="date" className="datebox" value={cust.due || ''} min={addDays(0)} onChange={(e) => setCust({ ...cust, due: e.target.value, dueSet: true })} /></div>}
         <h3>{t('cart')} {pieces > 0 && <span className="muted small">({pieces})</span>}</h3>
@@ -363,9 +363,9 @@ export default function Register() {
             <div className="line" key={l.item.id}>
               <div className="grow"><b style={{ fontSize: 13 }}>{nm(l.item)}</b><div className="small muted">{l.item.sku} · {l.item.size}</div></div>
               <div className="qty">
-                <button onClick={() => setCart((c) => c.flatMap((x, j) => (j === i ? (x.qty > 1 ? [{ ...x, qty: x.qty - 1 }] : []) : [x])))} aria-label="Less">−</button>
+                <button onClick={() => setCart((c) => c.flatMap((x, j) => (j === i ? (x.qty > 1 ? [{ ...x, qty: x.qty - 1 }] : []) : [x])))} aria-label="Less"><NavIcon k="minus" /></button>
                 <span className="num">{l.qty}</span>
-                <button onClick={() => setCart((c) => c.map((x, j) => (j === i ? { ...x, qty: Math.min(x.qty + 1, x.item.available ?? 99) } : x)))} aria-label="More">+</button>
+                <button onClick={() => setCart((c) => c.map((x, j) => (j === i ? { ...x, qty: Math.min(x.qty + 1, x.item.available ?? 99) } : x)))} aria-label="More"><NavIcon k="plus" /></button>
               </div>
               <b className="num" style={{ width: 70, textAlign: 'right' }}>{usd(l.qty * l.item.price_cents)}</b>
             </div>

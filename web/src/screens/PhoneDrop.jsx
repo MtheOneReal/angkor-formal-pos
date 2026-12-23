@@ -17,7 +17,7 @@ export default function PhoneDrop({ phones = [], callLabel }) {
         <select className="phonemore" value="" aria-label="Choose which number to show" title={`${list.length} numbers`} onClick={stop}
           onChange={(e) => { if (e.target.value !== '') setSel(Number(e.target.value)); e.target.value = ''; }}>
           <option value="">▾</option>
-          {list.map((p, i) => <option key={i} value={i}>{p}{i === 0 ? ' (main)' : ''}{i === sel ? ' ✓' : ''}</option>)}
+          {list.map((p, i) => <option key={i} value={i}>{p}{i === 0 ? ' (main)' : ''}{i === sel ? ' •' : ''}</option>)}
         </select>)}
     </span>);
 }

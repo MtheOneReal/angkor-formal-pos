@@ -27,8 +27,8 @@ import Tasks from './screens/Tasks.jsx';
 import Orders from './screens/Orders.jsx';
 
 const NAV = [
-  ['register', 'pos.sell', '🧾'], ['inventory', 'stock.view', '📦'], ['bestsellers', 'rank.view', '🏆'], ['jobs', 'pos.sell', '✂️'], ['checklist', 'checklist.use', '✅'], ['tasks', 'tasks.use', '📋'], ['transfers', 'transfer.request', '🔁'],
-  ['sales', 'sales.view', '📄'], ['customers', 'customers.manage', '👥'], ['income', 'income.add', '💵'], ['expenses', 'expenses.manage', '💸'], ['attendance', 'attendance.use', '🕘'], ['payroll', 'payroll.view', '💰'], ['report', 'report.view', '📈'], ['capital', 'capital.view', '🤝'], ['orders', 'orders.view', '🏭'], ['dashboard', 'dashboard.view', '📊'], ['settings', 'users.manage', '⚙️'],
+  ['register', 'pos.sell', ''], ['inventory', 'stock.view', ''], ['bestsellers', 'rank.view', ''], ['jobs', 'pos.sell', ''], ['checklist', 'checklist.use', ''], ['tasks', 'tasks.use', ''], ['transfers', 'transfer.request', ''],
+  ['sales', 'sales.view', ''], ['customers', 'customers.manage', ''], ['income', 'income.add', ''], ['expenses', 'expenses.manage', ''], ['attendance', 'attendance.use', ''], ['payroll', 'payroll.view', ''], ['report', 'report.view', ''], ['capital', 'capital.view', ''], ['orders', 'orders.view', ''], ['dashboard', 'dashboard.view', ''], ['settings', 'users.manage', ''],
 ];
 const SCREENS = { bestsellers: Restock, register: Register, inventory: Inventory, account: Account, jobs: Jobs, checklist: Checklist, report: Report, capital: Capital, orders: Orders, transfers: Transfers, sales: Sales, customers: Customers, dashboard: Dashboard, settings: Settings, expenses: Expenses, income: Income, tasks: Tasks, attendance: Attendance, payroll: Payroll };
 
@@ -104,7 +104,7 @@ function Login({ onDone }) {
           ) : (
             <div><div className="row between"><h3>{who.name}</h3>{who.pin_length ? null : <button className="btn" onClick={() => { setWho(null); setErr(''); }}>{t('back')}</button>}</div>
               <p className="muted" style={{ textAlign: 'center' }}>{t('enter_pin')}</p>
-              <PinPad key={who.id} length={who.pin_length || 0} corner={who.pin_length ? <button className="btn primary" onClick={() => { setWho(null); setErr(''); }} style={{ fontSize: 13, lineHeight: 1.1, padding: 4 }}>←<br />{t('back')}</button> : null} onDone={pinLogin} error={err} busy={busy} /></div>
+              <PinPad key={who.id} length={who.pin_length || 0} corner={who.pin_length ? <button className="btn primary" onClick={() => { setWho(null); setErr(''); }} style={{ fontSize: 13, lineHeight: 1.1, padding: 4 }}><NavIcon k="arrowL" /><br />{t('back')}</button> : null} onDone={pinLogin} error={err} busy={busy} /></div>
           )}
         </div>
       </div>
@@ -269,12 +269,12 @@ export default function App() {
   useEffect(() => {
     if (!me) return undefined;
     const bump = () => { idle.current = Date.now(); };
-    ['pointerdown', 'keydown', 'touchstart'].forEach((e) => window.addEventListener(e, bump));
+    ['pointerdown', 'keydown', ''].forEach((e) => window.addEventListener(e, bump));
     const iv = setInterval(() => {
       const mins = me.switches?.[me.store_id]?.autolock_minutes ?? 2;
       if (me.role === 'cashier' && !me.preview && mins > 0 && Date.now() - idle.current > mins * 60000) setLocked(true);
     }, 5000);
-    return () => { ['pointerdown', 'keydown', 'touchstart'].forEach((e) => window.removeEventListener(e, bump)); clearInterval(iv); };
+    return () => { ['pointerdown', 'keydown', ''].forEach((e) => window.removeEventListener(e, bump)); clearInterval(iv); };
   }, [me]);
 
   if (me === undefined) return <Spinner />;
@@ -318,20 +318,20 @@ export default function App() {
             <button className={`nav ${cur === 'account' ? 'on' : ''}`} onClick={() => go('account')} style={{ fontSize: 13 }}><span className="ico" style={{ '--h': 150 }}><NavIcon k="account" /></span>{me.name} · {me.role}</button>
             <div className="row" style={{ padding: 8 }}>
               <button className="chip" onClick={() => prefs({ lang: lang === 'en' ? 'km' : 'en' })}>{lang === 'en' ? 'ខ្មែរ' : 'EN'}</button>
-              <button className="chip" onClick={() => prefs({ theme: effTheme === 'dark' ? 'light' : 'dark' })} aria-label={t('theme')}>{effTheme === 'dark' ? '☀' : '☾'}</button>
+              <button className="chip" onClick={() => prefs({ theme: effTheme === 'dark' ? 'light' : 'dark' })} aria-label={t('theme')}><NavIcon k={effTheme === 'dark' ? 'sun' : 'moon'} /></button>
             </div>
             <button className="nav" onClick={logout}><span className="ico" style={{ '--h': 20 }}><NavIcon k="logout" /></span>{t('logout')}</button>
           </aside>
           <main className="main">
             {(me.stores.length > 1 || cur === 'register') && !['dashboard', 'capital', 'orders', 'report', 'account', 'income', 'expenses', 'payroll', 'attendance', 'settings', 'tasks'].includes(cur) && (
               <div className="topbar" style={cur === 'register' ? { flexWrap: 'nowrap' } : undefined}>
-                {me.stores.length > 1 && <Choice value={me.store_id} onChange={(v) => setStore(String(v))} label="Store" options={me.stores.map((x) => ({ value: x.id, label: (x.kind === 'warehouse' ? '🏬 ' : '') + x.name }))} />}
+                {me.stores.length > 1 && <Choice value={me.store_id} onChange={(v) => setStore(String(v))} label="Store" options={me.stores.map((x) => ({ value: x.id, label: x.name + (x.kind === 'warehouse' ? ' · Warehouse' : '') }))} />}
                 {cur === 'register' && <span style={{ marginLeft: 'auto', display: 'flex', gap: 8, alignItems: 'center' }}><Clock /></span>}
               </div>
             )}
             {cur === 'account' && <div className="row mobileprefs" style={{ marginBottom: 12 }}>
               <button className="chip" onClick={() => prefs({ lang: lang === 'en' ? 'km' : 'en' })}>{lang === 'en' ? 'ខ្មែរ' : 'EN'}</button>
-              <button className="chip" onClick={() => prefs({ theme: effTheme === 'dark' ? 'light' : 'dark' })} aria-label={t('theme')}>{effTheme === 'dark' ? '☀' : '☾'}</button>
+              <button className="chip" onClick={() => prefs({ theme: effTheme === 'dark' ? 'light' : 'dark' })} aria-label={t('theme')}><NavIcon k={effTheme === 'dark' ? 'sun' : 'moon'} /></button>
             </div>}
             {needShift && <ShiftKeeper storeId={store.id} />}
             {me.perms.includes('income.approve') && <PendingWatcher onCount={setPendingN} />}

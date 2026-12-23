@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { api, qs } from '../api.js';
 import { usd, usdShort } from '../format.js';
-import { BI } from '../ui.jsx';
+import { BI, Ic } from '../ui.jsx';
 
 const phnom = () => new Date(Date.now() + 7 * 3600000);
 const iso = (d) => d.toISOString().slice(0, 10);
@@ -25,7 +25,7 @@ function Change({ cur, prev, L, good = 'up' }) {
   if (!prev) return <span className="small muted">{cur ? L('new – nothing before', 'ថ្មី – មុនមិនមាន') : ''}</span>;
   const pct = Math.round(((cur - prev) / Math.abs(prev)) * 100); if (pct === 0) return <span className="small muted">{L('same as before', 'ដូចមុន')}</span>;
   const up = pct > 0; const ok = (good === 'up') === up;
-  return <span className="small" style={{ color: ok ? 'var(--ok)' : 'var(--bad)', fontWeight: 600 }}>{up ? '▲' : '▼'} {Math.abs(pct)}% {up ? L('more', 'ច្រើនជាង') : L('less', 'តិចជាង')}</span>;
+  return <span className="small" style={{ color: ok ? 'var(--ok)' : 'var(--bad)', fontWeight: 600 }}><Ic k={up ? 'up' : 'down'} h={ok ? 150 : 8} s={16} /> {Math.abs(pct)}% {up ? L('more', 'ច្រើនជាង') : L('less', 'តិចជាង')}</span>;
 }
 const Tile = ({ l, v, cur, prev, L, good, sub }) => <div className="card kpi"><div className="l">{l}</div><div className="v num">{v}</div><Change cur={cur} prev={prev} L={L} good={good} />{sub && <div className="small muted">{sub}</div>}</div>;
 
@@ -66,20 +66,20 @@ function Follow({ sel, L, calls }) {
       {!d && !err && <p className="muted">…</p>}
       {d && <div className="grid g2" style={{ marginTop: 8 }}>
         {calls && <div className="card"><h3>{L('Customers to call', 'អតិថិជនត្រូវទូរស័ព្ទ')}</h3>
-          {!rows.length ? <p className="muted">{L('No open deposits. 👍', 'គ្មានការកក់ទេ។ 👍')}</p> : <div className="col">{rows.slice(0, 10).map((r) => (
+          {!rows.length ? <p className="muted">{L('No open deposits.', 'គ្មានការកក់ទេ។')}</p> : <div className="col">{rows.slice(0, 10).map((r) => (
             <div key={r.receipt_no} style={{ borderTop: '1px solid var(--line)', paddingTop: 8 }}>
               <div className="row between"><b>{r.customer_name || r.receipt_no}</b><b className="num">{usd(r.balance_cents)}</b></div>
               <div className="small" style={{ color: r.days_late > 0 ? 'var(--bad)' : 'var(--muted)', fontWeight: r.days_late > 0 ? 600 : 400 }}>
                 {r.days_late > 0 ? L(`${r.days_late} days late`, `យឺត ${r.days_late} ថ្ងៃ`) : r.due_date === iso(phnom()) ? L('Pickup today', 'យកថ្ងៃនេះ') : r.due_date ? `${L('Pickup', 'យក')} ${r.due_date.slice(5)}` : L('No pickup date', 'គ្មានកាលបរិច្ឆេទ')} · {r.store_name}</div>
               <div className="row wrap" style={{ gap: 6, marginTop: 6 }}>
                 {r.customer_phone && <a className="btn" href={`tel:${tel(r.customer_phone)}`}><BI k="phone" h={150} /> {L('Call', 'ទូរស័ព្ទ')} {r.customer_phone}</a>}
-                <button className="btn" onClick={() => copy(r)}>{copied === r.receipt_no ? L('Copied ✓', 'បានចម្លង ✓') : L('Copy Khmer message', 'ចម្លងសារខ្មែរ')}</button>
+                <button className="btn" onClick={() => copy(r)}>{copied === r.receipt_no ? <><Ic k="check" h={150} s={18} />{L('Copied', 'បានចម្លង')}</> : L('Copy Khmer message', 'ចម្លងសារខ្មែរ')}</button>
                 {r.customer_phone && <a className="btn" href={`sms:${tel(r.customer_phone)}?&body=${encodeURIComponent(msg(r))}`}><BI k="mail" h={215} /> SMS</a>}</div></div>))}
             {rows.length > 10 && <p className="small muted">{L(`+ ${rows.length - 10} more`, `+ ទៀត ${rows.length - 10}`)}</p>}</div>}</div>}
         <div className="card"><div className="row between wrap"><h3>{L('Not selling', 'មិនសូវលក់ដាច់')}</h3>
           <div className="row" style={{ gap: 6 }}>{[30, 60, 90].map((n) => <button key={n} className={`chip ${days === n ? 'on' : ''}`} onClick={() => setDays(n)}>{n} {L('days', 'ថ្ងៃ')}</button>)}</div></div>
           <p className="small muted" style={{ margin: '4px 0 8px' }}>{L(`In stock but nothing sold in ${days} days. Try moving them to another shop or discounting.`, `មានស្តុក តែមិនបានលក់ក្នុង ${days} ថ្ងៃ។ ព្យាយាមផ្ទេរទៅហាងផ្សេង ឬបញ្ចុះតម្លៃ។`)}</p>
-          {!d.slow.length ? <p className="muted">{L('Everything has sold recently. 👍', 'ទំនិញទាំងអស់បានលក់ថ្មីៗ។ 👍')}</p> : <>
+          {!d.slow.length ? <p className="muted">{L('Everything has sold recently.', 'ទំនិញទាំងអស់បានលក់ថ្មីៗ។')}</p> : <>
             <p style={{ margin: '0 0 6px' }}><b className="num" style={{ fontSize: 22 }}>{d.slow_pieces}</b> <span className="muted small">{L('pieces', 'ដុំ')}{d.slow_value_cents != null && <> · {L('money tied up', 'លុយជាប់')} <b>{usd(d.slow_value_cents)}</b></>}</span></p>
             <div className="col small">{d.slow.map((x, i) => <div key={i} className="row between"><span>{(L(x.name_en, x.name_km || x.name_en))}{sel === 'all' && <span className="muted"> · {x.store_name}</span>}</span><b className="num">{x.pieces} {L('pcs', 'ដុំ')}{x.value_cents != null && <span className="muted"> · {usdShort(x.value_cents)}</span>}</b></div>)}
               {d.slow_count > d.slow.length && <span className="muted">{L(`+ ${d.slow_count - d.slow.length} more designs`, `+ ម៉ូដែលទៀត ${d.slow_count - d.slow.length}`)}</span>}</div></>}</div>
@@ -134,10 +134,10 @@ export default function Overview({ sel, stores, L }) {
         {d.x.expenses_by_category.length > 0 && <div className="card"><h3>{L('What the shop spent on', 'ចំណាយលើអ្វីខ្លះ')}</h3><Bars rows={d.x.expenses_by_category.slice(0, 6)} label={(r) => r.category} value={(r) => r.cents} fmt={usd} colors={COL} />
           <p className="small muted" style={{ marginTop: 6 }}>{L('Total', 'សរុប')}: <b>{usd(d.x.expenses_total_cents)}</b></p></div>}
         {!d.x.restricted && <div className="card"><h3>{L('Customers still owe you', 'អតិថិជនជំពាក់អ្នក')}</h3>
-          {d.x.owed.count === 0 ? <p className="muted">{L('Nobody owes anything. 👍', 'គ្មានអ្នកជំពាក់ទេ។ 👍')}</p> : <>
+          {d.x.owed.count === 0 ? <p className="muted">{L('Nobody owes anything.', 'គ្មានអ្នកជំពាក់ទេ។')}</p> : <>
             <p style={{ margin: '0 0 6px' }}><b className="num" style={{ fontSize: 22 }}>{usd(d.x.owed.total_cents)}</b> <span className="muted small">{L(`from ${d.x.owed.count} deposit sales`, `ពីការកក់ ${d.x.owed.count}`)}</span></p>
-            {d.x.owed.overdue_count > 0 && <p className="small" style={{ color: 'var(--bad)', fontWeight: 600, margin: '0 0 6px' }}>⚠ {L(`${d.x.owed.overdue_count} past pickup date (${usd(d.x.owed.overdue_cents)})`, `${d.x.owed.overdue_count} លើសថ្ងៃយក (${usd(d.x.owed.overdue_cents)})`)}</p>}
-            <div className="col small">{d.x.owed.rows.slice(0, 5).map((r) => <div key={r.receipt_no} className="row between"><span>{r.customer_name || r.receipt_no}{r.due_date && <span className="muted"> · {r.due_date.slice(5)}</span>}{r.overdue && ' ⚠'}</span><b className="num">{usd(r.balance_cents)}</b></div>)}</div></>}</div>}
+            {d.x.owed.overdue_count > 0 && <p className="small" style={{ color: 'var(--bad)', fontWeight: 600, margin: '0 0 6px' }}><Ic k="warn" h={8} s={18} />{L(`${d.x.owed.overdue_count} past pickup date (${usd(d.x.owed.overdue_cents)})`, `${d.x.owed.overdue_count} លើសថ្ងៃយក (${usd(d.x.owed.overdue_cents)})`)}</p>}
+            <div className="col small">{d.x.owed.rows.slice(0, 5).map((r) => <div key={r.receipt_no} className="row between"><span>{r.customer_name || r.receipt_no}{r.due_date && <span className="muted"> · {r.due_date.slice(5)}</span>}{r.overdue && <Ic k="warn" h={8} s={16} />}</span><b className="num">{usd(r.balance_cents)}</b></div>)}</div></>}</div>}
         {d.x.cashiers.length > 0 && <div className="card"><h3>{L('Who sold the most', 'អ្នកលក់ណាច្រើនជាង')}</h3>
           <Bars rows={d.x.cashiers.slice(0, 8)} label={(r) => `${r.name} · ${r.orders} ${L(r.orders === 1 ? 'sale' : 'sales', 'ការលក់')}`} value={(r) => r.sales_cents} fmt={usd} colors={COL} /></div>}
         {d.c.alerts.some((a) => a.kind !== 'low_stock') && <div className="card"><h3>{L('Needs your attention', 'ត្រូវការការយកចិត្តទុកដាក់')}</h3><div className="col">{d.c.alerts.filter((a) => a.kind !== 'low_stock').slice(0, 8).map((a, i) => <div key={i} className="row"><span className="badge low">{a.kind.replace('_', ' ')}</span><span className="small">{a.text}</span></div>)}</div></div>}
@@ -146,7 +146,7 @@ export default function Overview({ sel, stores, L }) {
           {c.stock_value_cents != null && <div className="row between"><span>{L('Stock value (at cost)', 'តម្លៃស្តុក (តម្លៃដើម)')}</span><b className="num">{usd(c.stock_value_cents)}</b></div>}
           <div className="row between"><span>{L('Pieces sold in this period', 'ដុំបានលក់ក្នុងអំឡុងពេលនេះ')}</span><b className="num">{c.units}</b></div></div></div>
         {c.discount_cents > 0 && <div className="card kpi"><div className="l">{L('Discounts you gave', 'បញ្ចុះតម្លៃដែលបានឲ្យ')}</div><div className="v num">{usd(c.discount_cents)}</div><div className="small muted">{L('Money you gave up to win sales', 'លុយដែលអ្នកបញ្ចុះដើម្បីលក់')}</div></div>}
-        <div className="card"><h3>{L('Running low on stock', 'ស្តុកជិតអស់')}</h3>{low.length ? <div className="col small">{low.slice(0, 8).map((a, i) => <div key={i} className="row between"><span>{a.text.split(':')[0]}{!single && <span className="muted"> · {shopsName(a.store_id)}</span>}</span><b className="num">{a.text.split(':')[1]} {L('left', 'នៅសល់')}</b></div>)}</div> : <p className="muted">{L('Everything is well stocked. 👍', 'ស្តុកគ្រប់គ្រាន់។ 👍')}</p>}</div>
+        <div className="card"><h3>{L('Running low on stock', 'ស្តុកជិតអស់')}</h3>{low.length ? <div className="col small">{low.slice(0, 8).map((a, i) => <div key={i} className="row between"><span>{a.text.split(':')[0]}{!single && <span className="muted"> · {shopsName(a.store_id)}</span>}</span><b className="num">{a.text.split(':')[1]} {L('left', 'នៅសល់')}</b></div>)}</div> : <p className="muted">{L('Everything is well stocked.', 'ស្តុកគ្រប់គ្រាន់។')}</p>}</div>
       </div>
       {!seeCost && null}
     </>);
