@@ -92,16 +92,6 @@ function Mine({ onIn }) {
 }
 
 const mm = (n) => (n == null ? '' : hhmm(n));
-function Hours({ st, onSave }) {
-  const [a, setA] = useState(mm(st.start_min)); const [b, setB] = useState(mm(st.end_min)); const [o, setO] = useState(st.day_off == null ? '' : String(st.day_off));
-  const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-  return (<tr><td><b>{st.name}</b></td>
-    <td><input type="time" value={a} onChange={(e) => setA(e.target.value)} style={{ width: 150 }} /></td>
-    <td><input type="time" value={b} onChange={(e) => setB(e.target.value)} style={{ width: 150 }} /></td>
-    <td><Choice small value={o} onChange={(v) => setO(String(v))} label="Day off" options={[{ value: '', label: 'None' }, ...days.map((d, i) => ({ value: i, label: d.slice(0, 3) }))]} /></td>
-    <td><button className="btn" onClick={() => onSave({ start: a, end: b, day_off: o })}>Save</button></td></tr>);
-}
-
 function Team() {
   const { me } = useApp(); const [toast, show] = useToast();
   const [store, setStore] = useState(me.store_id); const [month, setMonth] = useState(todayISO().slice(0, 7));
@@ -122,10 +112,6 @@ function Team() {
       </div>
       {err && <div className="error">{err}</div>}
       {d && <>
-        {!all && me.role === 'owner' && <div className="card" style={{ marginBottom: 12, overflow: 'auto' }}><h3>Working hours</h3>
-          <p className="muted small" style={{ margin: '4px 0 8px' }}>Set each person’s own start and finishing time. They are late only after their own start time. Leave blank to use the shop time ({hhmm(d.work_start_minutes)}).</p>
-          <table><thead><tr><th>Name</th><th>Starts</th><th>Finishes</th><th>Day off</th><th></th></tr></thead>
-            <tbody>{staff.map((st) => <Hours key={st.id + String(st.start_min) + String(st.end_min) + String(st.day_off)} st={st} onSave={(v) => run(async () => { await api.post('/attendance/hours', { store_id: store, user_id: st.id, ...v }); show('Saved'); loadStaff(); })} />)}</tbody></table></div>}
         {!all && <div className="card" style={{ marginBottom: 12 }}><h3>Today</h3>
           <div className="col">{staff.map((st) => { const r = d.rows.find((x) => x.user_id === st.id && x.date === today); const pp = new Date(Date.now() + 7 * 3600000); const started = pp.getUTCHours() * 60 + pp.getUTCMinutes() > (st.start_min ?? d.work_start_minutes); const off = st.day_off != null && st.day_off === pp.getUTCDay();
             return (<div key={st.id} className="row between" style={{ borderTop: '1px solid var(--line)', paddingTop: 6 }}><span><b>{st.name}</b> <span className="small muted">{hhmm(st.start_min ?? d.work_start_minutes)}{st.end_min != null ? `–${hhmm(st.end_min)}` : ''}</span></span>

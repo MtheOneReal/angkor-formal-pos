@@ -252,11 +252,17 @@ function UserForm({ u, stores, leads = [], rolePerms = {}, onClose, onSaved }) {
   const { me } = useApp();
   const remove = async () => { if (!window.confirm(`Delete ${u.name} for good?`)) return; try { await api.post(`/admin/users/${u.id}/delete`); onSaved(); } catch (e) { setErr(e.message); } };
   const [f, setF] = useState(u); const [err, setErr] = useState(''); const isNew = !u.id;
+  // working hours (start, finish, day off) live here with the rest of the person's details
+  const hasHours = !isNew && u.role !== 'owner' && (u.store_ids || []).length > 0;
+  const [hrs, setHrs] = useState(null); const [hrsOn, setHrsOn] = useState(false);
+  useEffect(() => { if (!hasHours) return; api.get(`/attendance/staff?store_id=${u.store_ids[0]}`).then((rows) => { const r = rows.find((x) => x.id === u.id); const t = (n) => (n == null ? '' : `${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`); setHrs({ start: t(r?.start_min), end: t(r?.end_min), off: r?.day_off == null ? '' : String(r.day_off) }); }).catch(() => {}); }, []);
+  const setH = (k, v) => { setHrs((h) => ({ ...h, [k]: v })); setHrsOn(true); };
   const save = async () => {
     try {
       const body = { manager_id: f.manager_id || '', name: f.name, role: f.role, store_ids: f.store_ids, email: f.email || null, lang: f.lang, perms: ['owner', 'shareholder'].includes(f.role) ? {} : (f.perms || {}), salary_usd: f.salary_usd === '' || f.salary_usd == null ? 0 : Number(f.salary_usd), phones: (f.phones || []).map((x) => x.trim()).filter(Boolean) };
       if (f.password) body.password = f.password; if (f.pin) body.pin = f.pin; if (f.pin_length) body.pin_length = Number(f.pin_length);
       if (isNew) await api.post('/admin/users', body); else await api.put(`/admin/users/${u.id}`, { ...body, active: f.active });
+      if (hasHours && hrs && hrsOn) await api.post('/attendance/hours', { store_id: u.store_ids[0], user_id: u.id, start: hrs.start, end: hrs.end, day_off: hrs.off });
       onSaved();
     } catch (e) { setErr(e.message); }
   };
@@ -283,6 +289,16 @@ function UserForm({ u, stores, leads = [], rolePerms = {}, onClose, onSaved }) {
         </div>))}
       {(f.phones?.length || 1) < 5 && <button type="button" className="btn" onClick={() => setF({ ...f, phones: [...(f.phones?.length ? f.phones : ['']), ''] })}>+ Add another number</button>}
       <label>Monthly salary (USD)</label><MoneyInput value={f.salary_usd ?? ''} onChange={(e) => setF({ ...f, salary_usd: e.target.value })} style={{ width: 160 }} />
+      {hasHours && hrs && <div className="card" style={{ marginTop: 10 }}>
+        <b>Working hours</b>
+        <p className="muted small" style={{ margin: '4px 0 8px' }}>This person is late only after their own start time. Leave blank to use the shop's time.</p>
+        <div className="row" style={{ gap: 10 }}>
+          <div style={{ flex: 1 }}><label>Starts</label><input type="time" value={hrs.start} onChange={(e) => setH('start', e.target.value)} /></div>
+          <div style={{ flex: 1 }}><label>Finishes</label><input type="time" value={hrs.end} onChange={(e) => setH('end', e.target.value)} /></div>
+        </div>
+        <label>Day off</label>
+        <div className="row wrap" style={{ gap: 6 }}>{[['', 'None'], ['0', 'Sun'], ['1', 'Mon'], ['2', 'Tue'], ['3', 'Wed'], ['4', 'Thu'], ['5', 'Fri'], ['6', 'Sat']].map(([v, n]) => <button key={n} type="button" className={`chip ${hrs.off === v ? 'on' : ''}`} onClick={() => setH('off', v)}>{n}</button>)}</div>
+      </div>}
       {!isNew && f.role === 'cashier' && <><label>How many digits is this person’s PIN? (so it signs in by itself)</label><Choice value={f.pin_length || ''} onChange={(v) => setF({ ...f, pin_length: String(v) })} label="PIN digits" options={[{ value: '', label: 'Not set (shows OK)' }, { value: '4', label: '4 digits' }, { value: '5', label: '5 digits' }, { value: '6', label: '6 digits' }]} /></>}
       {!isNew && me.role === 'owner' && f.id !== me.id && f.role !== 'shareholder' && (me.is_super || f.role !== 'owner') && (
         <div className="card" style={{ marginTop: 10 }}>
