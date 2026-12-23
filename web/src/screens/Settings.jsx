@@ -160,7 +160,14 @@ function Structure({ users, stores, onOpen }) {
 
 function Users() {
   const { me } = useApp(); const [data, setData] = useState(null); const [stores, setStores] = useState([]); const [edit, setEdit] = useState(null);
-  const load = () => api.get('/admin/users').then(setData);
+  const [hours, setHours] = useState({});
+  const load = () => api.get('/admin/users').then((d) => {
+    setData(d);
+    const ids = [...new Set(d.users.filter((u) => u.role !== 'owner').flatMap((u) => u.store_ids || []))]; const m = {};
+    Promise.all(ids.map((id) => api.get(`/attendance/staff?store_id=${id}`).then((rows) => rows.forEach((r) => { m[r.id] = r; })).catch(() => {}))).then(() => setHours(m));
+  });
+  const hm = (n) => `${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`;
+  const hoursOf = (u) => { if (u.role === 'owner') return '—'; const r = hours[u.id]; if (!r) return '…'; const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']; const t = r.start_min != null && r.end_min != null ? `${hm(r.start_min)}–${hm(r.end_min)}` : r.start_min != null ? `from ${hm(r.start_min)}` : r.end_min != null ? `until ${hm(r.end_min)}` : 'Shop time'; return r.day_off != null ? `${t} · off ${days[r.day_off]}` : t; };
   useEffect(() => { load(); api.get('/public/stores').then(setStores); }, []);
   const [view, setView] = useState('list'); const [dragId, setDragId] = useState(null); const listRef = React.useRef(null); const orderRef = React.useRef([]);
   const startDrag = (e, id) => { e.preventDefault(); e.stopPropagation(); try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* ignore */ } orderRef.current = data.users.map((u) => u.id); setDragId(id); };
@@ -197,7 +204,7 @@ function Users() {
       <div className="row" style={{ gap: 8, marginTop: 12 }}><button className={`chip ${view === 'list' ? 'on' : ''}`} onClick={() => setView('list')}>List</button><button className={`chip ${view === 'tree' ? 'on' : ''}`} onClick={() => setView('tree')}>Team structure</button>{view === 'list' && <button className="chip" style={{ marginLeft: 'auto' }} onClick={byTeam}>Arrange by team</button>}</div>
       {view === 'tree' && <Structure users={data.users} stores={stores} onOpen={(u) => setEdit({ ...u, password: '', pin: '' })} />}
       {view === 'list' && <div className="card stafflist" style={{ marginTop: 12 }} ref={listRef}>
-        <div className="srow shead"><span>Name</span><span>Role</span><span>Shops</span><span>Phone</span><span className="r">Salary / month</span></div>
+        <div className="srow shead"><span>Name</span><span>Role</span><span>Shops</span><span>Hours</span><span>Phone</span><span className="r">Salary / month</span></div>
         {data.users.map((u) => {
           const shops = u.role === 'owner' || u.role === 'shareholder' ? 'All shops' : u.store_ids.map((id) => stores.find((s) => s.id === id)?.name).filter(Boolean).join(' · ');
           return (
@@ -205,6 +212,7 @@ function Users() {
               <span className="sname"><span className="sname-in"><span className="grip" title="Drag to move" onClick={(e) => e.stopPropagation()} onPointerDown={(e) => startDrag(e, u.id)} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={endDrag}><svg width="14" height="20" viewBox="0 0 14 20" fill="currentColor"><circle cx="4" cy="4" r="1.6"/><circle cx="10" cy="4" r="1.6"/><circle cx="4" cy="10" r="1.6"/><circle cx="10" cy="10" r="1.6"/><circle cx="4" cy="16" r="1.6"/><circle cx="10" cy="16" r="1.6"/></svg></span><Avatar name={u.name} photo={u.photo} hue={[...String(u.name || '?')].reduce((h, c) => (h * 31 + c.codePointAt(0)) % 360, 0)} size={34} /><span className="sname-txt"><b>{u.name}</b>{u.is_super && <span className="badge ok" style={{ marginLeft: 8 }}>👑 Super admin</span>}{u.demo && <span className="badge low" style={{ marginLeft: 8 }}>demo</span>}{!u.active && <span className="badge" style={{ marginLeft: 8 }}>inactive</span>}{u.email && <div className="small muted">{u.email}</div>}{teamPill(u)}</span></span></span>
               <span><span className="badge">{u.role}</span></span>
               <span className="sshops">{shops || '—'}</span>
+              <span className="shours">{hoursOf(u)}</span>
               <span className="sphone"><PhoneDrop phones={u.phones || (u.phone ? [u.phone] : [])} /></span>
               <span className="r snum">{u.salary_usd ? `$${u.salary_usd.toLocaleString()}` : <span className="muted">—</span>}</span>
             </div>);
