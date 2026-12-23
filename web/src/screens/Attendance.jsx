@@ -62,11 +62,12 @@ function Board() {
   );
 }
 
-function Mine() {
+function Mine({ onIn }) {
   const { me } = useApp(); const [m, setM] = useState(null); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false); const [scan, setScan] = useState(false); const [why, setWhy] = useState(null);
   const load = () => api.get(`/attendance/me${qs({ store_id: me.store_id })}`).then(setM).catch((e) => setErr(e.message));
   useEffect(() => { load(); }, [me.store_id]);
   const act = async (what, reason) => { setBusy(true); setErr(''); try { setM(await api.post(`/attendance/${what}`, { store_id: me.store_id, ...(reason ? { reason } : {}) })); setWhy(null); } catch (e) { setErr(e.message); } finally { setBusy(false); } };
+  useEffect(() => { if (m) onIn(!!m.record); }, [m]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!m) return null;
   const r = m.record;
   return (
@@ -166,6 +167,7 @@ function Team() {
 }
 
 export default function Attendance() {
-  const { me } = useApp(); const t = useT();
-  return (<div><h1>{t('attendance')}</h1><div style={{ marginTop: 12 }}><Mine />{me.perms.includes('attendance.manage') && <Team />}</div></div>);
+  const { me } = useApp(); const t = useT(); const [clockedIn, setClockedIn] = useState(false); const admin = !!me.is_super && !me.preview;
+  // Everyone except the admin (you) must clock in first: until then they see only the Clock in button.
+  return (<div><h1>{t('attendance')}</h1><div style={{ marginTop: 12 }}><Mine onIn={setClockedIn} />{me.perms.includes('attendance.manage') && (admin || clockedIn) && <Team />}</div></div>);
 }
