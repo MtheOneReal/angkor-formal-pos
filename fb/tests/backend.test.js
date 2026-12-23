@@ -290,14 +290,13 @@ test('expenses: list by date range (quick buttons) as well as by month', async (
 
 test('attendance and payroll: late clock-ins are counted and fees shown, but never taken from salary; payroll recorded as expense; net profit', async () => {
   const { api, cas, mgr } = await setup();
-  await api.post('/attendance/settings', { store_id: 1, lat: 11.5564, lng: 104.9282, radius: 150 });
   await api.put(`/admin/users/${cas.id}`, { salary_usd: 300 });
   await api.put(`/admin/users/${mgr.id}`, { salary_usd: 600 });
   const staff = await api.get('/public/stores/1/staff'); await api.post('/auth/logout');
   await api.post('/auth/pin-login', { store_id: 1, user_id: staff.find((x) => x.name === 'Cashier').id, pin: '123456' });
   const me0 = await api.get('/attendance/me?store_id=1'); assert.equal(me0.record, null);
-  const inn = await api.post('/attendance/clock-in', { store_id: 1, selfie: 'data:image/jpeg;base64,AAAA', lat: 11.5564, lng: 104.9282, acc: 10 }); assert.equal(inn.record.late, true); // test clock is 10:00 local, work starts 09:00
-  await fails(api.post('/attendance/clock-in', { store_id: 1, selfie: 'data:image/jpeg;base64,AAAA', lat: 11.5564, lng: 104.9282, acc: 10 }), 'ALREADY_IN');
+  const inn = await api.post('/attendance/clock-in', { store_id: 1, selfie: 'data:image/jpeg;base64,AAAA' }); assert.equal(inn.record.late, true); // test clock is 10:00 local, work starts 09:00
+  await fails(api.post('/attendance/clock-in', { store_id: 1, selfie: 'data:image/jpeg;base64,AAAA' }), 'ALREADY_IN');
   await api.post('/attendance/clock-out', { store_id: 1 });
   await fails(api.get('/attendance?store_id=1'), 'FORBIDDEN');
   await fails(api.get('/payroll'), 'FORBIDDEN');
@@ -305,7 +304,7 @@ test('attendance and payroll: late clock-ins are counted and fees shown, but nev
   await api.post('/auth/logout'); await api.post('/auth/login', { email: 'mgr@x.com', password: 'Mgr-pass-123' });
   const list = await api.get('/attendance?store_id=1&month=2026-10');
   assert.equal(list.rows.length, 1); assert.equal(list.summary[0].late_days, 1); assert.equal(list.summary[0].fee_cents, 500); assert.equal(list.total_fee_cents, 500);
-  await api.post('/attendance/clock-in', { store_id: 1, selfie: 'data:image/jpeg;base64,AAAA', lat: 11.5564, lng: 104.9282, acc: 10 });
+  await api.post('/attendance/clock-in', { store_id: 1, selfie: 'data:image/jpeg;base64,AAAA' });
   const mine = list.rows[0];
   await fails(api.post('/attendance/manual', { store_id: 1, user_id: mgr.id, date: '2026-10-20', in_time: '08:00' }), 'FORBIDDEN');
   await api.post('/attendance/manual', { store_id: 1, user_id: mine.user_id, date: '2026-10-20', in_time: '08:55', out_time: '18:00' });
@@ -694,22 +693,14 @@ test('report follow: deposit pickups and slow movers', async () => {
 
 test('attendance: a live selfie is always required to clock in', async () => {
   const { api } = await setup();
-  await api.post('/attendance/settings', { store_id: 1, lat: 11.5564, lng: 104.9282, radius: 150 });
   const staff = await api.get('/public/stores/1/staff'); await api.post('/auth/logout');
   await api.post('/auth/pin-login', { store_id: 1, user_id: staff.find((x) => x.name === 'Cashier').id, pin: '123456' });
   await fails(api.get('/attendance/code?store_id=1'), 'NOT_FOUND'); // the shop QR no longer exists
-  await fails(api.post('/attendance/clock-in', { store_id: 1, lat: 11.5564, lng: 104.9282, acc: 10 }), 'SELFIE_REQUIRED');
-  const ok = await api.post('/attendance/clock-in', { store_id: 1, selfie: 'data:image/jpeg;base64,AAAA', lat: 11.5564, lng: 104.9282, acc: 10 }); assert.ok(ok.record);
+  await fails(api.post('/attendance/clock-in', { store_id: 1 }), 'SELFIE_REQUIRED');
+  const ok = await api.post('/attendance/clock-in', { store_id: 1, selfie: 'data:image/jpeg;base64,AAAA' }); assert.ok(ok.record);
   await api.post('/auth/logout'); await api.post('/auth/login', { email: 'vibol@x.com', password: 'Strong-pass-1' });
   const l = await api.get('/attendance?store_id=all&month=2026-10'); assert.equal(l.rows.length, 1); assert.equal(l.rows[0].has_selfie, true);
   assert.equal((await api.get(`/attendance/${l.rows[0].id}/selfie`)).selfie, 'data:image/jpeg;base64,AAAA');
-});
-
-test('attendance: clock-in is blocked until the owner has set the shop location', async () => {
-  const { api } = await setup();
-  const staff = await api.get('/public/stores/1/staff'); await api.post('/auth/logout');
-  await api.post('/auth/pin-login', { store_id: 1, user_id: staff.find((x) => x.name === 'Cashier').id, pin: '123456' });
-  await fails(api.post('/attendance/clock-in', { store_id: 1, selfie: 'data:image/jpeg;base64,AAAA', lat: 11.5564, lng: 104.9282, acc: 10 }), 'NO_SHOP_LOCATION');
 });
 
 test('attendance location: phone-only shops need a selfie and to be at the shop', async () => {
@@ -729,7 +720,6 @@ test('attendance location: phone-only shops need a selfie and to be at the shop'
 
 test('attendance: each person has their own start/end time; late and left-early follow it', async () => {
   const { api, cas } = await setup();
-  await api.post('/attendance/settings', { store_id: 1, lat: 11.5564, lng: 104.9282, radius: 150 });
   const staff = await api.get('/attendance/staff?store_id=1'); const me = staff.find((x) => x.name === 'Cashier');
   assert.equal(me.start_min, null);
   await fails(api.post('/attendance/hours', { store_id: 1, user_id: me.id, start: '10:30', end: '09:00' }), 'BAD_INPUT');
@@ -738,7 +728,7 @@ test('attendance: each person has their own start/end time; late and left-early 
   const pub = await api.get('/public/stores/1/staff'); await api.post('/auth/logout');
   await api.post('/auth/pin-login', { store_id: 1, user_id: pub.find((x) => x.name === 'Cashier').id, pin: '123456' });
   const mine = await api.get('/attendance/me?store_id=1'); assert.equal(mine.my_start_minutes, 630); assert.equal(mine.my_end_minutes, 1170);
-  const inn = await api.post('/attendance/clock-in', { store_id: 1, selfie: 'data:image/jpeg;base64,AAAA', lat: 11.5564, lng: 104.9282, acc: 10 }); assert.equal(inn.record.late, false); // test clock is 10:00, this person starts 10:30
+  const inn = await api.post('/attendance/clock-in', { store_id: 1, selfie: 'data:image/jpeg;base64,AAAA' }); assert.equal(inn.record.late, false); // test clock is 10:00, this person starts 10:30
   const out = await api.post('/attendance/clock-out', { store_id: 1 }); assert.ok(out.record.left_early_minutes > 0);
   await fails(api.post('/attendance/hours', { store_id: 1, user_id: me.id, start: '08:00' }), 'FORBIDDEN');
   await api.post('/auth/logout'); await api.post('/auth/login', { email: 'vibol@x.com', password: 'Strong-pass-1' });

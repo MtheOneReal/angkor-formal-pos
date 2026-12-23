@@ -442,8 +442,7 @@ export function createExtras(B) {
     need('attendance.use'); const storeId = assertStore(b.store_id); const t = now(); const date = dateOf(t); const id = attId(storeId, S().uid, date);
     if (await read('attendance', id)) throw bad('ALREADY_IN', 'You have already clocked in today.');
     const chk = await checksOf(storeId); let selfie = null; let distM = null; const sch = await schedOf(S().uid);
-    if (!chk.geo) throw bad('NO_SHOP_LOCATION', 'The owner has not set this shop’s location yet, so you cannot clock in. Please tell the owner.');
-    {
+    if (chk.geo) {
       const la = Number(b.lat); const lo = Number(b.lng); const acc = Math.min(Math.max(Number(b.acc) || 0, 0), 50);
       if (!Number.isFinite(la) || !Number.isFinite(lo) || b.lat == null) throw bad('NO_LOCATION', 'Allow your phone to share its location, then try again.');
       distM = Math.round(meters(chk.geo.lat, chk.geo.lng, la, lo));
