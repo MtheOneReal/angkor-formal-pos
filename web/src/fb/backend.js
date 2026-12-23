@@ -184,17 +184,19 @@ export function createBackend(deps) {
   // ---------- owner "View as" preview ----------
   // Lets the real owner see the app exactly as another role sees it. Only the permissions change, and every save is blocked
   // while previewing (see routes.js), so nothing can be recorded by accident.
-  let ORIG = null;
-  const previewRole = () => (ORIG && S ? S.user.role : null);
+  let ORIG = null; let PREV = null;
+  const previewRole = () => (ORIG && S ? PREV : null);
   function setPreview(role) {
     if (!S) throw new ApiErr(401, 'LOGIN_REQUIRED', 'Please sign in.');
     const real = ORIG ? ORIG.user : S.user;
     if (real.role !== 'owner') throw forbidden('Only the owner can preview other roles.');
-    if (!role || role === 'owner') { if (ORIG) { S.user = ORIG.user; S.perms = ORIG.perms; ORIG = null; } }
+    if (!role || role === 'owner') { if (ORIG) { S.user = ORIG.user; S.perms = ORIG.perms; S.isSuper = ORIG.isSuper; ORIG = null; PREV = null; } }
     else {
-      if (!['manager', 'cashier', 'shareholder'].includes(role)) throw bad('BAD_ROLE', 'Unknown role.');
-      if (!ORIG) ORIG = { user: S.user, perms: S.perms };
-      S.user = { ...ORIG.user, role, perms: {} }; S.perms = permsFor(S.user);
+      if (!['manager', 'cashier', 'shareholder', 'partner'].includes(role)) throw bad('BAD_ROLE', 'Unknown role.');
+      if (!ORIG) ORIG = { user: S.user, perms: S.perms, isSuper: S.isSuper };
+      // 'partner' = an ordinary owner (like Bunhong): every owner permission, but not the super admin
+      PREV = role; S.isSuper = false;
+      S.user = { ...ORIG.user, role: role === 'partner' ? 'owner' : role, perms: {} }; S.perms = permsFor(S.user);
     }
     C.stores = null; C.catalog = null; C.costs = null; C.stock.clear(); C.stockAll = null;
     return { ok: true, preview: previewRole() };

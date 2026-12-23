@@ -175,7 +175,8 @@ function LockScreen({ onUnlock, onLogout }) {
 
 // Owner only: look at the app exactly as another role sees it (nothing can be saved while looking).
 const VIEW_ROLES = [
-  ['owner', 'Owner', 'dashboard', 198, 'Your normal view. Sees and changes everything.'],
+  ['owner', 'Admin', 'dashboard', 198, 'Your own view as the super admin. Sees and changes everything.'],
+  ['partner', 'Owner', 'dashboard', 220, 'An ordinary owner like Bunhong: all shops, but not the super admin.'],
   ['manager', 'Manager', 'checklist', 140, 'Runs the shop: sells, stock, income, expenses, attendance, approvals.'],
   ['cashier', 'Cashier', 'register', 67, 'At the till: sells, income, tasks, customers, clock-in. No costs or reports.'],
   ['shareholder', 'Shareholder', 'capital', 292, 'Capital and reports only.'],
@@ -305,7 +306,7 @@ export default function App() {
         <BgSync dark={effTheme === 'dark'} />
         {me.demo && <div className="banner">{t('demo_banner')}</div>}
         {me.preview && <div className="banner" style={{ display: 'flex', gap: 10, alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap' }}>
-          <b>Viewing as {me.preview}</b><span>· look only, nothing is saved</span>
+          <b>Viewing as {me.preview === 'partner' ? 'owner' : me.preview}</b><span>· look only, nothing is saved</span>
           <Choice small value={me.preview} onChange={viewAs} label="View as" options={VIEW_ROLES.filter(([k]) => k !== 'owner').map(([k, n]) => ({ value: k, label: n }))} />
           <button className="chip on" onClick={() => viewAs('owner')}>Exit preview</button>
         </div>}
