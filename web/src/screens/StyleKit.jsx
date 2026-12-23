@@ -98,6 +98,7 @@ export function Donut({ title, slices, centerTop, centerBig, centerSub }) {
 // "Who paid" ring: thick rounded slices, a name + amount bubble on each, the total in the middle.
 // slices: { name, shop, cents }
 export function PotRing({ title, slices, centerTop, centerSub, usd, weights }) {
+  const [mode, setMode] = React.useState('pie');
   const rows = slices.filter((x) => x.cents > 0 || (weights && x.w > 0));
   const w = (x) => (x.cents > 0 ? x.cents : (x.w || 0)); const sum = rows.reduce((a, x) => a + w(x), 0);
   const total = slices.reduce((a, x) => a + x.cents, 0);
@@ -105,8 +106,15 @@ export function PotRing({ title, slices, centerTop, centerSub, usd, weights }) {
   const parts = rows.map((x) => { const f = sum ? w(x) / sum : 0; const start = acc; acc += f; const mid = (start + f / 2) * 2 * Math.PI - Math.PI / 2; return { ...x, f, start, px: 50 + (r / 200) * 100 * Math.cos(mid), py: 50 + (r / 200) * 100 * Math.sin(mid), col: `hsl(${hueOf(x.name)} 70% 58%)` }; });
   return (
     <div className="lb-donutcard">
-      <h3 className="lb-h">{title}</h3>
-      <div className="lb-pot">
+      <div className="lb-pothead"><h3 className="lb-h">{title}</h3>
+        <div className="lb-switch" role="group" aria-label="Chart type">
+          <button type="button" className={mode === 'pie' ? 'on' : ''} aria-label="Ring chart" title="Ring chart" onClick={() => setMode('pie')}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3v9h9" /><path d="M20.5 15A9 9 0 1 1 9 3.5" /></svg></button>
+          <button type="button" className={mode === 'bar' ? 'on' : ''} aria-label="Bar chart" title="Bar chart" onClick={() => setMode('bar')}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 20v-7M12 20V5M18 20v-11" /></svg></button>
+        </div></div>
+      {mode === 'bar' ? <div className="lb-potbars">
+        <div className="lb-bartotal"><span>{centerTop}</span><b>{usd(total)}</b>{centerSub && <em>{centerSub}</em>}</div>
+        {parts.map((x) => <div key={x.name} className="lb-barrow"><div className="lb-barhead"><span><b>{x.name}</b>{x.shop && <small>{x.shop}</small>}</span><strong>{usd(x.cents)}</strong></div><div className="lb-bartrack"><i style={{ width: `${Math.max((w(x) / Math.max(...rows.map(w), 1)) * 100, 4)}%`, background: x.col }} /></div></div>)}
+      </div> : <><div className="lb-pot">
         <svg viewBox="0 0 200 200" aria-hidden="true">
           <circle cx="100" cy="100" r={r} fill="none" stroke="var(--surface2)" strokeWidth="20" strokeDasharray="2 7" />
           {parts.map((x) => <circle key={x.name} cx="100" cy="100" r={r} fill="none" stroke={x.col} strokeWidth="20" strokeLinecap="round" strokeDasharray={`${Math.max(x.f * c - gap, 2)} ${c}`} strokeDashoffset={-x.start * c} transform="rotate(-90 100 100)" />)}
@@ -114,7 +122,7 @@ export function PotRing({ title, slices, centerTop, centerSub, usd, weights }) {
         {parts.filter((x) => x.f >= 0.08).map((x) => <span key={x.name} className="lb-bub" style={{ left: `${x.px}%`, top: `${x.py}%` }}><b>{x.name.split(' ')[0]}</b>{usd(x.cents)}</span>)}
         <div className="lb-dcenter"><span>{centerTop}</span><b>{usd(total)}</b>{centerSub && <em>{centerSub}</em>}</div>
       </div>
-      <div className="lb-potlist">{parts.map((x) => <div key={x.name} className="lb-potrow"><i style={{ background: x.col }} /><span><b>{x.name}</b>{x.shop && <small>{x.shop}</small>}</span><strong>{usd(x.cents)}</strong></div>)}</div>
+      <div className="lb-potlist">{parts.map((x) => <div key={x.name} className="lb-potrow"><i style={{ background: x.col }} /><span><b>{x.name}</b>{x.shop && <small>{x.shop}</small>}</span><strong>{usd(x.cents)}</strong></div>)}</div></>}
     </div>
   );
 }

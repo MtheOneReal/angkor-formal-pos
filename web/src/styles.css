@@ -747,3 +747,12 @@ button.lb-row { cursor:pointer; } button.lb-row:hover, .lb-row.on { border-color
 .lb-bub { position:absolute; transform:translate(-50%,-50%); background:var(--surface); border-radius:14px; padding:4px 10px; font-size:12px; line-height:1.25; text-align:center; box-shadow:0 4px 14px rgba(0,0,0,.18); color:var(--muted); white-space:nowrap; } .lb-bub b { display:block; color:var(--text); font-size:13px; }
 .lb-potlist { margin-top:14px; display:flex; flex-direction:column; gap:8px; }
 .lb-potrow { display:flex; align-items:center; gap:10px; } .lb-potrow i { width:12px; height:12px; border-radius:50%; flex:none; } .lb-potrow span { flex:1; min-width:0; } .lb-potrow small { display:block; color:var(--muted); font-size:12px; } .lb-potrow strong { font-variant-numeric:tabular-nums; }
+
+.lb-pothead { display:flex; align-items:center; justify-content:space-between; } .lb-pothead .lb-h { margin:0; }
+.lb-switch { display:flex; gap:4px; padding:4px; background:var(--surface2); border-radius:999px; }
+.lb-switch button { width:36px; height:36px; border-radius:50%; border:2px solid transparent; background:transparent; color:var(--muted); display:grid; place-items:center; cursor:pointer; padding:0; }
+.lb-switch button.on { background:var(--surface); color:var(--text); border-color:var(--line); box-shadow:0 2px 8px rgba(0,0,0,.12); }
+.lb-potbars { margin-top:10px; display:flex; flex-direction:column; gap:14px; }
+.lb-bartotal { display:flex; align-items:baseline; gap:8px; flex-wrap:wrap; } .lb-bartotal span { color:var(--muted); font-size:13px; } .lb-bartotal b { font-size:26px; } .lb-bartotal em { font-style:normal; font-size:12px; color:var(--muted); }
+.lb-barhead { display:flex; justify-content:space-between; align-items:flex-end; gap:10px; margin-bottom:6px; } .lb-barhead small { display:block; color:var(--muted); font-size:12px; } .lb-barhead strong { font-variant-numeric:tabular-nums; }
+.lb-bartrack { height:12px; background:var(--surface2); border-radius:999px; overflow:hidden; } .lb-bartrack i { display:block; height:100%; border-radius:999px; }
