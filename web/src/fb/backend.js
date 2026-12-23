@@ -192,7 +192,7 @@ export function createBackend(deps) {
     if (real.role !== 'owner') throw forbidden('Only the owner can preview other roles.');
     if (!role || role === 'owner') { if (ORIG) { S.user = ORIG.user; S.perms = ORIG.perms; S.isSuper = ORIG.isSuper; ORIG = null; PREV = null; } }
     else {
-      if (!['manager', 'cashier', 'shareholder', 'partner'].includes(role)) throw bad('BAD_ROLE', 'Unknown role.');
+      if (!['manager', 'cashier', 'partner'].includes(role)) throw bad('BAD_ROLE', 'Unknown role.');
       if (!ORIG) ORIG = { user: S.user, perms: S.perms, isSuper: S.isSuper };
       // 'partner' = an ordinary owner (like Bunhong): every owner permission, but not the super admin
       PREV = role; S.isSuper = false;

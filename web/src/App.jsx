@@ -179,7 +179,6 @@ const VIEW_ROLES = [
   ['partner', 'Owner', 'dashboard', 220, 'An ordinary owner like Bunhong: all shops, but not the super admin.'],
   ['manager', 'Manager', 'checklist', 140, 'Runs the shop: sells, stock, income, expenses, attendance, approvals.'],
   ['cashier', 'Cashier', 'register', 67, 'At the till: sells, income, tasks, customers, clock-in. No costs or reports.'],
-  ['shareholder', 'Shareholder', 'capital', 292, 'Capital and reports only.'],
 ];
 function ViewAsModal({ current, onPick, onClose }) {
   return (
