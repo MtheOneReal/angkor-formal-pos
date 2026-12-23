@@ -47,7 +47,7 @@ function Board() {
     <div style={{ marginTop: 14 }}>
       <div className="row" style={{ gap: 6, marginBottom: 10, flexWrap: 'wrap' }}>{tabs.map(([k, en, kmt]) => <button key={k} className={`btn${tab === k ? ' primary' : ''}`} style={{ padding: '8px 12px' }} onClick={() => setTab(k)}>{L(en, kmt)}</button>)}</div>
       {tab !== 'today' && <Ranks period={tab} L={L} />}
-      {tab === 'today' && b.shops.map((sh) => (
+      {tab === 'today' && <div className="att-shops">{b.shops.map((sh) => (
         <div className="card" key={sh.id} style={{ marginBottom: 10 }}>
           <h3 style={{ marginBottom: 6 }}>{sh.name}</h3>
           {sh.people.map((p) => (
@@ -57,7 +57,7 @@ function Board() {
             </div>
           ))}
         </div>
-      ))}
+      ))}</div>}
     </div>
   );
 }
@@ -72,11 +72,11 @@ function Mine({ onIn }) {
   const r = m.record;
   return (
     <>
-      <div className="card">
-        {!r && <button className="btn primary big" style={{ width: '100%' }} disabled={busy} onClick={() => setScan(true)}><BI k="camera" h={150} /> Clock in</button>}
+      <div className="card att-clock">
+        {!r && <button className="btn primary big att-btn" disabled={busy} onClick={() => setScan(true)}><BI k="camera" h={150} /> Clock in</button>}
         {r && <>
-          <p>Arrived at <b>{clock(r.in_ts)}</b> {r.late_minutes > 0 && <span className={`badge ${r.excused ? 'ok' : 'out'}`}>{r.excused ? 'late (excused)' : `late ${r.late_minutes} min`}</span>}</p>
-          {r.out_ts ? <p>Left at <b>{clock(r.out_ts)}</b> {r.auto_out && <span className="muted small">(automatic)</span>} {r.left_early_minutes > 0 && <span className="badge low">left {r.left_early_minutes} min early</span>}</p> : <button className="btn primary big" style={{ width: '100%' }} disabled={busy} onClick={() => { const nowMin = (() => { const x = new Date().toLocaleTimeString('en-GB', { timeZone: 'Asia/Phnom_Penh', hour: '2-digit', minute: '2-digit' }).split(':'); return Number(x[0]) * 60 + Number(x[1]); })(); if (m.my_end_minutes != null && nowMin < m.my_end_minutes) setWhy(''); else act('clock-out'); }}>Clock out</button>}
+          <div className="att-info"><p>Arrived at <b>{clock(r.in_ts)}</b> {r.late_minutes > 0 && <span className={`badge ${r.excused ? 'ok' : 'out'}`}>{r.excused ? 'late (excused)' : `late ${r.late_minutes} min`}</span>}</p>{r.out_ts && <p>Left at <b>{clock(r.out_ts)}</b> {r.auto_out && <span className="muted small">(automatic)</span>} {r.left_early_minutes > 0 && <span className="badge low">left {r.left_early_minutes} min early</span>}</p>}</div>
+          {!r.out_ts && <button className="btn primary big att-btn" disabled={busy} onClick={() => { const nowMin = (() => { const x = new Date().toLocaleTimeString('en-GB', { timeZone: 'Asia/Phnom_Penh', hour: '2-digit', minute: '2-digit' }).split(':'); return Number(x[0]) * 60 + Number(x[1]); })(); if (m.my_end_minutes != null && nowMin < m.my_end_minutes) setWhy(''); else act('clock-out'); }}>Clock out</button>}
         </>}
         {why !== null && <div style={{ marginTop: 10 }}>
           <p className="small" style={{ margin: '0 0 6px' }}><b>Leaving before {hhmm(m.my_end_minutes)}.</b> Why are you leaving early?</p>
@@ -156,6 +156,5 @@ export default function Attendance() {
   const { me } = useApp(); const t = useT(); const [clockedIn, setClockedIn] = useState(false); const admin = !!me.is_super && !me.preview;
   // Everyone except the admin (you) must clock in first: until then they see only the Clock in button.
   const team = me.perms.includes('attendance.manage') && (admin || clockedIn);
-  // Wide screens: my clock-in and today's shop overview stay in a narrow left column, the team tools use the rest.
-  return (<div><h1>{t('attendance')}</h1><div className={`att ${team ? 'two' : ''}`} style={{ marginTop: 12 }}><div className="att-side"><Mine onIn={setClockedIn} /></div>{team && <div className="att-main"><Team /></div>}</div></div>);
+  return (<div><h1>{t('attendance')}</h1><div className="att" style={{ marginTop: 12 }}><Mine onIn={setClockedIn} />{team && <Team />}</div></div>);
 }
