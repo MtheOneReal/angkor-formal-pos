@@ -759,4 +759,4 @@ button.lb-row { cursor:pointer; } button.lb-row:hover, .lb-row.on { border-color
 
 /* Attendance: two columns on wide screens, never stretched across the whole monitor */
 .att { max-width:1360px; } .att-side, .att-main { min-width:0; }
-@media (min-width:1050px) { .att.two { display:grid; grid-template-columns:400px minmax(0,1fr); gap:22px; align-items:start; } .att:not(.two) { max-width:460px; } }
+@media (min-width:1050px) { .att.two { display:grid; grid-template-columns:440px minmax(0,1fr); gap:22px; align-items:start; } .att:not(.two) { max-width:460px; } }

@@ -45,7 +45,7 @@ function Board() {
   const tabs = [['today', 'Today', 'ថ្ងៃនេះ'], ['week', 'This week', 'សប្តាហ៍នេះ'], ['month', 'This month', 'ខែនេះ'], ['year', 'This year', 'ឆ្នាំនេះ']];
   return (
     <div style={{ marginTop: 14 }}>
-      <div className="row" style={{ gap: 6, marginBottom: 10, flexWrap: 'wrap' }}>{tabs.map(([k, en, kmt]) => <button key={k} className={`btn${tab === k ? ' primary' : ''}`} onClick={() => setTab(k)}>{L(en, kmt)}</button>)}</div>
+      <div className="row" style={{ gap: 6, marginBottom: 10, flexWrap: 'wrap' }}>{tabs.map(([k, en, kmt]) => <button key={k} className={`btn${tab === k ? ' primary' : ''}`} style={{ padding: '8px 12px' }} onClick={() => setTab(k)}>{L(en, kmt)}</button>)}</div>
       {tab !== 'today' && <Ranks period={tab} L={L} />}
       {tab === 'today' && b.shops.map((sh) => (
         <div className="card" key={sh.id} style={{ marginBottom: 10 }}>
