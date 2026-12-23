@@ -291,7 +291,7 @@ export default function App() {
   const effTheme = theme === 'dark' ? 'dark' : theme === 'light' ? 'ivory' : (me.role === 'cashier' ? 'ivory' : 'dark');
   const go = (k) => { location.hash = '/' + k; };
   const canView = me.real_role === 'owner';
-  const viewAs = async (role) => { setShowView(false); try { await api.post('/preview', { role }); await load(); location.hash = '/'; } catch (e) { alert(e.message); } };
+  const viewAs = async (role) => { setShowView(false); try { await api.post('/preview', { role }); await load(); } catch (e) { alert(e.message); } }; // stay on the same page; if the new role cannot open it, cur falls back to its first page
   const logout = async () => { await api.post('/auth/logout'); setMe(null); setLocked(false); };
   const setStore = async (id) => { await api.post('/me/store', { store_id: Number(id) }); await load(); };
   const prefs = async (p) => { await api.post('/me/prefs', p); if (p.lang) setLang(p.lang); if (p.theme) setTheme(p.theme); };
