@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import jsQR from 'jsqr';
 import qrcode from 'qrcode-generator';
 import { api, qs } from '../api.js';
-import { useApp, Modal } from '../ui.jsx';
+import { useApp, Modal, NavIcon } from '../ui.jsx';
 
 // Shop screen: a QR code that changes every 30 seconds. Staff scan it with their phone to clock in.
 export function ShopQR({ storeId, label }) {
@@ -88,7 +88,7 @@ export function ClockInFlow({ storeId, checks, onDone, onClose }) {
     <Modal title={step === 'scan' ? L('Step 1 of 2 — scan the shop QR', 'ជំហាន ១/២ — ស្កេន QR ហាង') : qrOn ? L('Step 2 of 2 — take a selfie', 'ជំហាន ២/២ — ថតរូបខ្លួនឯង') : L('Take a selfie to clock in', 'ថតរូបខ្លួនឯងដើម្បីចូលធ្វើការ')} onClose={() => { stop(); onClose(); }}>
       <div style={{ position: 'relative', background: '#000', borderRadius: 12, overflow: 'hidden', aspectRatio: '3 / 4', maxHeight: '60vh', margin: '0 auto', width: 'min(100%, 360px)' }}>
         <video ref={video} playsInline muted style={{ width: '100%', height: '100%', objectFit: 'cover', transform: facing === 'user' ? 'scaleX(-1)' : 'none' }} />
-        <button type="button" className="btn" aria-label="Switch camera" onClick={() => setFlip((f) => !f)} style={{ position: 'absolute', right: 10, bottom: 10, borderRadius: 99, padding: '8px 14px', background: 'rgba(0,0,0,.55)', color: '#fff', border: '1px solid rgba(255,255,255,.4)' }}>🔄 {L('Switch camera', 'ប្តូរកាមេរ៉ា')}</button>
+        <button type="button" className="xp-up" aria-label="Switch camera" title="Switch camera" onClick={() => setFlip((f) => !f)} style={{ position: 'absolute', right: 10, bottom: 10, padding: 6, background: 'var(--surface)', border: '1px solid var(--line)', boxShadow: '0 4px 14px rgba(0,0,0,.3)' }}><span className="ico" style={{ '--h': 200 }}><NavIcon k="flipcam" /></span></button>
       </div>
       {step === 'scan' && <p className="muted" style={{ textAlign: 'center' }}>{L('Point the camera at the QR on the shop screen.', 'ចង្អុលកាមេរ៉ាទៅ QR លើអេក្រង់ហាង។')}</p>}
       {step === 'selfie' && geoOn && <p className="small muted" style={{ textAlign: 'center', margin: '8px 0 0' }}>📍 {pos ? L('Location found', 'បានរកឃើញទីតាំង') : L('Finding your location…', 'កំពុងរកទីតាំង…')}</p>}

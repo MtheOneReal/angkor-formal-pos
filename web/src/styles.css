@@ -736,3 +736,6 @@ button.lb-row { cursor:pointer; } button.lb-row:hover, .lb-row.on { border-color
 .lb-lg { display:inline-flex; align-items:center; gap:6px; font-size:13px; } .lb-lg i { width:10px; height:10px; border-radius:50%; }
 .lb-split { display:grid; grid-template-columns:1fr 1fr; gap:22px; align-items:start; }
 @media (max-width:760px) { .lb-split { grid-template-columns:1fr; } .lb-big { font-size:58px; } .lb-bigav { width:70px; height:70px; font-size:25px; } .lb-hero { padding:16px; } }
+/* round gradient icon circle for pills used inside pop-ups (outside the .xp page area) */
+.xp-up .ico { flex:none; width:36px; height:36px; border-radius:50%; display:grid; place-items:center; color:hsl(var(--h, 210) 75% 22%); }
+.xp-up .ico svg { width:19px; height:19px; }
