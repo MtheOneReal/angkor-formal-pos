@@ -96,9 +96,9 @@ function Team() {
   const { me } = useApp(); const [toast, show] = useToast();
   const [store, setStore] = useState(me.store_id); const [month, setMonth] = useState(todayISO().slice(0, 7));
   const [d, setD] = useState(null); const [staff, setStaff] = useState([]); const [err, setErr] = useState('');
-  const [f, setF] = useState({ user_id: '', date: todayISO(), in_time: '09:00', out_time: '' }); const [photo, setPhoto] = useState(null); const [fee, setFee] = useState('');
+  const [f, setF] = useState({ user_id: '', date: todayISO(), in_time: '09:00', out_time: '' }); const [photo, setPhoto] = useState(null);
   const all = store === 'all'; const today = todayISO();
-  const load = () => api.get(`/attendance${qs({ store_id: store, month })}`).then((x) => { setD(x); setFee(String(x.late_fee_cents / 100)); }).catch((e) => setErr(e.message));
+  const load = () => api.get(`/attendance${qs({ store_id: store, month })}`).then((x) => { setD(x); }).catch((e) => setErr(e.message));
   const loadStaff = () => { if (store !== 'all') api.get(`/attendance/staff${qs({ store_id: store })}`).then((s) => { setStaff(s); setF((x) => ({ ...x, user_id: x.user_id || s[0]?.id || '' })); }).catch(() => {}); };
   useEffect(() => { load(); loadStaff(); }, [store, month]);
   const showPhoto = async (r) => { try { const x = await api.get(`/attendance/${r.id}/selfie`); setPhoto({ name: r.user_name, date: r.date, src: x.selfie }); } catch (e) { setErr(e.message); } };
@@ -108,7 +108,6 @@ function Team() {
       <div className="row wrap" style={{ margin: '12px 0' }}>
         <Choice value={store} onChange={(v) => setStore(v === 'all' ? 'all' : Number(v))} label="Shop" options={[...(me.perms.includes('dashboard.all_stores') ? [{ value: 'all', label: 'All shops' }] : []), ...me.stores.filter((s) => s.kind !== 'warehouse').map((s) => ({ value: s.id, label: s.name }))]} />
         <input type="month" value={month} onChange={(e) => setMonth(e.target.value)} style={{ width: 'auto' }} />
-        {me.perms.includes('payroll.view') && <><label className="small muted">Late fee per day ($)</label><input type="number" min="0" step="0.5" value={fee} onChange={(e) => setFee(e.target.value)} style={{ width: 80 }} /><button className="btn" onClick={() => run(async () => { await api.post('/payroll/settings', { late_deduction_usd: Number(fee) }); show('Saved'); })}>Save</button></>}
       </div>
       {err && <div className="error">{err}</div>}
       {d && <>
@@ -118,17 +117,9 @@ function Team() {
               <span className="row" style={{ gap: 8 }}>{(st.phones?.length || st.phone) && !r && <PhoneDrop phones={st.phones?.length ? st.phones : [st.phone]} callLabel="📞 Call" />}{r ? <><span>{clock(r.in_ts)}</span>{r.late_minutes > 0 ? <span className={`badge ${r.excused ? 'ok' : 'out'}`}>{r.excused ? 'late (excused)' : `late ${r.late_minutes} min`}</span> : <span className="badge ok">on time</span>}{r.dist_m != null && <span className="small muted">{r.dist_m} m</span>}{r.has_selfie && <button className="btn" onClick={() => showPhoto(r)}>📷</button>}</>
                 : off ? <span className="badge ok">Day off</span> : <span className={`badge ${started ? 'out' : 'low'}`}>{started ? 'Not in yet' : 'Not in yet (shift not started)'}</span>}</span></div>); })}
             {!staff.length && <p className="muted">No staff are set up for this shop yet.</p>}</div></div>}
-        {(() => { const late = d.summary.filter((x) => x.late_days > 0); const top = late[0]; const ld = late.reduce((a, x) => a + x.late_days, 0); const lm = late.reduce((a, x) => a + x.late_minutes, 0);
-          if (!top) return <div className="card" style={{ marginBottom: 12 }}><h3>Lateness this month</h3><p className="muted">Nobody was late this month. 👍</p></div>;
-          const dy = (n) => `${n} ${n === 1 ? 'day' : 'days'}`;
-          return (<div style={{ marginBottom: 12 }}>
-            <Hero tag="Late the most" big={top.late_days} unit={top.late_days === 1 ? 'day' : 'days'} name={top.user_name} sub={`${top.late_minutes} min late in total · ${month}`} hue={hueOf(top.user_name)} />
-            <Stats items={[{ icon: 'clock', hue: 265, label: 'Late days', value: ld }, { icon: 'hourglass', hue: 25, label: 'Late minutes', value: lm }, { icon: 'cash', hue: 150, label: 'Late fees', value: usd(d.total_fee_cents) }]} />
-            <p className="muted small" style={{ margin: '-6px 0 14px' }}>{usd(d.late_fee_cents)} per late day, excused days not counted.</p>
-            <div className="lb-split">
-              <Ranking title="Late ranking" rows={late.map((x) => ({ id: x.user_id, name: x.user_name, sub: `${x.fee_cents ? usd(x.fee_cents) : '$0.00'} fee`, right: `${dy(x.late_days)} · ${x.late_minutes} min`, value: x.late_days }))} />
-              <PotRing title="Who paid" usd={usd} slices={late.map((x) => ({ name: x.user_name, shop: x.shop, cents: x.fee_cents, w: x.late_days }))} weights centerTop="In the pot" centerSub={`${month} · ${ld} late ${ld === 1 ? 'day' : 'days'}`} />
-            </div></div>); })()}
+        {(() => { const late = d.summary.filter((x) => x.late_days > 0); const ld = late.reduce((a, x) => a + x.late_days, 0);
+          if (!late.length) return <div className="card" style={{ marginBottom: 12 }}><h3>Late ranking</h3><p className="muted">Nobody was late this month.</p></div>;
+          return <PotRing title="Late ranking" usd={usd} slices={late.map((x) => ({ name: x.user_name, shop: x.shop, cents: x.fee_cents, w: x.late_days }))} weights centerTop="In the pot" centerSub={`${month} · ${ld} late ${ld === 1 ? 'day' : 'days'}`} />; })()}
         <div className="card" style={{ overflow: 'auto' }}><h3>Summary — shop time {hhmm(d.work_start_minutes)}, each person’s own time if set (most late first)</h3>
           <table><thead><tr><th>Name</th><th className="right">Days present</th><th className="right">Late days</th><th className="right">Late minutes</th><th className="right">Late fee</th><th className="right">Left early</th></tr></thead>
             <tbody>{d.summary.map((s) => <tr key={s.user_id}><td>{s.user_name}</td><td className="right">{s.days}</td><td className="right">{s.late_days}</td><td className="right">{s.late_minutes || '—'}</td><td className="right num">{s.fee_cents ? usd(s.fee_cents) : '—'}</td><td className="right">{s.early_days ? `${s.early_days} d · ${s.early_minutes} min` : '—'}</td></tr>)}{!d.summary.length && <tr><td colSpan="6" className="muted">No records yet.</td></tr>}</tbody></table></div>

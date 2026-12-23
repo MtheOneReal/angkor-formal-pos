@@ -111,7 +111,7 @@ export function PotRing({ title, slices, centerTop, centerSub, usd, weights }) {
           <button type="button" className={mode === 'pie' ? 'on' : ''} aria-label="Ring chart" title="Ring chart" onClick={() => setMode('pie')}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3v9h9" /><path d="M20.5 15A9 9 0 1 1 9 3.5" /></svg></button>
           <button type="button" className={mode === 'bar' ? 'on' : ''} aria-label="Bar chart" title="Bar chart" onClick={() => setMode('bar')}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 20v-7M12 20V5M18 20v-11" /></svg></button>
         </div></div>
-      {mode === 'bar' ? <div className="lb-potbars">
+      <div className="lb-potwrap">{mode === 'bar' ? <div className="lb-potbars">
         <div className="lb-bartotal"><span>{centerTop}</span><b>{usd(total)}</b>{centerSub && <em>{centerSub}</em>}</div>
         {parts.map((x) => <div key={x.name} className="lb-barrow"><div className="lb-barhead"><span><b>{x.name}</b>{x.shop && <small>{x.shop}</small>}</span><strong>{usd(x.cents)}</strong></div><div className="lb-bartrack"><i style={{ width: `${Math.max((w(x) / Math.max(...rows.map(w), 1)) * 100, 4)}%`, background: x.col }} /></div></div>)}
       </div> : <><div className="lb-pot">
@@ -122,7 +122,7 @@ export function PotRing({ title, slices, centerTop, centerSub, usd, weights }) {
         {parts.filter((x) => x.f >= 0.08).map((x) => <span key={x.name} className="lb-bub" style={{ left: `${x.px}%`, top: `${x.py}%` }}><b>{x.name.split(' ')[0]}</b>{usd(x.cents)}</span>)}
         <div className="lb-dcenter"><span>{centerTop}</span><b>{usd(total)}</b>{centerSub && <em>{centerSub}</em>}</div>
       </div>
-      <div className="lb-potlist">{parts.map((x) => <div key={x.name} className="lb-potrow"><i style={{ background: x.col }} /><span><b>{x.name}</b>{x.shop && <small>{x.shop}</small>}</span><strong>{usd(x.cents)}</strong></div>)}</div></>}
+      <div className="lb-potlist">{parts.map((x) => <div key={x.name} className="lb-potrow"><i style={{ background: x.col }} /><span><b>{x.name}</b>{x.shop && <small>{x.shop}</small>}</span><strong>{usd(x.cents)}</strong></div>)}</div></>}</div>
     </div>
   );
 }

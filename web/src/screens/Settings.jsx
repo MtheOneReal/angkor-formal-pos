@@ -47,6 +47,18 @@ function AddStore({ onAdded, warehouse }) {
 }
 
 // Where the shop is, so staff can only take the clock-in selfie when they are there. Set by the owner only.
+export function LateFee({ storeId }) {
+  const [v, setV] = useState(null); const [msg, setMsg] = useState(''); const [err, setErr] = useState('');
+  useEffect(() => { api.get(`/attendance?store_id=${storeId}&month=${todayISO().slice(0, 7)}`).then((x) => setV(String(x.late_fee_cents / 100))).catch(() => setV('')); }, []);
+  const save = async () => { setErr(''); setMsg(''); try { await api.post('/payroll/settings', { late_deduction_usd: Number(v) }); setMsg('Saved'); } catch (e) { setErr(e.message); } };
+  if (v === null) return null;
+  return (<>
+    <label>Late fee per late day ($) — the same for every shop</label>
+    <div className="row" style={{ gap: 8, alignItems: 'center' }}><input type="number" min="0" step="0.5" value={v} onChange={(e) => { setV(e.target.value); setMsg(''); }} style={{ width: 120 }} /><button className="btn" onClick={save}>Save</button>{msg && <span className="small" style={{ color: 'var(--ok)' }}>{msg}</span>}</div>
+    {err && <div className="error">{err}</div>}
+  </>);
+}
+
 function ClockInPlace({ storeId, name }) {
   const [cs, setCs] = useState(null); const [rad, setRad] = useState('150'); const [pasted, setPasted] = useState(''); const [err, setErr] = useState(''); const [toast, show] = useToast();
   const load = () => api.get(`/attendance/settings?store_id=${storeId}`).then((x) => { setCs(x); setRad(String(x.geo?.radius || 150)); }).catch((e) => setErr(e.message));
@@ -120,6 +132,7 @@ function Stores() {
         <label>Auto-lock after (minutes, 0 = off)</label><input type="number" min="0" defaultValue={s.switches.autolock_minutes} key={`a${s.id}`} style={{ width: 120 }} onBlur={(e) => save({ switches: { autolock_minutes: Number(e.target.value) } })} />
         <label>Work starts at (staff arriving later are marked late)</label><input type="time" defaultValue={`${String(Math.floor((s.switches.work_start_minutes ?? 540) / 60)).padStart(2, '0')}:${String((s.switches.work_start_minutes ?? 540) % 60).padStart(2, '0')}`} key={`w${s.id}`} style={{ width: 140 }} onBlur={(e) => { const [h, m] = e.target.value.split(':').map(Number); if (!Number.isNaN(h)) save({ switches: { work_start_minutes: h * 60 + (m || 0) } }); }} />
         <label>Minutes allowed after start before it counts as late</label><input type="number" min="0" defaultValue={s.switches.late_grace_minutes ?? 0} key={`g${s.id}`} style={{ width: 120 }} onBlur={(e) => save({ switches: { late_grace_minutes: Number(e.target.value) } })} />
+        <LateFee storeId={s.id} />
         <label>Cashier discount limit (%) — placeholder, confirm with owners</label><input type="number" min="0" max="100" defaultValue={s.switches.cashier_discount_limit_percent} key={`d${s.id}`} style={{ width: 120 }} onBlur={(e) => save({ switches: { cashier_discount_limit_percent: Number(e.target.value) } })} />
         </>}
       </div>
