@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { api, qs } from '../api.js';
 import { useApp, useT, useToast, Modal, Choice, BI } from '../ui.jsx';
 import { todayISO, usd } from '../format.js';
-import { ShopQR, ClockInFlow } from './AttendanceScan.jsx';
+import { ClockInFlow } from './AttendanceScan.jsx';
 import PhoneDrop from './PhoneDrop.jsx';
 import { Hero, Stats, Ranking, Donut, hueOf } from './StyleKit.jsx';
 
@@ -106,11 +106,7 @@ function Team() {
   const [store, setStore] = useState(me.store_id); const [month, setMonth] = useState(todayISO().slice(0, 7));
   const [d, setD] = useState(null); const [staff, setStaff] = useState([]); const [err, setErr] = useState('');
   const [f, setF] = useState({ user_id: '', date: todayISO(), in_time: '09:00', out_time: '' }); const [photo, setPhoto] = useState(null); const [fee, setFee] = useState('');
-  const all = store === 'all'; const today = todayISO(); const [cs, setCs] = useState(null); const [rad, setRad] = useState('150');
-  const loadCs = () => { if (store === 'all' || me.role !== 'owner') return; api.get(`/attendance/settings${qs({ store_id: store })}`).then((x) => { setCs(x); setRad(String(x.geo?.radius || 150)); }).catch(() => {}); };
-  useEffect(loadCs, [store]); // eslint-disable-line react-hooks/exhaustive-deps
-  const saveCs = (body) => run(async () => { await api.post('/attendance/settings', { store_id: store, ...body }); loadCs(); show('Saved'); });
-  const here = () => { if (!navigator.geolocation) { setErr('This device cannot share its location.'); return; } navigator.geolocation.getCurrentPosition((p) => saveCs({ lat: p.coords.latitude, lng: p.coords.longitude, radius: Number(rad) }), () => setErr('Allow location for this site, then try again.'), { enableHighAccuracy: true, timeout: 20000 }); };
+  const all = store === 'all'; const today = todayISO();
   const load = () => api.get(`/attendance${qs({ store_id: store, month })}`).then((x) => { setD(x); setFee(String(x.late_fee_cents / 100)); }).catch((e) => setErr(e.message));
   const loadStaff = () => { if (store !== 'all') api.get(`/attendance/staff${qs({ store_id: store })}`).then((s) => { setStaff(s); setF((x) => ({ ...x, user_id: x.user_id || s[0]?.id || '' })); }).catch(() => {}); };
   useEffect(() => { load(); loadStaff(); }, [store, month]);
@@ -121,19 +117,10 @@ function Team() {
       <div className="row wrap" style={{ margin: '12px 0' }}>
         <Choice value={store} onChange={(v) => setStore(v === 'all' ? 'all' : Number(v))} label="Shop" options={[...(me.perms.includes('dashboard.all_stores') ? [{ value: 'all', label: 'All shops' }] : []), ...me.stores.filter((s) => s.kind !== 'warehouse').map((s) => ({ value: s.id, label: s.name }))]} />
         <input type="month" value={month} onChange={(e) => setMonth(e.target.value)} style={{ width: 'auto' }} />
-        {!all && <ShopQR storeId={store} />}
         {me.perms.includes('payroll.view') && <><label className="small muted">Late fee per day ($)</label><input type="number" min="0" step="0.5" value={fee} onChange={(e) => setFee(e.target.value)} style={{ width: 80 }} /><button className="btn" onClick={() => run(async () => { await api.post('/payroll/settings', { late_deduction_usd: Number(fee) }); show('Saved'); })}>Save</button></>}
       </div>
       {err && <div className="error">{err}</div>}
       {d && <>
-        {!all && me.role === 'owner' && cs && <div className="card" style={{ marginBottom: 12 }}><h3>Clock-in checks for this shop</h3>
-          <p className="muted small" style={{ margin: '4px 0 8px' }}>Staff always take a live selfie to clock in. These checks also confirm they are at the shop.</p>
-          <div className="row wrap" style={{ gap: 8 }}>
-            <button className="btn" onClick={here}><BI k="pin" h={350} /> {cs.geo ? 'Update shop location (use at the shop)' : 'Set shop location (use at the shop)'}</button>
-            <label className="small muted">Allowed distance (m)</label><input type="number" min="30" max="2000" value={rad} onChange={(e) => setRad(e.target.value)} style={{ width: 90 }} />
-            {cs.geo && <><button className="btn" onClick={() => saveCs({ radius: Number(rad) })}>Save distance</button><button className="btn" onClick={() => saveCs({ clear_location: true })}>Turn location check off</button></>}</div>
-          <p className="small" style={{ margin: '8px 0 0' }}>{cs.geo ? `✅ Staff must be within ${cs.geo.radius} m of the shop.` : 'Location check is off.'}</p>
-          <label className="row" style={{ gap: 8, marginTop: 8 }}><input type="checkbox" checked={cs.qr} onChange={(e) => saveCs({ qr: e.target.checked })} style={{ width: 'auto' }} /><span className="small">Also require the shop QR (needs a spare phone or screen left at the shop showing it)</span></label></div>}
         {!all && me.role === 'owner' && <div className="card" style={{ marginBottom: 12, overflow: 'auto' }}><h3>Working hours</h3>
           <p className="muted small" style={{ margin: '4px 0 8px' }}>Set each person’s own start and finishing time. They are late only after their own start time. Leave blank to use the shop time ({hhmm(d.work_start_minutes)}).</p>
           <table><thead><tr><th>Name</th><th>Starts</th><th>Finishes</th><th>Day off</th><th></th></tr></thead>

@@ -414,26 +414,8 @@ export function createExtras(B) {
   const schedOf = async (uid) => { const d = await read('staffDirectory', uid).catch(() => null); return { schedStart: Number.isInteger(d?.workStartMin) ? d.workStartMin : null, schedEnd: Number.isInteger(d?.workEndMin) ? d.workEndMin : null, dayOff: Number.isInteger(d?.dayOff) ? d.dayOff : null }; };
   const attView = (a, sw) => ({ id: a.id, store_id: a.storeId, user_id: a.userId, user_name: a.userName, date: a.date, in_ts: a.inTs, out_ts: a.outTs ?? null, manual: !!a.manual, excused: !!a.excused, has_selfie: !!a.selfie, dist_m: a.distM ?? null, sched_start: a.schedStart ?? null, sched_end: a.schedEnd ?? null, left_early_minutes: earlyInfo(a), auto_out: !!a.autoOut, leave_reason: a.leaveReason || '', ...lateInfo(a, sw) });
   const attId = (storeId, uid, date) => `${storeId}_${uid}_${date}`;
-  // Shop QR: a 6-digit code that changes every 30 seconds, made from a secret the owner's first visit creates.
-  const SLOT = 30000;
-  async function hmacCode(secret, storeId, slot) {
-    const enc = new TextEncoder(); const key = await crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
-    const sig = new Uint8Array(await crypto.subtle.sign('HMAC', key, enc.encode(`${storeId}:${slot}`)));
-    return String((((sig[0] << 24) | (sig[1] << 16) | (sig[2] << 8) | sig[3]) >>> 0) % 1000000).padStart(6, '0');
-  }
-  async function codeSecret(create) {
-    const d = await read('settings', 'attendanceCode'); if (d?.secret) return d.secret;
-    if (!create) return null;
-    if (S().user.role !== 'owner') throw bad('NO_CODE', 'The shop QR is not switched on yet. Ask the owner to open Attendance once.');
-    const secret = Array.from(crypto.getRandomValues(new Uint8Array(16)), (x) => x.toString(16).padStart(2, '0')).join('');
-    await setDoc(ref('settings', 'attendanceCode'), { secret, ts: now(), setBy: S().uid }).catch(wrap('Could not switch on the QR')); return secret;
-  }
-  async function attCode(q) {
-    need('attendance.use'); const storeId = assertStore(q.store_id || S().storeId); const secret = await codeSecret(true); const t = now(); const slot = Math.floor(t / SLOT);
-    const code = await hmacCode(secret, storeId, slot); return { store_id: storeId, code, payload: `AFQR:${storeId}:${code}`, seconds_left: Math.max(1, Math.ceil(((slot + 1) * SLOT - t) / 1000)) };
-  }
-  // Per-shop clock-in checks the owner can switch on: shop location (for phone-only shops) and/or the shop QR (needs a spare screen).
-  const checksOf = async (storeId) => { const c = (await read('settings', 'attendanceChecks'))?.stores?.[String(storeId)] || {}; return { geo: c.lat != null && c.lng != null ? { lat: c.lat, lng: c.lng, radius: c.radius || 150 } : null, qr: !!c.qr }; };
+  // Per-shop clock-in check the owner can switch on: shop location. A live selfie is always required.
+  const checksOf = async (storeId) => { const c = (await read('settings', 'attendanceChecks'))?.stores?.[String(storeId)] || {}; return { geo: c.lat != null && c.lng != null ? { lat: c.lat, lng: c.lng, radius: c.radius || 150 } : null }; };
   const meters = (a, b, c, d) => { const R = 6371000; const r = (x) => (x * Math.PI) / 180; const h = Math.sin(r(c - a) / 2) ** 2 + Math.cos(r(a)) * Math.cos(r(c)) * Math.sin(r(d - b) / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); };
   async function attSettings(q) { need('attendance.manage'); const storeId = assertStore(q.store_id || S().storeId); return { store_id: storeId, ...(await checksOf(storeId)) }; }
   async function attSettingsSave(b) {
@@ -443,9 +425,8 @@ export function createExtras(B) {
     if (b.clear_location) { delete next.lat; delete next.lng; }
     if (b.lat != null && b.lng != null) { const la = Number(b.lat); const lo = Number(b.lng); if (!(Math.abs(la) <= 90 && Math.abs(lo) <= 180)) throw bad('BAD_INPUT', 'That location is not valid.'); next.lat = la; next.lng = lo; }
     if (b.radius != null) { const r = Math.round(Number(b.radius)); if (!(r >= 30 && r <= 2000)) throw bad('BAD_INPUT', 'Choose a distance between 30 and 2000 metres.'); next.radius = r; }
-    if (b.qr != null) { next.qr = !!b.qr; if (next.qr) await codeSecret(true); }
     all[String(storeId)] = next; await setDoc(ref('settings', 'attendanceChecks'), { stores: all, ts: now(), setBy: S().uid }).catch(wrap('Could not save'));
-    await audit(storeId, 'attendance.checks', 'settings', 'attendanceChecks', { geo: next.lat != null, qr: !!next.qr, radius: next.radius || null }); return attSettings({ store_id: storeId });
+    await audit(storeId, 'attendance.checks', 'settings', 'attendanceChecks', { geo: next.lat != null, radius: next.radius || null }); return attSettings({ store_id: storeId });
   }
   async function attSelfie(id) {
     need('attendance.manage'); const a = await read('attendance', id); if (!a) throw notFound(); assertStore(a.storeId); if (!a.selfie) throw notFound('No photo for this record.'); return { selfie: a.selfie };
@@ -455,17 +436,12 @@ export function createExtras(B) {
     const a = await read('attendance', attId(storeId, S().uid, date)); const sw = await swOf(storeId);
     const mySched = await schedOf(S().uid);
     if (a && !(await read('attendancePresence', `${date}_${S().uid}`).catch(() => null))) { const li = lateInfo(a, sw); await setDoc(ref('attendancePresence', `${date}_${S().uid}`), { date, userId: S().uid, userName: a.userName || S().user.name, storeId, inTs: a.inTs, outTs: a.outTs ?? null, late: li.late, lateMin: li.late_minutes, earlyMin: Math.max(0, (a.schedStart ?? sw?.work_start_minutes ?? 540) - localMinutes(a.inTs)), feeCents: li.late ? await deductionCents().catch(() => 0) : 0, leftEarlyMin: earlyInfo(a) }).catch(() => {}); }
-    return { date, my_start_minutes: mySched.schedStart ?? sw.work_start_minutes, my_end_minutes: mySched.schedEnd, checks: await checksOf(storeId), scan_required: (await checksOf(storeId)).qr, record: a ? attView(a, sw) : null, work_start_minutes: sw.work_start_minutes, late_grace_minutes: sw.late_grace_minutes };
+    return { date, my_start_minutes: mySched.schedStart ?? sw.work_start_minutes, my_end_minutes: mySched.schedEnd, checks: await checksOf(storeId), record: a ? attView(a, sw) : null, work_start_minutes: sw.work_start_minutes, late_grace_minutes: sw.late_grace_minutes };
   }
   async function clockIn(b) {
     need('attendance.use'); const storeId = assertStore(b.store_id); const t = now(); const date = dateOf(t); const id = attId(storeId, S().uid, date);
     if (await read('attendance', id)) throw bad('ALREADY_IN', 'You have already clocked in today.');
     const chk = await checksOf(storeId); let selfie = null; let distM = null; const sch = await schedOf(S().uid);
-    if (chk.qr) {
-      const secret = await codeSecret(false); const slot = Math.floor(t / SLOT); let okCode = false; const got = String(b.code || '');
-      if (secret) for (let k = 0; k < 4 && !okCode; k++) okCode = got === await hmacCode(secret, storeId, slot - k);
-      if (!okCode) throw bad('BAD_CODE', 'The QR code is old or wrong. Scan the shop screen again.');
-    }
     if (chk.geo) {
       const la = Number(b.lat); const lo = Number(b.lng); const acc = Math.min(Math.max(Number(b.acc) || 0, 0), 50);
       if (!Number.isFinite(la) || !Number.isFinite(lo) || b.lat == null) throw bad('NO_LOCATION', 'Allow your phone to share its location, then try again.');
@@ -744,7 +720,6 @@ export function createExtras(B) {
     if (method === 'POST' && (m = path.match(/^\/expenses\/([^/]+)\/edit$/))) return expenseUpdate(m[1], b);
     if (method === 'POST' && (m = path.match(/^\/expenses\/([^/]+)\/delete$/))) return expenseDelete(m[1]);
     if (method === 'GET' && path === '/attendance/me') return attMine(q);
-    if (method === 'GET' && path === '/attendance/code') return attCode(q);
     if (method === 'GET' && path === '/attendance/settings') return attSettings(q);
     if (method === 'POST' && path === '/attendance/settings') return attSettingsSave(b);
     if (method === 'GET' && (m = path.match(/^\/attendance\/([^/]+)\/selfie$/))) return attSelfie(m[1]);

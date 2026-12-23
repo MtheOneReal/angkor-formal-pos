@@ -46,6 +46,32 @@ function AddStore({ onAdded, warehouse }) {
   );
 }
 
+// Where the shop is, so staff can only take the clock-in selfie when they are there. Set by the owner only.
+function ClockInPlace({ storeId, name }) {
+  const [cs, setCs] = useState(null); const [rad, setRad] = useState('150'); const [pasted, setPasted] = useState(''); const [err, setErr] = useState(''); const [toast, show] = useToast();
+  const load = () => api.get(`/attendance/settings?store_id=${storeId}`).then((x) => { setCs(x); setRad(String(x.geo?.radius || 150)); }).catch((e) => setErr(e.message));
+  useEffect(() => { setCs(null); setErr(''); load(); }, [storeId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const parseSpot = (t) => { const x = String(t || ''); const m = x.match(/@(-?\d+\.\d+),\s*(-?\d+\.\d+)/) || x.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/) || x.match(/[?&](?:q|ll|query)=(-?\d+\.\d+)(?:,|%2C)\s*(-?\d+\.\d+)/) || x.match(/^\s*(-?\d+\.\d+)\s*[, ]\s*(-?\d+\.\d+)\s*$/); return m ? { lat: Number(m[1]), lng: Number(m[2]) } : null; };
+  const save = async (body) => { setErr(''); try { await api.post('/attendance/settings', { store_id: storeId, ...body }); await load(); show('Saved'); } catch (e) { setErr(e.message); } };
+  const here = () => { if (!navigator.geolocation) { setErr('This device cannot share its location.'); return; } navigator.geolocation.getCurrentPosition((p) => save({ lat: p.coords.latitude, lng: p.coords.longitude, radius: Number(rad) }), () => setErr('Allow location for this site, then try again.'), { enableHighAccuracy: true, timeout: 20000 }); };
+  if (!cs) return err ? <div className="error">{err}</div> : null;
+  return (
+    <div className="card" style={{ marginTop: 12 }}>
+      <h3>Clock-in place: {name}</h3>
+      <p className="muted small" style={{ margin: '4px 0 8px' }}>Staff take a live selfie to clock in. With a shop location set, they can only take it when they are at the shop. Only you can change this.</p>
+      <p className="small" style={{ margin: '0 0 8px' }}><b>{cs.geo ? `Staff must be within ${cs.geo.radius} m of the shop to take the selfie.` : 'No shop location yet: staff can clock in from anywhere.'}</b></p>
+      <div className="row wrap" style={{ gap: 8 }}>
+        <input value={pasted} onChange={(e) => setPasted(e.target.value)} placeholder="Paste the shop spot from Google Maps (link or 11.5564, 104.9282)" style={{ flex: '1 1 280px', minWidth: 220 }} />
+        <button className="btn" disabled={!pasted.trim()} onClick={() => { const sp = parseSpot(pasted); if (!sp) { setErr('I could not find the spot in that. In Google Maps, press and hold the shop, tap the numbers to copy them, then paste here. Short links (maps.app.goo.gl) do not work: open the link first and copy the long address.'); return; } setPasted(''); save({ lat: sp.lat, lng: sp.lng, radius: Number(rad) }); }}>Save spot</button></div>
+      <div className="row wrap" style={{ gap: 8, marginTop: 8 }}>
+        <button className="btn" onClick={here}><BI k="pin" h={350} /> {cs.geo ? 'Update from this phone (stand at the shop)' : 'Use this phone (stand at the shop)'}</button>
+        <label className="small muted">Allowed distance (m)</label><input type="number" min="30" max="2000" value={rad} onChange={(e) => setRad(e.target.value)} style={{ width: 90 }} />
+        {cs.geo && <><button className="btn" onClick={() => save({ radius: Number(rad) })}>Save distance</button><button className="btn" onClick={() => save({ clear_location: true })}>Turn location check off</button></>}</div>
+      {err && <div className="error" style={{ marginTop: 8 }}>{err}</div>}{toast}
+    </div>
+  );
+}
+
 function Stores() {
   const [data, setData] = useState(null); const [sid, setSid] = useState(null); const [toast, show] = useToast();
   const [brandList, setBrandList] = useState([]);
@@ -103,6 +129,7 @@ function Stores() {
             <input type="checkbox" checked={!!s.switches[k]} onChange={(e) => save({ switches: { [k]: e.target.checked } })} style={{ width: 22, height: 22, minHeight: 0 }} />
             <span><b>{l}</b>{h && <span className="muted small"> — {h}</span>}</span></label>))}
       </div>}
+      {!wh && <ClockInPlace storeId={s.id} name={s.name} />}
       <button className="btn" style={{ marginTop: 12, marginRight: 8, color: '#c0392b' }} onClick={async () => { if (!window.confirm(`Delete “${s.name}” for good? This only works if it has no records.`)) return; try { await api.post(`/admin/stores/${s.id}/delete`); show('Deleted'); setSid(null); load(); window.dispatchEvent(new Event('af-reload-me')); } catch (e) { window.alert(e.message); } }}>Delete this store (only if it has no records)</button>
       <div className="row wrap" style={{ gap: 8 }}><AddStore onAdded={() => { load(); window.dispatchEvent(new Event('af-reload-me')); }} /><AddStore warehouse onAdded={() => { load(); window.dispatchEvent(new Event('af-reload-me')); }} /></div>
       <p className="muted small" style={{ marginTop: 10 }}>Approval rules (no self-approval, second approver for large amounts) are always on.</p>{toast}
