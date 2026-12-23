@@ -182,7 +182,7 @@ const NAV_PATHS = {
   test: 'M9 3h6 M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3',
   store: 'M4 9l1-5h14l1 5 M4 9v11h16V9 M4 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 4 0',
   tag: 'M3 12V4h8l10 10-8 8z M7.5 8v.01',
-  flipcam: 'M4 8h3l2-3h6l2 3h3v11H4z M9.3 13.2a2.9 2.9 0 0 1 5-1.2 M14.8 9.9v2.3h-2.3 M14.7 14.8a2.9 2.9 0 0 1-5 1.2 M9.2 18.1v-2.3h2.3',
+  flipcam: 'M20 11a8 8 0 0 0-14-4.5L4 8.5 M4 4v4.5h4.5 M4 13a8 8 0 0 0 14 4.5l2-2 M20 20v-4.5h-4.5',
   history: 'M3 12a9 9 0 1 0 3-6.7 M3 4v5h5 M12 8v5l3 2',
 };
 export function NavIcon({ k, fallback }) {
