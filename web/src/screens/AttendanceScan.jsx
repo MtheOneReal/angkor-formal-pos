@@ -56,11 +56,14 @@ export function ClockInFlow({ storeId, checks, onDone, onClose }) {
   const start = async (facing) => {
     stop(); setErr('');
     try {
-      stream.current = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 960 } }, audio: false });
+      const ask = (fm) => navigator.mediaDevices.getUserMedia({ video: { facingMode: fm, width: { ideal: 960 } }, audio: false });
+      try { stream.current = await ask({ exact: facing }); } catch { stream.current = await ask({ ideal: facing }); } // some phones ignore "ideal", so ask for the exact camera first
       if (video.current) { video.current.srcObject = stream.current; await video.current.play(); }
     } catch { setErr(L('The camera is blocked. Allow the camera for this site in your phone settings, then try again.', 'កាមេរ៉ាត្រូវបានបិទ។ សូមអនុញ្ញាតកាមេរ៉ាសម្រាប់គេហទំព័រនេះក្នុងការកំណត់ទូរស័ព្ទ រួចព្យាយាមម្តងទៀត។')); }
   };
-  useEffect(() => { start(step === 'scan' ? 'environment' : 'user'); return stop; }, [step]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [flip, setFlip] = useState(false); const facing = (step === 'scan') !== flip ? 'environment' : 'user'; // flip = the person switched from the default camera
+  useEffect(() => { setFlip(false); }, [step]);
+  useEffect(() => { start(facing); return stop; }, [step, flip]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (step !== 'scan') return undefined;
     const cv = document.createElement('canvas'); const cx = cv.getContext('2d', { willReadFrequently: true }); let dead = false;
@@ -84,7 +87,8 @@ export function ClockInFlow({ storeId, checks, onDone, onClose }) {
   return (
     <Modal title={step === 'scan' ? L('Step 1 of 2 — scan the shop QR', 'ជំហាន ១/២ — ស្កេន QR ហាង') : qrOn ? L('Step 2 of 2 — take a selfie', 'ជំហាន ២/២ — ថតរូបខ្លួនឯង') : L('Take a selfie to clock in', 'ថតរូបខ្លួនឯងដើម្បីចូលធ្វើការ')} onClose={() => { stop(); onClose(); }}>
       <div style={{ position: 'relative', background: '#000', borderRadius: 12, overflow: 'hidden', aspectRatio: '3 / 4', maxHeight: '60vh', margin: '0 auto', width: 'min(100%, 360px)' }}>
-        <video ref={video} playsInline muted style={{ width: '100%', height: '100%', objectFit: 'cover', transform: step === 'selfie' ? 'scaleX(-1)' : 'none' }} />
+        <video ref={video} playsInline muted style={{ width: '100%', height: '100%', objectFit: 'cover', transform: facing === 'user' ? 'scaleX(-1)' : 'none' }} />
+        <button type="button" className="btn" aria-label="Switch camera" onClick={() => setFlip((f) => !f)} style={{ position: 'absolute', right: 10, bottom: 10, borderRadius: 99, padding: '8px 14px', background: 'rgba(0,0,0,.55)', color: '#fff', border: '1px solid rgba(255,255,255,.4)' }}>🔄 {L('Switch camera', 'ប្តូរកាមេរ៉ា')}</button>
       </div>
       {step === 'scan' && <p className="muted" style={{ textAlign: 'center' }}>{L('Point the camera at the QR on the shop screen.', 'ចង្អុលកាមេរ៉ាទៅ QR លើអេក្រង់ហាង។')}</p>}
       {step === 'selfie' && geoOn && <p className="small muted" style={{ textAlign: 'center', margin: '8px 0 0' }}>📍 {pos ? L('Location found', 'បានរកឃើញទីតាំង') : L('Finding your location…', 'កំពុងរកទីតាំង…')}</p>}
