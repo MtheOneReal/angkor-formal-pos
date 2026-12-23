@@ -94,3 +94,27 @@ export function Donut({ title, slices, centerTop, centerBig, centerSub }) {
     </div>
   );
 }
+
+// "Who paid" ring: thick rounded slices, a name + amount bubble on each, the total in the middle.
+// slices: { name, shop, cents }
+export function PotRing({ title, slices, centerTop, centerSub, usd, weights }) {
+  const rows = slices.filter((x) => x.cents > 0 || (weights && x.w > 0));
+  const w = (x) => (x.cents > 0 ? x.cents : (x.w || 0)); const sum = rows.reduce((a, x) => a + w(x), 0);
+  const total = slices.reduce((a, x) => a + x.cents, 0);
+  const r = 78; const c = 2 * Math.PI * r; const gap = rows.length > 1 ? 15 : 0; let acc = 0;
+  const parts = rows.map((x) => { const f = sum ? w(x) / sum : 0; const start = acc; acc += f; const mid = (start + f / 2) * 2 * Math.PI - Math.PI / 2; return { ...x, f, start, px: 50 + (r / 200) * 100 * Math.cos(mid), py: 50 + (r / 200) * 100 * Math.sin(mid), col: `hsl(${hueOf(x.name)} 70% 58%)` }; });
+  return (
+    <div className="lb-donutcard">
+      <h3 className="lb-h">{title}</h3>
+      <div className="lb-pot">
+        <svg viewBox="0 0 200 200" aria-hidden="true">
+          <circle cx="100" cy="100" r={r} fill="none" stroke="var(--surface2)" strokeWidth="20" strokeDasharray="2 7" />
+          {parts.map((x) => <circle key={x.name} cx="100" cy="100" r={r} fill="none" stroke={x.col} strokeWidth="20" strokeLinecap="round" strokeDasharray={`${Math.max(x.f * c - gap, 2)} ${c}`} strokeDashoffset={-x.start * c} transform="rotate(-90 100 100)" />)}
+        </svg>
+        {parts.filter((x) => x.f >= 0.08).map((x) => <span key={x.name} className="lb-bub" style={{ left: `${x.px}%`, top: `${x.py}%` }}><b>{x.name.split(' ')[0]}</b>{usd(x.cents)}</span>)}
+        <div className="lb-dcenter"><span>{centerTop}</span><b>{usd(total)}</b>{centerSub && <em>{centerSub}</em>}</div>
+      </div>
+      <div className="lb-potlist">{parts.map((x) => <div key={x.name} className="lb-potrow"><i style={{ background: x.col }} /><span><b>{x.name}</b>{x.shop && <small>{x.shop}</small>}</span><strong>{usd(x.cents)}</strong></div>)}</div>
+    </div>
+  );
+}

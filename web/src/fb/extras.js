@@ -504,7 +504,7 @@ export function createExtras(B) {
     for (const id of ids) { const w = await swOf(id); sw = sw || w; for (const r of await list('attendance', where('storeId', '==', id), where('month', '==', month))) rows.push({ ...attView(r, w), store_name: nm.get(id) || '' }); }
     rows.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : a.user_name.localeCompare(b.user_name)));
     const per = {};
-    for (const v of rows) { const p = per[v.user_id] || (per[v.user_id] = { user_id: v.user_id, user_name: v.user_name, days: 0, late_days: 0, late_minutes: 0, fee_cents: 0, early_days: 0, early_minutes: 0 }); p.days += 1; if (v.left_early_minutes > 0) { p.early_days += 1; p.early_minutes += v.left_early_minutes; } if (v.late) { p.late_days += 1; p.late_minutes += v.late_minutes; p.fee_cents += fee; } }
+    for (const v of rows) { const p = per[v.user_id] || (per[v.user_id] = { user_id: v.user_id, user_name: v.user_name, shop: v.store_name, days: 0, late_days: 0, late_minutes: 0, fee_cents: 0, early_days: 0, early_minutes: 0 }); p.days += 1; if (v.left_early_minutes > 0) { p.early_days += 1; p.early_minutes += v.left_early_minutes; } if (v.late) { p.late_days += 1; p.late_minutes += v.late_minutes; p.fee_cents += fee; } }
     const summary = Object.values(per).sort((a, b) => b.late_days - a.late_days || b.late_minutes - a.late_minutes || a.user_name.localeCompare(b.user_name));
     return { month, store_id: all ? 'all' : ids[0], work_start_minutes: sw?.work_start_minutes ?? 540, late_grace_minutes: sw?.late_grace_minutes ?? 0, late_fee_cents: fee, total_fee_cents: summary.reduce((n, x) => n + x.fee_cents, 0), summary, rows };
   }

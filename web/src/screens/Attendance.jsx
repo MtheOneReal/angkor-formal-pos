@@ -4,7 +4,7 @@ import { useApp, useT, useToast, Modal, Choice, BI } from '../ui.jsx';
 import { todayISO, usd } from '../format.js';
 import { ClockInFlow } from './AttendanceScan.jsx';
 import PhoneDrop from './PhoneDrop.jsx';
-import { Hero, Stats, Ranking, Donut, hueOf } from './StyleKit.jsx';
+import { Hero, Stats, Ranking, PotRing, hueOf } from './StyleKit.jsx';
 
 const hhmm = (mins) => `${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`;
 const clock = (ts) => (ts ? new Date(ts).toLocaleTimeString('en-GB', { timeZone: 'Asia/Phnom_Penh', hour: '2-digit', minute: '2-digit' }) : '—');
@@ -127,7 +127,7 @@ function Team() {
             <p className="muted small" style={{ margin: '-6px 0 14px' }}>{usd(d.late_fee_cents)} per late day, excused days not counted.</p>
             <div className="lb-split">
               <Ranking title="Late ranking" rows={late.map((x) => ({ id: x.user_id, name: x.user_name, sub: `${x.fee_cents ? usd(x.fee_cents) : '$0.00'} fee`, right: `${dy(x.late_days)} · ${x.late_minutes} min`, value: x.late_days }))} />
-              <Donut title="Late days by person" slices={late.map((x) => ({ name: x.user_name, value: x.late_days, label: String(x.late_days) }))} centerTop="Late days" centerBig={ld} centerSub={month} />
+              <PotRing title="Who paid" usd={usd} slices={late.map((x) => ({ name: x.user_name, shop: x.shop, cents: x.fee_cents, w: x.late_days }))} weights centerTop="In the pot" centerSub={`${month} · ${ld} late ${ld === 1 ? 'day' : 'days'}`} />
             </div></div>); })()}
         <div className="card" style={{ overflow: 'auto' }}><h3>Summary — shop time {hhmm(d.work_start_minutes)}, each person’s own time if set (most late first)</h3>
           <table><thead><tr><th>Name</th><th className="right">Days present</th><th className="right">Late days</th><th className="right">Late minutes</th><th className="right">Late fee</th><th className="right">Left early</th></tr></thead>
