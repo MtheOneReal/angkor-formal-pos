@@ -934,3 +934,13 @@ h1:has(> .ic), h3:has(> .ic) { display:flex; align-items:center; gap:8px; }
 .lv2-day span{width:36px;height:36px}
 .lv2-day.mid::before,.lv2-day.s::before,.lv2-day.e::before{height:36px}
 @media (max-width:480px){.lv2-wh .lv2-wc>span{font-size:9.5px;letter-spacing:-.3px}.lv2-wh .lv2-wc>span small{font-size:8px}}
+
+/* Attendance (v2): status hero card + tabs, same feel as Leave */
+.att-tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}.att-tabs::-webkit-scrollbar{display:none}.att-tabs .chip{flex:none;white-space:nowrap}
+.att-hero{padding:18px 22px;gap:14px 18px;align-items:center}
+.att-hero .att-ico{flex:none;display:grid}.att-hero .att-ico .ico{margin-right:0;top:0}
+.att-hero .att-info{display:grid;gap:3px;flex:1 1 200px;min-width:0}.att-hero .att-info p{margin:0}
+.att-hero .att-t{font-size:20px;line-height:1.2}.att-hero.work .att-t{color:var(--ok)}
+.att-hero>p,.att-hero>.error,.att-hero>div:not(.att-info){flex:1 1 100%;margin:0}
+.att-hero .att-btn{border-radius:999px;font-weight:600}
+@media (max-width:699px){.att-hero{padding:16px}.att-hero .att-ico .ico{width:44px!important;height:44px!important}}

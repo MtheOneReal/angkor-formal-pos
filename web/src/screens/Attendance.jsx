@@ -53,19 +53,16 @@ function MonthPanel({ L }) {
 
 function Board() {
   const me0 = useApp().me; const [leaveErr, setLeaveErr] = useState('');
-  const [b, setB] = useState(null); const [tab, setTab] = useState('today'); const km = useApp().lang === 'km'; const L = (en, kmt) => (km ? kmt : en);
+  const [b, setB] = useState(null); const tab = 'today'; const km = useApp().lang === 'km'; const L = (en, kmt) => (km ? kmt : en);
   useEffect(() => { api.get('/attendance/board').then(setB).catch(() => {}); const id = setInterval(() => api.get('/attendance/board').then(setB).catch(() => {}), 60000); return () => clearInterval(id); }, []);
   if (!b || b.locked || !b.shops) return null;
   const tag = (p) => (p.state === 'in' || p.state === 'left' ? (p.late ? <span className="badge late">{L(`Late ${p.late_minutes} min`, `យឺត ${p.late_minutes} នាទី`)}</span> : <span className="badge ontime">{L('On time', 'ទាន់ម៉ោង')}</span>) : null);
   // Each person's default hours (their own, or the shop's start time when none is set).
   const sched = (p) => (p.state === 'off' ? '' : p.sched_end != null ? `${hhmm(p.sched_start)} – ${hhmm(p.sched_end)}` : p.sched_start != null ? `${L('From', 'ចាប់ពី')} ${hhmm(p.sched_start)}` : '');
   const decide = async (p, ok) => { setLeaveErr(''); try { await api.post(`/attendance/${p.att_id}/leave-ok`, { ok }); setB(await api.get('/attendance/board')); } catch (e) { setLeaveErr(e.message); } };
-  const tabs = [['today', 'Today', 'ថ្ងៃនេះ'], ['week', 'This week', 'សប្តាហ៍នេះ'], ['month', 'This month', 'ខែនេះ'], ['year', 'This year', 'ឆ្នាំនេះ']];
   return (
     <div style={{ marginTop: 14 }}>
-      <div className="row" style={{ gap: 6, marginBottom: 10, flexWrap: 'wrap' }}>{tabs.map(([k, en, kmt]) => <button key={k} className={`btn${tab === k ? ' primary' : ''}`} style={{ padding: '8px 12px' }} onClick={() => setTab(k)}>{L(en, kmt)}</button>)}</div>
       {leaveErr && <div className="error">{leaveErr}</div>}
-      {tab !== 'today' && <Ranks period={tab} L={L} />}
       {tab === 'today' && (() => {
         const all = b.shops.flatMap((sh) => sh.people); const n = (f) => all.filter(f).length;
         const sums = [['ok', L('Working', 'កំពុងធ្វើការ'), n((p) => p.state === 'in')], ['late', L('Late', 'យឺត'), n((p) => (p.state === 'in' || p.state === 'left') && p.late)], ['early', L('Left early', 'ចេញមុន'), n((p) => p.early_minutes > 0)], ['left', L('Left', 'បានចេញ'), n((p) => p.state === 'left')], ['idle', L('Not in yet', 'មិនទាន់ចូល'), n((p) => p.state === 'not_in')], ['off', L('Day off', 'ឈប់សម្រាក'), n((p) => p.state === 'off')]];
@@ -121,7 +118,6 @@ function Board() {
             {wait.slice(0, 6).map((p) => <div key={`w${p.id}`} className="atb-pr"><span><b>{p.name}</b> {L(`not in, ${dur(waiting(p))} past start`, `មិនទាន់ចូល ${dur(waiting(p))} ហួសម៉ោង`)}<span className="muted small atb-blk">{b.shops.find((sh) => sh.people.includes(p))?.name} · {L('due', 'ត្រូវចូល')} {hhmm(p.sched_start)}</span></span></div>)}
             {wait.length > 6 && <div className="atb-pr muted small">{L(`+ ${wait.length - 6} more not in`, `មាន ${wait.length - 6} នាក់ទៀតមិនទាន់ចូល`)}</div>}
           </div>
-          <MonthPanel L={L} />
           <div className="card atb">
             <div className="atb-ph"><span>{L('Shop coverage now', 'ការចូលធ្វើការតាមហាង')}</span></div>
             {cov.map((c) => <div key={c.id} className="atb-pr col"><span className="atb-split"><span>{c.name}</span><b>{c.inn} {L('of', 'ក្នុង')} {c.exp}</b></span><span className="atb-bar"><i className={c.exp && c.inn < c.exp / 2 ? 'warn' : ''} style={{ width: `${c.exp ? Math.round((c.inn / c.exp) * 100) : 0}%` }} /></span></div>)}
@@ -146,16 +142,19 @@ function Mine({ onIn }) {
   const act = async (what, reason) => { setBusy(true); setErr(''); try { const geo = what === 'clock-out' && !admin && m?.checks?.geo ? await here() : {}; setM(await api.post(`/attendance/${what}`, { store_id: sid, ...geo, ...(reason ? { reason } : {}) })); setWhy(null); } catch (e) { setErr(e.message); } finally { setBusy(false); } };
   useEffect(() => { if (m) onIn(!!m.record); }, [m]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!m) return null;
-  const r = m.record;
+  const r = m.record; const lateB = (x) => x.late_minutes > 0 && <span className={`badge ${x.excused ? 'ok' : 'out'}`}>{x.excused ? 'late (excused)' : `late ${x.late_minutes} min`}</span>;
   return (
     <>
-      <div className="card att-clock">
+      <div className={`card att-clock att-hero ${!r ? 'idle' : r.out_ts ? 'done' : 'work'}`}>
+        <span className="att-ico"><Ic k="attendance" h={!r ? 210 : r.out_ts ? 265 : 150} s={52} /></span>
+        <div className="att-info">
+          {!r && <><b className="att-t">Not clocked in</b><span className="muted">{m.my_end_minutes != null ? `Your day ends at ${hhmm(m.my_end_minutes)}` : 'Tap Clock in to start your day'}</span></>}
+          {r && !r.out_ts && <><b className="att-t">Working</b><span className="muted">Arrived at <b>{clock(r.in_ts)}</b> {lateB(r)}</span></>}
+          {r && r.out_ts && <><b className="att-t">Done for today</b><span className="muted">Arrived <b>{clock(r.in_ts)}</b> {lateB(r)} · Left <b>{clock(r.out_ts)}</b> {r.auto_out && <span className="small">(automatic)</span>} {r.left_early_minutes > 0 && <span className="badge low">left {r.left_early_minutes} min early</span>}</span></>}
+        </div>
         {!r && <button className="btn primary big att-btn" disabled={busy} onClick={() => (admin ? act('clock-in') : setScan(true))}><BI k="camera" h={150} /> Clock in</button>}
-        {r && <>
-          <div className="att-info"><p>Arrived at <b>{clock(r.in_ts)}</b> {r.late_minutes > 0 && <span className={`badge ${r.excused ? 'ok' : 'out'}`}>{r.excused ? 'late (excused)' : `late ${r.late_minutes} min`}</span>}</p>{r.out_ts && <p>Left at <b>{clock(r.out_ts)}</b> {r.auto_out && <span className="muted small">(automatic)</span>} {r.left_early_minutes > 0 && <span className="badge low">left {r.left_early_minutes} min early</span>}</p>}</div>
-          {!r.out_ts && <button className="btn primary big att-btn" disabled={busy} onClick={() => { if (admin) { act('clock-out'); return; } const nowMin = (() => { const x = new Date().toLocaleTimeString('en-GB', { timeZone: 'Asia/Phnom_Penh', hour: '2-digit', minute: '2-digit' }).split(':'); return Number(x[0]) * 60 + Number(x[1]); })(); if (m.my_end_minutes != null && nowMin < m.my_end_minutes) setWhy(''); else act('clock-out'); }}>Clock out</button>}
-          {r.out_ts && admin && <button className="btn big att-btn" disabled={busy} onClick={() => act('clock-in')}>Clock in again</button>}
-        </>}
+        {!r.out_ts && <button className="btn primary big att-btn" disabled={busy} onClick={() => { if (admin) { act('clock-out'); return; } const nowMin = (() => { const x = new Date().toLocaleTimeString('en-GB', { timeZone: 'Asia/Phnom_Penh', hour: '2-digit', minute: '2-digit' }).split(':'); return Number(x[0]) * 60 + Number(x[1]); })(); if (m.my_end_minutes != null && nowMin < m.my_end_minutes) setWhy(''); else act('clock-out'); }}>Clock out</button>}
+        {r.out_ts && admin && <button className="btn big att-btn" disabled={busy} onClick={() => act('clock-in')}>Clock in again</button>}
         {admin && <p className="muted small" style={{ margin: '8px 0 0' }}>Admin: no photo, location or time limits. Your clock-ins are never counted in the rankings.</p>}
         {why !== null && <div style={{ marginTop: 10 }}>
           <p className="small" style={{ margin: '0 0 6px' }}><b>Leaving before {hhmm(m.my_end_minutes)}.</b> Why are you leaving early?</p>
@@ -171,8 +170,8 @@ function Mine({ onIn }) {
 }
 
 const mm = (n) => (n == null ? '' : hhmm(n));
-function Team() {
-  const { me } = useApp(); const [toast, show] = useToast();
+function Team({ part }) {
+  const { me, lang } = useApp(); const L2 = (en, k) => (lang === 'km' ? k : en); const [toast, show] = useToast();
   const [store, setStore] = useState(me.store_id); const [month, setMonth] = useState(todayISO().slice(0, 7));
   const [d, setD] = useState(null); const [staff, setStaff] = useState([]); const [err, setErr] = useState('');
   const [f, setF] = useState({ user_id: '', date: todayISO(), in_time: '09:00', out_time: '' }); const [photo, setPhoto] = useState(null);
@@ -190,9 +189,10 @@ function Team() {
       </div>
       {err && <div className="error">{err}</div>}
       {d && <>
-        {!all && <div className="card" style={{ marginBottom: 12 }}><h3>Today</h3>
+        {part === 'report' && <>
+        {!all && <div className="card atb" style={{ marginBottom: 12 }}><div className="atb-ph"><span><Ic k="attendance" h={30} s={20} /> Today</span></div>
           <div className="col">{staff.map((st) => { const r = d.rows.find((x) => x.user_id === st.id && x.date === today); const pp = new Date(Date.now() + 7 * 3600000); const started = pp.getUTCHours() * 60 + pp.getUTCMinutes() > (st.start_min ?? d.work_start_minutes); const off = st.day_off != null && st.day_off === pp.getUTCDay();
-            return (<div key={st.id} className="row between" style={{ borderTop: '1px solid var(--line)', paddingTop: 6 }}><span><b>{st.name}</b> <span className="small muted">{hhmm(st.start_min ?? d.work_start_minutes)}{st.end_min != null ? `–${hhmm(st.end_min)}` : ''}</span></span>
+            return (<div key={st.id} className="atb-pr"><span><b>{st.name}</b> <span className="small muted">{hhmm(st.start_min ?? d.work_start_minutes)}{st.end_min != null ? `–${hhmm(st.end_min)}` : ''}</span></span>
               <span className="row" style={{ gap: 8 }}>{(st.phones?.length || st.phone) && !r && <PhoneDrop phones={st.phones?.length ? st.phones : [st.phone]} callLabel={<><Ic k="phone" h={150} s={18} />Call</>} />}{r ? <><span>{clock(r.in_ts)}</span>{r.late_minutes > 0 ? <span className={`badge ${r.excused ? 'ok' : 'out'}`}>{r.excused ? 'late (excused)' : `late ${r.late_minutes} min`}</span> : <span className="badge ok">on time</span>}{r.dist_m != null && <span className="small muted">{r.dist_m} m</span>}{r.has_selfie && <button className="btn" onClick={() => showPhoto(r)}><Ic k="camera" h={200} s={18} /></button>}</>
                 : off ? <span className="badge ok">Day off</span> : <span className={`badge ${started ? 'out' : 'low'}`}>{started ? 'Not in yet' : 'Not in yet (shift not started)'}</span>}</span></div>); })}
             {!staff.length && <p className="muted">No staff are set up for this shop yet.</p>}</div></div>}
@@ -201,25 +201,28 @@ function Team() {
           const early = d.summary.filter((x) => x.early_days > 0).sort((p, q) => q.early_days - p.early_days || q.early_minutes - p.early_minutes);
           return (<div className="lb-split">
             {late.length ? <PotRing title="Late ranking" usd={usd} slices={late.map((x) => ({ name: x.user_name, shop: `${x.shop || ''} · ${dy(x.late_days)}`, cents: x.fee_cents, w: x.late_days }))} weights centerTop="In the pot" centerSub={`${month} · ${ld} late ${ld === 1 ? 'day' : 'days'}`} />
-              : <div className="card" style={{ marginBottom: 12 }}><h3>Late ranking</h3><p className="muted">Nobody was late this month.</p></div>}
+              : <div className="card atb" style={{ marginBottom: 12 }}><div className="atb-ph"><span>Late ranking</span></div><div className="atb-pr muted">Nobody was late this month.</div></div>}
             <Ranking title="Leave early ranking" empty="Nobody left early this month." rows={early.map((x) => ({ id: x.user_id, name: x.user_name, sub: x.shop, right: `${dy(x.early_days)} · ${x.early_minutes} min`, value: x.early_days }))} />
           </div>); })()}
-        <div className="card" style={{ overflow: 'auto' }}><h3>Summary — shop time {hhmm(d.work_start_minutes)}, each person’s own time if set (most late first)</h3>
+        <div className="card atb"><div className="atb-ph"><span><Ic k="report" h={265} s={20} /> Summary</span><span className="muted small">{`shop time ${hhmm(d.work_start_minutes)} · own time if set · most late first`}</span></div><div style={{ overflow: 'auto', padding: '4px 18px 12px' }}>
           <table><thead><tr><th>Name</th><th className="right">Days present</th><th className="right">Late days</th><th className="right">Late minutes</th><th className="right">Late fee</th><th className="right">Left early</th></tr></thead>
-            <tbody>{d.summary.map((s) => <tr key={s.user_id}><td>{s.user_name}</td><td className="right">{s.days}</td><td className="right">{s.late_days}</td><td className="right">{s.late_minutes || '—'}</td><td className="right num">{s.fee_cents ? usd(s.fee_cents) : '—'}</td><td className="right">{s.early_days ? `${s.early_days} d · ${s.early_minutes} min` : '—'}</td></tr>)}{!d.summary.length && <tr><td colSpan="6" className="muted">No records yet.</td></tr>}</tbody></table></div>
-        {!all && <div className="card" style={{ marginTop: 12 }}><h3>Add or correct a record</h3>
+            <tbody>{d.summary.map((s) => <tr key={s.user_id}><td>{s.user_name}</td><td className="right">{s.days}</td><td className="right">{s.late_days}</td><td className="right">{s.late_minutes || '—'}</td><td className="right num">{s.fee_cents ? usd(s.fee_cents) : '—'}</td><td className="right">{s.early_days ? `${s.early_days} d · ${s.early_minutes} min` : '—'}</td></tr>)}{!d.summary.length && <tr><td colSpan="6" className="muted">No records yet.</td></tr>}</tbody></table></div></div>
+        <div style={{ marginTop: 12 }}><MonthPanel L={L2} /></div></>}
+        {part === 'records' && <>
+        {!all && <div className="card atb"><div className="atb-ph"><span><Ic k="plus" h={150} s={20} /> Add or correct a record</span></div><div style={{ padding: '14px 18px' }}>
           <div className="row wrap">
             <Choice value={f.user_id} onChange={(v) => setF({ ...f, user_id: String(v) })} label="Staff" options={staff.map((s) => ({ value: s.id, label: s.name }))} />
             <input type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} style={{ width: 'auto' }} />
             <label className="small muted">Arrived</label><input type="time" value={f.in_time} onChange={(e) => setF({ ...f, in_time: e.target.value })} style={{ width: 'auto' }} />
             <label className="small muted">Left</label><input type="time" value={f.out_time} onChange={(e) => setF({ ...f, out_time: e.target.value })} style={{ width: 'auto' }} />
             <button className="btn primary" onClick={() => run(async () => { await api.post('/attendance/manual', { ...f, store_id: store }); show('Saved'); })}>Save</button>
-          </div><p className="muted small">Use this when someone forgot to clock in. It is marked “manual” and written to the activity log. You cannot edit your own record.</p></div>}
-        <div className="card" style={{ marginTop: 12, overflow: 'auto' }}><table><thead><tr><th>Date</th><th>Name</th>{all && <th>Shop</th>}<th>In</th><th>Out</th><th>Late</th><th></th></tr></thead>
+          </div><p className="muted small">Use this when someone forgot to clock in. It is marked “manual” and written to the activity log. You cannot edit your own record.</p></div></div>}
+        <div className="card atb" style={{ marginTop: 12 }}><div className="atb-ph"><span><Ic k="history" h={200} s={20} /> Records</span></div><div style={{ overflow: 'auto', padding: '4px 18px 12px' }}><table><thead><tr><th>Date</th><th>Name</th>{all && <th>Shop</th>}<th>In</th><th>Out</th><th>Late</th><th></th></tr></thead>
           <tbody>{d.rows.map((r) => <tr key={r.id}><td>{r.date}</td><td>{r.user_name}{r.manual && <span className="badge low" style={{ marginLeft: 6 }}>manual</span>}</td>{all && <td>{r.store_name}</td>}<td>{clock(r.in_ts)}{r.has_selfie && <button className="btn" style={{ marginLeft: 6 }} onClick={() => showPhoto(r)}><Ic k="camera" h={200} s={18} /></button>}</td><td>{clock(r.out_ts)}{r.left_early_minutes > 0 && <span className="badge low" style={{ marginLeft: 6 }}>early {r.left_early_minutes}m</span>}{r.leave_reason && <div className="muted small">{r.leave_reason}</div>}{r.left_early_minutes > 0 && <div className="small">{r.leave_ok ? <span className={`badge ${r.leave_ok === 'approved' ? 'ok' : 'out'}`}>{r.leave_ok === 'approved' ? 'Approved' : 'Rejected'} by {r.leave_by_name}</span> : <><span className="badge low">Waiting</span> <button className="btn" onClick={() => run(() => api.post(`/attendance/${r.id}/leave-ok`, { ok: true }))}>Approve</button> <button className="btn" onClick={() => run(() => api.post(`/attendance/${r.id}/leave-ok`, { ok: false }))}>Reject</button></>}</div>}</td>
             <td>{r.late_minutes > 0 ? <span className={`badge ${r.excused ? 'ok' : 'out'}`}>{r.excused ? `${r.late_minutes} min (excused)` : `${r.late_minutes} min`}</span> : '—'}</td>
             <td className="row">{r.late_minutes > 0 && <button className="btn" onClick={() => run(() => api.post(`/attendance/${r.id}/excuse`, { excused: !r.excused }))}>{r.excused ? 'Un-excuse' : 'Excuse'}</button>}
-              <button className="btn" onClick={() => window.confirm('Delete this record?') && run(() => api.post(`/attendance/${r.id}/delete`))}>Delete</button></td></tr>)}</tbody></table></div>
+              <button className="btn" onClick={() => window.confirm('Delete this record?') && run(() => api.post(`/attendance/${r.id}/delete`))}>Delete</button></td></tr>)}</tbody></table></div></div>
+      </>}
       </>}
       {photo && <Modal title={`${photo.name} · ${photo.date}`} onClose={() => setPhoto(null)}><img src={photo.src} alt={photo.name} style={{ width: '100%', borderRadius: 12 }} /></Modal>}
       {toast}
@@ -227,14 +230,33 @@ function Team() {
   );
 }
 
-export default function Attendance() {
-  const { me } = useApp(); const t = useT(); const [clockedIn, setClockedIn] = useState(false); const admin = !!me.is_super && !me.preview;
-  // Everyone except the admin (you) must clock in first: until then they see only the Clock in button.
-  const team = me.perms.includes('attendance.manage') && (admin || clockedIn);
-  const [page, setPage] = useState(() => { try { return localStorage.getItem('attPage') === 'leave' ? 'leave' : 'att'; } catch { return 'att'; } });
-  const go = (v) => { setPage(v); try { localStorage.setItem('attPage', v); } catch { /* ignore */ } };
+function Reports({ manager }) {
   const lg = useApp().lang; const L = (en, km) => (lg === 'km' ? km : en);
+  const [per, setPer] = useState(() => { try { return localStorage.getItem('attRep') || 'month'; } catch { return 'month'; } });
+  const pick = (v) => { setPer(v); try { localStorage.setItem('attRep', v); } catch { /* ignore */ } };
+  const chips = [['week', L('This week', 'សប្តាហ៍នេះ')], ['month', L('This month', 'ខែនេះ')], ['year', L('This year', 'ឆ្នាំនេះ')], ...(manager ? [['shop', L('By shop', 'តាមហាង')]] : [])];
+  const cur = chips.some((c) => c[0] === per) ? per : 'month';
+  return (<div>
+    <div className="row" style={{ gap: 6, marginBottom: 10, flexWrap: 'wrap' }}>{chips.map(([k, label]) => <button key={k} type="button" className={`chip${cur === k ? ' on' : ''}`} onClick={() => pick(k)}>{label}</button>)}</div>
+    {cur === 'shop' ? <Team part="report" /> : <Ranks period={cur} L={L} />}
+  </div>);
+}
+
+export default function Attendance() {
+  const { me } = useApp(); const t = useT(); const [clockedIn, setClockedIn] = useState(null); const admin = !!me.is_super && !me.preview;
+  // Everyone except the admin (you) must clock in first: until then they see only Clock in (and Leave).
+  const locked = clockedIn === false && !admin; const manager = me.perms.includes('attendance.manage'); const team = manager && !locked;
+  const lg = useApp().lang; const L = (en, km) => (lg === 'km' ? km : en);
+  const tabs = [['today', L('Today', 'ថ្ងៃនេះ'), 'attendance', 30], ['leave', L('Leave', 'ច្បាប់'), 'leave', 210], ...(locked ? [] : [['reports', L('Reports', 'របាយការណ៍'), 'report', 265]]), ...(team ? [['records', L('Records', 'កំណត់ត្រា'), 'history', 200]] : [])];
+  const [page, setPage] = useState(() => { try { const v = localStorage.getItem('attPage'); return v === 'leave' || v === 'reports' || v === 'records' ? v : 'today'; } catch { return 'today'; } });
+  const go = (v) => { setPage(v); try { localStorage.setItem('attPage', v); } catch { /* ignore */ } };
+  const eff = tabs.some((x) => x[0] === page) ? page : 'today';
   return (<div><h1>{t('attendance')}</h1>
-    <div className="row" style={{ gap: 8, margin: '10px 0 4px', flexWrap: 'wrap' }}>{[['att', L('Attendance', 'វត្តមាន'), 'attendance'], ['leave', L('Leave', 'ច្បាប់'), 'leave']].map(([k, label, ic]) => <button key={k} type="button" className={`chip${page === k ? ' on' : ''}`} onClick={() => go(k)}><Ic k={ic} h={k === 'leave' ? 210 : 30} s={16} /> {label}</button>)}</div>
-    {page === 'leave' ? <div className="att" style={{ marginTop: 12 }}><Leave /></div> : <div className="att" style={{ marginTop: 12 }}><Mine onIn={setClockedIn} />{!admin && !clockedIn && <Coach />}{team && <Team />}</div>}</div>);
+    <div className="row att-tabs" style={{ gap: 8, margin: '10px 0 4px' }}>{tabs.map(([k, label, ic, h]) => <button key={k} type="button" className={`chip${eff === k ? ' on' : ''}`} onClick={() => go(k)}><Ic k={ic} h={h} s={16} /> {label}</button>)}</div>
+    <div className="att" style={{ marginTop: 12 }}>
+      <div hidden={eff !== 'today'}><Mine onIn={setClockedIn} />{!admin && clockedIn === false && <Coach />}</div>
+      {eff === 'leave' && <Leave />}
+      {eff === 'reports' && <Reports manager={team} />}
+      {eff === 'records' && team && <Team part="records" />}
+    </div></div>);
 }
