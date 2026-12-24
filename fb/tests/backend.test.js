@@ -952,3 +952,17 @@ test('an owner can work in one shop: he gets his own hours, clocks in with the s
   assert.ok(shop.people.find((p) => p.id === o2.id && p.state === 'in'));
   assert.ok((await api.get('/attendance?store_id=1')).rows.find((r) => r.user_id === o2.id));
 });
+
+test('attendance: lateness is judged against the hours as they are now, so a person is never called on time by mistake', async () => {
+  const { api, cas } = await setup();
+  const pub = await api.get('/public/stores/1/staff'); await api.post('/auth/logout');
+  await api.post('/auth/pin-login', { store_id: 1, user_id: pub.find((x) => x.name === 'Cashier').id, pin: '123456' });
+  await api.post('/attendance/clock-in', { store_id: 1, selfie: 'data:image/jpeg;base64,AAAA' }); // test clock is 10:00, shop start 9:00 -> already late
+  await api.post('/auth/logout'); await api.post('/auth/login', { email: 'vibol@x.com', password: 'Strong-pass-1' });
+  await api.post('/attendance/hours', { store_id: 1, user_id: cas.id, start: '10:30', end: '19:30' }); // hours set after clock-in: 10:00 is early now
+  await api.post('/attendance/clock-in', { store_id: 1 });
+  const one = async () => (await api.get('/attendance/board')).shops.flatMap((x) => x.people).find((x) => x.id === cas.id);
+  assert.equal((await one()).late, false);
+  await api.post('/attendance/hours', { store_id: 1, user_id: cas.id, start: '08:00', end: '19:30' }); // a 08:00 start: 10:00 is 2 hours late
+  const late = await one(); assert.equal(late.late, true); assert.equal(late.late_minutes, 120);
+});

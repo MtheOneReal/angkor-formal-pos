@@ -374,6 +374,7 @@ service cloud.firestore {
       allow read: if active();
       allow create: if active() && request.resource.data.userId == request.auth.uid && inStore(request.resource.data.storeId);
       allow update: if active() && resource.data.userId == request.auth.uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['outTs', 'leftEarlyMin']);
+      allow update: if leadOf(resource.data.storeId) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['late', 'lateMin', 'earlyMin', 'feeCents', 'leftEarlyMin']);
       allow delete: if leadOf(resource.data.storeId);
     }
     match /attendance/{id} {

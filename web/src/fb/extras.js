@@ -483,10 +483,17 @@ export function createExtras(B) {
     const present = new Map((await list('attendancePresence', where('date', '==', date))).map((r) => [r.userId, r]));
     const shops = (await list('publicStores')).filter((x) => x.active !== false && x.kind !== 'warehouse');
     const staff = (await list('staffDirectory')).filter((r) => r.active !== false && (['manager', 'cashier'].includes(r.role) || (r.role === 'owner' && r.worksIn != null)));
-    const leave = new Map(); if (can('attendance.manage')) for (const p of present.values()) if ((p.leftEarlyMin || 0) > 0 && p.outTs && !p.admin) { const a = await read('attendance', attId(p.storeId, p.userId, date)).catch(() => null); if (a) leave.set(p.userId, a); }
-    const shopStart = new Map(); for (const sh of shops) shopStart.set(Number(sh.id), (await swOf(sh.id))?.work_start_minutes ?? 540);
+    const shopStart = new Map(); const shopGrace = new Map(); for (const sh of shops) { const sw = await swOf(sh.id); shopStart.set(Number(sh.id), sw?.work_start_minutes ?? 540); shopGrace.set(Number(sh.id), sw?.late_grace_minutes ?? 0); }
+    // Late and early are judged against the person's hours as they are set now, so a record made before the hours were set is not called on time by mistake.
+    const judge = (r, p, shopId) => { const start = Number.isInteger(r.workStartMin) ? r.workStartMin : shopStart.get(Number(shopId)); const mins = localMinutes(p.inTs) - start; const late = mins > (shopGrace.get(Number(shopId)) ?? 0); const em = Number.isInteger(r.workEndMin) && p.outTs != null ? r.workEndMin - localMinutes(p.outTs) : null; return { late, lateMin: late ? mins : 0, early: p.outTs == null ? 0 : em != null ? (em > 0 && em < 720 ? em : 0) : (p.leftEarlyMin || 0) }; };
+    // Best effort: when a manager opens the board, fix today's saved late and early flags that were made before the person's hours were set.
+    if (can('attendance.manage')) for (const r of staff) { const p = present.get(r.id); if (!p || p.admin) continue; const j = judge(r, p, p.storeId);
+      if (j.late !== !!p.late || j.lateMin !== (p.lateMin || 0) || (p.outTs != null && j.early !== (p.leftEarlyMin || 0))) {
+        await updateDoc(ref('attendancePresence', `${date}_${r.id}`), { late: j.late, lateMin: j.lateMin, feeCents: j.late ? await deductionCents().catch(() => 0) : 0, leftEarlyMin: j.early }).catch(() => {});
+        await updateDoc(ref('attendance', attId(p.storeId, r.id, date)), { schedStart: Number.isInteger(r.workStartMin) ? r.workStartMin : null, schedEnd: Number.isInteger(r.workEndMin) ? r.workEndMin : null }).catch(() => {}); } }
+    const leave = new Map(); if (can('attendance.manage')) for (const r of staff) { const p = present.get(r.id); if (!p || p.admin || p.outTs == null) continue; if (judge(r, p, p.storeId).early > 0) { const a = await read('attendance', attId(p.storeId, p.userId, date)).catch(() => null); if (a) leave.set(r.id, a); } }
     const out = shops.map((sh) => ({ id: sh.id, name: sh.name, people: staff.filter((r) => (r.storeIds || []).map(Number).includes(Number(sh.id)) || (r.role === 'owner' && Number(r.worksIn) === Number(sh.id)) || present.get(r.id)?.storeId === sh.id).map((r) => { const p = present.get(r.id); const off = Number.isInteger(r.dayOff) && r.dayOff === dow;
-      return { id: r.id, name: r.name, state: p ? (p.outTs ? 'left' : 'in') : off ? 'off' : 'not_in', in_ts: p?.inTs ?? null, out_ts: p?.outTs ?? null, late_minutes: p?.late ? p.lateMin : 0, late: !!p?.late, early_minutes: p?.outTs ? (p.leftEarlyMin || 0) : 0, ...(leave.has(r.id) ? { att_id: leave.get(r.id).id, leave_reason: leave.get(r.id).leaveReason || '', leave_ok: leave.get(r.id).leaveOk ?? null, leave_by_name: leave.get(r.id).leaveByName || '' } : {}), sched_start: Number.isInteger(r.workStartMin) ? r.workStartMin : shopStart.get(Number(sh.id)), sched_end: Number.isInteger(r.workEndMin) ? r.workEndMin : null }; }).sort((a, b) => ({ in: 0, left: 1, not_in: 2, off: 3 }[a.state] - { in: 0, left: 1, not_in: 2, off: 3 }[b.state]) || a.name.localeCompare(b.name)) })).filter((x) => x.people.length);
+      return { id: r.id, name: r.name, state: p ? (p.outTs ? 'left' : 'in') : off ? 'off' : 'not_in', in_ts: p?.inTs ?? null, out_ts: p?.outTs ?? null, late_minutes: p ? judge(r, p, sh.id).lateMin : 0, late: p ? judge(r, p, sh.id).late : false, early_minutes: p ? judge(r, p, sh.id).early : 0, ...(leave.has(r.id) ? { att_id: leave.get(r.id).id, leave_reason: leave.get(r.id).leaveReason || '', leave_ok: leave.get(r.id).leaveOk ?? null, leave_by_name: leave.get(r.id).leaveByName || '' } : {}), sched_start: Number.isInteger(r.workStartMin) ? r.workStartMin : shopStart.get(Number(sh.id)), sched_end: Number.isInteger(r.workEndMin) ? r.workEndMin : null }; }).sort((a, b) => ({ in: 0, left: 1, not_in: 2, off: 3 }[a.state] - { in: 0, left: 1, not_in: 2, off: 3 }[b.state]) || a.name.localeCompare(b.name)) })).filter((x) => x.people.length);
     return { date, shops: out, photos: await staffPhotos() };
   }
   // Rankings from the daily board copies: late, early, late fines, leaving early. Only for people who have clocked in today.
@@ -527,6 +534,11 @@ export function createExtras(B) {
     if (st != null && en != null && en <= st) throw bad('BAD_INPUT', 'The finishing time must be after the starting time.');
     const off = b.day_off === '' || b.day_off == null ? null : Number(b.day_off); if (off != null && !(Number.isInteger(off) && off >= 0 && off <= 6)) throw bad('BAD_INPUT', 'Choose a day off.');
     await updateDoc(ref('staffDirectory', b.user_id), { workStartMin: st, workEndMin: en, dayOff: off }).catch(wrap('Could not save'));
+    // If they already clocked in today, judge today's record against the new hours.
+    { const today = dateOf(now()); const a = await read('attendance', attId(storeId, b.user_id, today)).catch(() => null);
+      if (a && !a.admin) { const sw = await swOf(storeId); const na = { ...a, schedStart: st, schedEnd: en }; const li = lateInfo(na, sw);
+        await updateDoc(ref('attendance', a.id), { schedStart: st, schedEnd: en }).catch(() => {});
+        await updateDoc(ref('attendancePresence', `${today}_${b.user_id}`), { late: li.late, lateMin: li.late_minutes, earlyMin: Math.max(0, (st ?? sw?.work_start_minutes ?? 540) - localMinutes(a.inTs)), feeCents: li.late ? await deductionCents().catch(() => 0) : 0, leftEarlyMin: earlyInfo(na) }).catch(() => {}); } }
     await audit(storeId, 'attendance.hours', 'staff', b.user_id, { start: b.start || null, end: b.end || null, dayOff: off }); return { ok: true };
   }
   async function expPayers(q) {
@@ -557,7 +569,7 @@ export function createExtras(B) {
   // A manager or the owner says yes or no to an early leave. The answer and who gave it are kept on the record.
   async function attLeaveOk(id, b) {
     need('attendance.manage'); const a = await read('attendance', id); if (!a) throw notFound(); assertStore(a.storeId);
-    if (a.outTs == null || !(earlyInfo(a) > 0)) throw bad('NOT_EARLY', 'This person did not leave early.');
+    const cur = await schedOf(a.userId).catch(() => ({})); if (a.outTs == null || !(earlyInfo({ ...a, schedEnd: cur.schedEnd ?? a.schedEnd }) > 0)) throw bad('NOT_EARLY', 'This person did not leave early.');
     if (a.userId === S().uid && S().user.role !== 'owner') throw forbidden('You cannot approve your own early leave.');
     const ok = b.ok === true ? 'approved' : b.ok === false ? 'rejected' : null; if (!ok && b.ok !== null) throw bad('BAD_INPUT', 'Approve or reject.');
     await updateDoc(ref('attendance', id), ok ? { leaveOk: ok, leaveBy: S().uid, leaveByName: S().user.name, leaveOkTs: now() } : { leaveOk: null, leaveBy: null, leaveByName: null, leaveOkTs: null }).catch(wrap('Could not save'));
