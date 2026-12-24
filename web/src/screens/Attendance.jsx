@@ -42,7 +42,6 @@ function Board() {
   useEffect(() => { api.get('/attendance/board').then(setB).catch(() => {}); const id = setInterval(() => api.get('/attendance/board').then(setB).catch(() => {}), 60000); return () => clearInterval(id); }, []);
   if (!b || b.locked || !b.shops) return null;
   const tag = (p) => (p.state === 'in' || p.state === 'left' ? (p.late ? <span className="badge late">{L(`Late ${p.late_minutes} min`, `យឺត ${p.late_minutes} នាទី`)}</span> : <span className="badge ontime">{L('On time', 'ទាន់ម៉ោង')}</span>) : null);
-  const txt = (p) => (p.state === 'in' || p.state === 'left' ? <>{L('In', 'ចូល')} {clock(p.in_ts)} · {L('Out', 'ចេញ')} {p.out_ts ? (p.early_minutes > 0 ? <b className="early">{clock(p.out_ts)}</b> : clock(p.out_ts)) : '—'}</> : p.state === 'off' ? L('Day off', 'ឈប់សម្រាក') : L('Not in yet', 'មិនទាន់ចូល'));
   // Each person's default hours (their own, or the shop's start time when none is set).
   const sched = (p) => (p.state === 'off' ? '' : p.sched_end != null ? `${hhmm(p.sched_start)} – ${hhmm(p.sched_end)}` : p.sched_start != null ? `${L('From', 'ចាប់ពី')} ${hhmm(p.sched_start)}` : '');
   const decide = async (p, ok) => { setLeaveErr(''); try { await api.post(`/attendance/${p.att_id}/leave-ok`, { ok }); setB(await api.get('/attendance/board')); } catch (e) { setLeaveErr(e.message); } };
@@ -52,23 +51,40 @@ function Board() {
       <div className="row" style={{ gap: 6, marginBottom: 10, flexWrap: 'wrap' }}>{tabs.map(([k, en, kmt]) => <button key={k} className={`btn${tab === k ? ' primary' : ''}`} style={{ padding: '8px 12px' }} onClick={() => setTab(k)}>{L(en, kmt)}</button>)}</div>
       {leaveErr && <div className="error">{leaveErr}</div>}
       {tab !== 'today' && <Ranks period={tab} L={L} />}
-      {tab === 'today' && <div className="att-shops">{b.shops.map((sh) => (
-        <div className="card" key={sh.id} style={{ marginBottom: 10 }}>
-          <h3 style={{ marginBottom: 6 }}>{sh.name}</h3>
-          {sh.people.map((p) => (
-            <div key={p.id} className="att-row">
-              <span className={`att-av ${p.state === 'in' || p.state === 'left' ? (p.late ? 'late' : 'ok') : 'idle'}`}>{(b.photos || {})[p.id] ? <img src={b.photos[p.id]} alt="" /> : Array.from(p.name || '?')[0].toUpperCase()}</span>
-              <span className="att-who"><b>{p.name}</b>{sched(p) && <span className="muted small att-time">{sched(p)}</span>}</span>
-              <span className="att-stat">{tag(p)}<span className="muted small">{txt(p)}</span>{p.early_minutes > 0 && <span className="small early">{L(`Left ${p.early_minutes} min early`, `ចេញមុន ${p.early_minutes} នាទី`)}</span>}</span>
-              {p.early_minutes > 0 && p.att_id && <span className="att-leave">
-                <span className="att-why"><Ic k="warn" h={38} s={18} /><span><b>{L('Reason', 'មូលហេតុ')}:</b> {p.leave_reason || '—'}</span></span>
-                {p.leave_ok ? <span className="att-ok"><span className={`badge ${p.leave_ok === 'approved' ? 'ok' : 'out'}`}>{p.leave_ok === 'approved' ? L('Approved', 'អនុម័ត') : L('Rejected', 'បដិសេធ')}</span><span className="muted small">{L('by', 'ដោយ')} {p.leave_by_name}</span>{(p.id !== me0.id || me0.role === 'owner') && <button className="btn" onClick={() => decide(p, null)}>{L('Change', 'កែ')}</button>}</span>
-                  : <span className="att-ok"><span className="badge low">{L('Waiting for approval', 'រង់ចាំការអនុម័ត')}</span>{(p.id !== me0.id || me0.role === 'owner') && <><button className="btn primary" onClick={() => decide(p, true)}>{L('Approve', 'អនុម័ត')}</button><button className="btn" onClick={() => decide(p, false)}>{L('Reject', 'បដិសេធ')}</button></>}</span>}
-              </span>}
+      {tab === 'today' && (() => {
+        const all = b.shops.flatMap((sh) => sh.people); const n = (f) => all.filter(f).length;
+        const sums = [['ok', L('Working', 'កំពុងធ្វើការ'), n((p) => p.state === 'in')], ['late', L('Late', 'យឺត'), n((p) => (p.state === 'in' || p.state === 'left') && p.late)], ['early', L('Left early', 'ចេញមុន'), n((p) => p.early_minutes > 0)], ['left', L('Left', 'បានចេញ'), n((p) => p.state === 'left')], ['idle', L('Not in yet', 'មិនទាន់ចូល'), n((p) => p.state === 'not_in')], ['off', L('Day off', 'ឈប់សម្រាក'), n((p) => p.state === 'off')]];
+        const dur = (m) => (m < 60 ? `${m} ${L('min', 'នាទី')}` : `${Math.floor(m / 60)} ${L('h', 'ម៉ោង')}${m % 60 ? ` ${String(m % 60).padStart(2, '0')} ${L('min', 'នាទី')}` : ''}`);
+        const required = (p) => (p.state !== 'off' && p.sched_end != null && p.sched_start != null && p.sched_end > p.sched_start ? p.sched_end - p.sched_start : null);
+        const actual = (p) => (p.state === 'in' ? Math.max(0, Math.floor((Date.now() - p.in_ts) / 60000)) : p.state === 'left' && p.out_ts ? Math.max(0, Math.floor((p.out_ts - p.in_ts) / 60000)) : null);
+        const heads = [L('Staff', 'បុគ្គលិក'), L('Status', 'ស្ថានភាព'), L('Clock in', 'ចូល'), L('Clock out', 'ចេញ'), L('Required', 'ត្រូវធ្វើ'), L('Actual', 'ធ្វើបាន')];
+        return (<div className="card atb">
+          <div className="atb-sum">{sums.map(([k, label, c]) => <span key={k} className="atb-chip"><span className={`atb-dot ${k}`} /><b>{c}</b> {label}</span>)}</div>
+          <div className="atb-head">{heads.map((h) => <span key={h}>{h}</span>)}</div>
+          {b.shops.map((sh) => (
+            <div key={sh.id}>
+              <div className="atb-shop"><b>{sh.name}</b><span className="muted small">{L(`${sh.people.filter((p) => p.state === 'in' || p.state === 'left').length} of ${sh.people.length} in`, `ចូល ${sh.people.filter((p) => p.state === 'in' || p.state === 'left').length} / ${sh.people.length}`)}</span></div>
+              {sh.people.map((p) => { const here = p.state === 'in' || p.state === 'left'; const rq = required(p); const ac = actual(p);
+                return (<div key={p.id} className={`atb-row${here ? '' : ' away'}`}>
+                  <span className="atb-who">
+                    <span className={`att-av ${here ? (p.late ? 'late' : 'ok') : 'idle'}`}>{(b.photos || {})[p.id] ? <img src={b.photos[p.id]} alt="" /> : Array.from(p.name || '?')[0].toUpperCase()}</span>
+                    <span className="atb-name"><b>{p.name}</b>{sched(p) && <span className="muted small">{sched(p)}</span>}</span>
+                  </span>
+                  <span className="atb-c atb-st">{here ? tag(p) : <span className="badge">{p.state === 'off' ? L('Day off', 'ឈប់សម្រាក') : L('Not in yet', 'មិនទាន់ចូល')}</span>}</span>
+                  <span className="atb-c" data-l={L('Clock in', 'ចូល')}>{here ? clock(p.in_ts) : '—'}</span>
+                  <span className="atb-c" data-l={L('Clock out', 'ចេញ')}>{p.out_ts ? (p.early_minutes > 0 ? <b className="early">{clock(p.out_ts)}</b> : clock(p.out_ts)) : '—'}{p.early_minutes > 0 && <span className="small early">{L(`${p.early_minutes} min early`, `មុន ${p.early_minutes} នាទី`)}</span>}</span>
+                  <span className="atb-c" data-l={L('Required', 'ត្រូវធ្វើ')}>{rq != null ? dur(rq) : '—'}</span>
+                  <span className="atb-c" data-l={L('Actual', 'ធ្វើបាន')}>{ac != null ? <>{dur(ac)}{p.state === 'in' && <span className="small muted">{L('so far', 'ដល់ពេលនេះ')}</span>}</> : '—'}</span>
+                  {p.early_minutes > 0 && p.att_id && <span className="att-leave">
+                    <span className="att-why"><Ic k="warn" h={38} s={18} /><span><b>{L('Reason', 'មូលហេតុ')}:</b> {p.leave_reason || '—'}</span></span>
+                    {p.leave_ok ? <span className="att-ok"><span className={`badge ${p.leave_ok === 'approved' ? 'ok' : 'out'}`}>{p.leave_ok === 'approved' ? L('Approved', 'អនុម័ត') : L('Rejected', 'បដិសេធ')}</span><span className="muted small">{L('by', 'ដោយ')} {p.leave_by_name}</span>{(p.id !== me0.id || me0.role === 'owner') && <button className="btn" onClick={() => decide(p, null)}>{L('Change', 'កែ')}</button>}</span>
+                      : <span className="att-ok"><span className="badge low">{L('Waiting for approval', 'រង់ចាំការអនុម័ត')}</span>{(p.id !== me0.id || me0.role === 'owner') && <><button className="btn primary" onClick={() => decide(p, true)}>{L('Approve', 'អនុម័ត')}</button><button className="btn" onClick={() => decide(p, false)}>{L('Reject', 'បដិសេធ')}</button></>}</span>}
+                  </span>}
+                </div>); })}
             </div>
           ))}
-        </div>
-      ))}</div>}
+        </div>);
+      })()}
     </div>
   );
 }
