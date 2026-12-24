@@ -987,3 +987,26 @@ test('attendance coach: a person reads only their own note and chat; managers se
   const adm = await api.get('/attendance/advice'); assert.equal(adm.mine, null); assert.equal(adm.messages.length, 0); assert.equal(adm.team.length, 1); assert.equal(adm.team[0].name, 'Cashier');
   await api.post('/attendance/advice/chat', { text: 'How do I inspire the team?' }); assert.equal((await api.get('/attendance/advice')).messages.length, 1);
 });
+
+test('leave: ask, balance, overlap, manager decides, board shows On leave, cancel rules', async () => {
+  const { api, F, cas } = await setup();
+  const pub = await api.get('/public/stores/1/staff'); const cid = pub.find((x) => x.name === 'Cashier').id;
+  await api.post('/auth/logout'); await api.post('/auth/pin-login', { store_id: 1, user_id: cid, pin: '123456' });
+  const today = '2026-10-21'; const addD = (n) => new Date(Date.parse(`${today}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
+  await fails(api.post('/leave', { type: 'annual', from: addD(-1), to: addD(1) }), 'PAST');
+  await fails(api.post('/leave', { type: 'other', from: addD(3), to: addD(3), reason: '' }), 'REASON');
+  const ok = await api.post('/leave', { type: 'annual', from: addD(3), to: addD(5), reason: 'Family' }); assert.equal(ok.days, 3);
+  await fails(api.post('/leave', { type: 'sick', from: addD(5), to: addD(6) }), 'OVERLAP');
+  let l = await api.get('/leave'); assert.equal(l.allowance, 18); assert.equal(l.used, 0); assert.equal(l.pending_days, 3); assert.equal(l.mine.length, 1); assert.equal(l.team, null);
+  await fails(api.post(`/leave/${l.mine[0].id}/decide`, { ok: true }), 'FORBIDDEN');
+  // today's leave, approved by the owner, shows on the board
+  const t2 = await api.post('/leave', { type: 'sick', from: today, to: today }); assert.equal(t2.days, 1);
+  await api.post('/auth/logout'); await api.post('/auth/login', { email: 'vibol@x.com', password: 'Strong-pass-1' });
+  const adm = await api.get('/leave'); assert.equal(adm.mine.length, 0); assert.equal(adm.team.pending.length, 2);
+  for (const x of adm.team.pending) await api.post(`/leave/${x.id}/decide`, { ok: x.type === 'sick' });
+  await fails(api.post(`/leave/${adm.team.pending[0].id}/decide`, { ok: true }), 'NOT_PENDING');
+  const adm2 = await api.get('/leave'); assert.equal(adm2.team.plan.length, 1); assert.equal(adm2.team.plan[0].type, 'sick');
+  await api.post('/attendance/clock-in', { store_id: 1 }).catch(() => {});
+  const bd = await api.get('/attendance/board'); const me = bd.shops.flatMap((s) => s.people).find((p) => p.id === cid);
+  assert.equal(me.state, 'off'); assert.equal(me.on_leave, true);
+});

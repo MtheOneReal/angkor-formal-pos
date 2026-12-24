@@ -5,6 +5,7 @@ import { todayISO, usd } from '../format.js';
 import { ClockInFlow } from './AttendanceScan.jsx';
 import PhoneDrop from './PhoneDrop.jsx';
 import Coach from './Coach.jsx';
+import Leave from './Leave.jsx';
 import { Hero, Stats, Ranking, PotRing, hueOf } from './StyleKit.jsx';
 
 const hhmm = (mins) => `${(Math.floor(mins / 60) % 12) || 12}:${String(mins % 60).padStart(2, '0')} ${Math.floor(mins / 60) % 24 >= 12 ? 'PM' : 'AM'}`;
@@ -95,7 +96,7 @@ function Board() {
                   </span>
                   <span className="atb-c" data-l={L('Clock in', 'ចូល')}>
                     {here ? (p.late ? <span className="badge late">{L(`Late ${p.late_minutes} min`, `យឺត ${p.late_minutes} នាទី`)}</span> : ea ? <span className="badge early-in">{L(`Early ${ea} min`, `មុន ${ea} នាទី`)}</span> : <span className="badge ontime">{L('On time', 'ទាន់ម៉ោង')}</span>)
-                      : w ? <span className="badge low">{L(`Waiting · ${dur(w)}`, `រង់ចាំ · ${dur(w)}`)}</span> : over(p) ? <span className="badge late">{L('Absent', 'អវត្តមាន')}</span> : <span className="badge">{p.state === 'off' ? L('Day off', 'ឈប់សម្រាក') : L('Not in yet', 'មិនទាន់ចូល')}</span>}
+                      : w ? <span className="badge low">{L(`Waiting · ${dur(w)}`, `រង់ចាំ · ${dur(w)}`)}</span> : over(p) ? <span className="badge late">{L('Absent', 'អវត្តមាន')}</span> : <span className="badge">{p.on_leave ? L('On leave', 'ឈប់ច្បាប់') : p.state === 'off' ? L('Day off', 'ឈប់សម្រាក') : L('Not in yet', 'មិនទាន់ចូល')}</span>}
                     <span className="atb-t">{here ? clock(p.in_ts) : w ? <span className="muted small">{L('due', 'ត្រូវចូល')} {hhmm(p.sched_start)}</span> : <span className="muted">—</span>}</span>
                   </span>
                   <span className="atb-c" data-l={L('Clock out', 'ចេញ')}>
@@ -230,5 +231,10 @@ export default function Attendance() {
   const { me } = useApp(); const t = useT(); const [clockedIn, setClockedIn] = useState(false); const admin = !!me.is_super && !me.preview;
   // Everyone except the admin (you) must clock in first: until then they see only the Clock in button.
   const team = me.perms.includes('attendance.manage') && (admin || clockedIn);
-  return (<div><h1>{t('attendance')}</h1><div className="att" style={{ marginTop: 12 }}><Mine onIn={setClockedIn} />{!admin && !clockedIn && <Coach />}{team && <Team />}</div></div>);
+  const [page, setPage] = useState(() => { try { return localStorage.getItem('attPage') === 'leave' ? 'leave' : 'att'; } catch { return 'att'; } });
+  const go = (v) => { setPage(v); try { localStorage.setItem('attPage', v); } catch { /* ignore */ } };
+  const lg = useApp().lang; const L = (en, km) => (lg === 'km' ? km : en);
+  return (<div><h1>{t('attendance')}</h1>
+    <div className="row" style={{ gap: 8, margin: '10px 0 4px', flexWrap: 'wrap' }}>{[['att', L('Attendance', 'វត្តមាន'), 'attendance'], ['leave', L('Leave', 'ច្បាប់'), 'leave']].map(([k, label, ic]) => <button key={k} type="button" className={`chip${page === k ? ' on' : ''}`} onClick={() => go(k)}><Ic k={ic} h={k === 'leave' ? 210 : 30} s={16} /> {label}</button>)}</div>
+    {page === 'leave' ? <div className="att" style={{ marginTop: 12 }}><Leave /></div> : <div className="att" style={{ marginTop: 12 }}><Mine onIn={setClockedIn} />{!admin && !clockedIn && <Coach />}{team && <Team />}</div>}</div>);
 }

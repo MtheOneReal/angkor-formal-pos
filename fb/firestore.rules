@@ -378,6 +378,14 @@ service cloud.firestore {
       allow delete: if leadOf(resource.data.storeId);
     }
     // The attendance coach. Claude (a job on the Mac mini, using the admin key) writes the notes and replies; people only read their own.
+    // Leave requests: a person sees and asks for their own; managers of the shop decide.
+    match /leaveRequests/{id} {
+      allow read: if active() && (resource.data.userId == request.auth.uid || leadOf(resource.data.storeId));
+      allow create: if active() && request.resource.data.userId == request.auth.uid && request.resource.data.status == 'pending' && inStore(request.resource.data.storeId);
+      allow update: if active() && ((resource.data.userId == request.auth.uid && resource.data.status in ['pending', 'approved'] && request.resource.data.status == 'cancelled' && onlyChanges(['status', 'cancelledAt']))
+        || (leadOf(resource.data.storeId) && resource.data.status == 'pending' && onlyChanges(['status', 'decidedBy', 'decidedByName', 'decidedAt', 'note'])));
+      allow delete: if testReset();
+    }
     match /attendanceAdvice/{id} {
       allow read: if active() && (resource.data.userId == request.auth.uid || leadOf(resource.data.storeId));
       allow write: if false;

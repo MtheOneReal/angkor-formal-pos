@@ -494,9 +494,56 @@ export function createExtras(B) {
         await updateDoc(ref('attendancePresence', `${date}_${r.id}`), { late: j.late, lateMin: j.lateMin, feeCents: j.late ? await deductionCents().catch(() => 0) : 0, leftEarlyMin: j.early }).catch(() => {});
         await updateDoc(ref('attendance', attId(p.storeId, r.id, date)), { schedStart: Number.isInteger(r.workStartMin) ? r.workStartMin : null, schedEnd: Number.isInteger(r.workEndMin) ? r.workEndMin : null }).catch(() => {}); } }
     const leave = new Map(); if (can('attendance.manage')) for (const r of staff) { const p = present.get(r.id); if (!p || isAdminRec(p) || p.outTs == null) continue; if (judge(r, p, p.storeId).early > 0) { const a = await read('attendance', attId(p.storeId, p.userId, date)).catch(() => null); if (a) leave.set(r.id, a); } }
-    const out = shops.map((sh) => ({ id: sh.id, name: sh.name, people: staff.filter((r) => (r.storeIds || []).map(Number).includes(Number(sh.id)) || (r.role === 'owner' && Number(r.worksIn) === Number(sh.id)) || present.get(r.id)?.storeId === sh.id).map((r) => { const p = present.get(r.id); const off = Number.isInteger(r.dayOff) && r.dayOff === dow;
-      return { id: r.id, name: r.name, state: p ? (p.outTs ? 'left' : 'in') : off ? 'off' : 'not_in', in_ts: p?.inTs ?? null, out_ts: p?.outTs ?? null, late_minutes: p ? judge(r, p, sh.id).lateMin : 0, late: p ? judge(r, p, sh.id).late : false, early_minutes: p ? judge(r, p, sh.id).early : 0, ...(leave.has(r.id) ? { att_id: leave.get(r.id).id, leave_reason: leave.get(r.id).leaveReason || '', leave_ok: leave.get(r.id).leaveOk ?? null, leave_by_name: leave.get(r.id).leaveByName || '' } : {}), sched_start: Number.isInteger(r.workStartMin) ? r.workStartMin : shopStart.get(Number(sh.id)), sched_end: Number.isInteger(r.workEndMin) ? r.workEndMin : null }; }).sort((a, b) => ({ in: 0, left: 1, not_in: 2, off: 3 }[a.state] - { in: 0, left: 1, not_in: 2, off: 3 }[b.state]) || a.name.localeCompare(b.name)) })).filter((x) => x.people.length);
+    const onLeave = new Set(); for (const sh of shops) for (const x of await list('leaveRequests', where('storeId', '==', Number(sh.id))).catch(() => [])) if (x.status === 'approved' && x.from <= date && x.to >= date) onLeave.add(x.userId);
+    const out = shops.map((sh) => ({ id: sh.id, name: sh.name, people: staff.filter((r) => (r.storeIds || []).map(Number).includes(Number(sh.id)) || (r.role === 'owner' && Number(r.worksIn) === Number(sh.id)) || present.get(r.id)?.storeId === sh.id).map((r) => { const p = present.get(r.id); const lv = onLeave.has(r.id); const off = lv || (Number.isInteger(r.dayOff) && r.dayOff === dow);
+      return { id: r.id, name: r.name, state: p ? (p.outTs ? 'left' : 'in') : off ? 'off' : 'not_in', ...(lv && !p ? { on_leave: true } : {}), in_ts: p?.inTs ?? null, out_ts: p?.outTs ?? null, late_minutes: p ? judge(r, p, sh.id).lateMin : 0, late: p ? judge(r, p, sh.id).late : false, early_minutes: p ? judge(r, p, sh.id).early : 0, ...(leave.has(r.id) ? { att_id: leave.get(r.id).id, leave_reason: leave.get(r.id).leaveReason || '', leave_ok: leave.get(r.id).leaveOk ?? null, leave_by_name: leave.get(r.id).leaveByName || '' } : {}), sched_start: Number.isInteger(r.workStartMin) ? r.workStartMin : shopStart.get(Number(sh.id)), sched_end: Number.isInteger(r.workEndMin) ? r.workEndMin : null }; }).sort((a, b) => ({ in: 0, left: 1, not_in: 2, off: 3 }[a.state] - { in: 0, left: 1, not_in: 2, off: 3 }[b.state]) || a.name.localeCompare(b.name)) })).filter((x) => x.people.length);
     return { date, shops: out, photos: await staffPhotos() };
+  }
+  // ---- Leave: staff ask for days off, managers decide, approved leave shows on the board and in the plan ----
+  const LEAVE_TYPES = ['annual', 'sick', 'other'];
+  const isoOk = (x) => /^\d{4}-\d{2}-\d{2}$/.test(String(x || '')) && !Number.isNaN(Date.parse(`${x}T00:00:00Z`));
+  const leaveDays = (from, to, dayOff) => { let n = 0; for (let t = Date.parse(`${from}T00:00:00Z`); t <= Date.parse(`${to}T00:00:00Z`); t += 864e5) { if (!(Number.isInteger(dayOff) && new Date(t).getUTCDay() === dayOff)) n++; } return n; };
+  const leaveView = (x) => ({ id: x.id, user_id: x.userId, name: x.userName, store_id: x.storeId, type: x.type, from: x.from, to: x.to, days: x.days, reason: x.reason || '', status: x.status, decided_by: x.decidedByName || '', note: x.note || '', at: x.createdAt || 0 });
+  async function leaveGet() {
+    need('attendance.use'); const uid = S().uid; const today = dateOf(now()); const year = today.slice(0, 4);
+    const mine = (await list('leaveRequests', where('userId', '==', uid)).catch(() => [])).sort((a, b) => (b.from < a.from ? -1 : 1));
+    const sw = (await swOf(S().storeId)) || {}; const allowance = Number(sw.leave_days_per_year ?? 18);
+    const inYear = mine.filter((x) => x.type === 'annual' && String(x.from).startsWith(year));
+    let team = null;
+    if (can('attendance.manage')) {
+      const rows = (await Promise.all((S().stores || []).map((id) => list('leaveRequests', where('storeId', '==', Number(id))).catch(() => [])))).flat();
+      const shops = new Map((await B.loadStores()).map((x) => [x.id, x.name]));
+      const view = (x) => ({ ...leaveView(x), shop: shops.get(Number(x.storeId)) || '' });
+      const pending = rows.filter((x) => x.status === 'pending' && (x.userId !== uid || S().isSuper)).sort((a, b) => (a.from < b.from ? -1 : 1)).map((x) => ({ ...view(x), clash: rows.filter((y) => y.id !== x.id && y.status === 'approved' && Number(y.storeId) === Number(x.storeId) && y.from <= x.to && y.to >= x.from).map((y) => y.userName) }));
+      const plan = rows.filter((x) => x.status === 'approved' && x.to >= today).sort((a, b) => (a.from < b.from ? -1 : 1)).map(view);
+      team = { pending, plan };
+    }
+    return { today, allowance, used: inYear.filter((x) => x.status === 'approved').reduce((n, x) => n + (x.days || 0), 0), pending_days: inYear.filter((x) => x.status === 'pending').reduce((n, x) => n + (x.days || 0), 0), mine: mine.map(leaveView), team };
+  }
+  async function leaveAsk(b) {
+    need('attendance.use'); if (S().isSuper) throw bad('NOT_FOR_ADMIN', 'The admin does not request leave.');
+    const type = LEAVE_TYPES.includes(b.type) ? b.type : 'annual'; const from = b.from, to = b.to || b.from; const today = dateOf(now());
+    if (!isoOk(from) || !isoOk(to)) throw bad('BAD_INPUT', 'Choose the dates.'); if (to < from) throw bad('BAD_INPUT', 'The last day is before the first day.'); if (from < today) throw bad('PAST', 'Leave must start today or later.');
+    if (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`) > 60 * 864e5) throw bad('TOO_LONG', 'Please ask for 60 days or fewer at a time.');
+    const reason = String(b.reason || '').trim().slice(0, 200); if (type === 'other' && reason.length < 3) throw bad('REASON', 'Please write a short reason.');
+    const dir = await read('staffDirectory', S().uid).catch(() => null); const days = leaveDays(from, to, Number.isInteger(dir?.dayOff) ? dir.dayOff : null);
+    if (days < 1) throw bad('BAD_INPUT', 'Those dates are only your day off.');
+    const mine = await list('leaveRequests', where('userId', '==', S().uid)).catch(() => []);
+    if (mine.some((x) => ['pending', 'approved'].includes(x.status) && x.from <= to && x.to >= from)) throw bad('OVERLAP', 'You already have leave on some of those days.');
+    const storeId = Number(S().storeId); const r = doc(collection(db, 'leaveRequests'));
+    await setDoc(r, { userId: S().uid, userName: S().user.name, storeId, type, from, to, days, reason, status: 'pending', createdAt: now() }).catch(wrap('Could not send'));
+    await audit(storeId, 'leave.request', 'leave', r.id, { from, to, days, type }).catch(() => {}); return { ok: true, id: r.id, days };
+  }
+  async function leaveDecide(id, b) {
+    need('attendance.manage'); const x = await read('leaveRequests', id).catch(() => null); if (!x) throw notFound('Request not found.'); assertStore(x.storeId);
+    if (x.status !== 'pending') throw bad('NOT_PENDING', 'This request was already decided.'); if (x.userId === S().uid && !S().isSuper) throw bad('SELF', 'Someone else must decide your own request.');
+    const ok = !!b.ok; await updateDoc(ref('leaveRequests', id), { status: ok ? 'approved' : 'rejected', decidedBy: S().uid, decidedByName: S().user.name, decidedAt: now(), note: String(b.note || '').trim().slice(0, 200) }).catch(wrap('Could not save'));
+    await audit(Number(x.storeId), ok ? 'leave.approve' : 'leave.reject', 'leave', id, { user: x.userName, from: x.from, to: x.to }).catch(() => {}); return { ok: true };
+  }
+  async function leaveCancel(id) {
+    need('attendance.use'); const x = await read('leaveRequests', id).catch(() => null); if (!x || x.userId !== S().uid) throw notFound('Request not found.');
+    if (!(x.status === 'pending' || (x.status === 'approved' && x.from > dateOf(now())))) throw bad('LOCKED', 'This leave can no longer be cancelled here. Please ask your manager.');
+    await updateDoc(ref('leaveRequests', id), { status: 'cancelled', cancelledAt: now() }).catch(wrap('Could not save')); return { ok: true };
   }
   // The attendance coach: Claude writes a short note for each person every morning (a Mac mini job) and answers their questions.
   // Everyone reads only their own note and chat; managers and the owner can read the notes of their shops.
@@ -780,6 +827,10 @@ export function createExtras(B) {
     if (method === 'POST' && path === '/attendance/clock-out') return clockOut(b);
     if (method === 'GET' && path === '/attendance/board') return attBoard();
     if (method === 'GET' && path === '/attendance/ranks') return attRanks(q);
+    if (method === 'GET' && path === '/leave') return leaveGet();
+    if (method === 'POST' && path === '/leave') return leaveAsk(b);
+    if (method === 'POST' && (m = path.match(/^\/leave\/([^/]+)\/decide$/))) return leaveDecide(m[1], b);
+    if (method === 'POST' && (m = path.match(/^\/leave\/([^/]+)\/cancel$/))) return leaveCancel(m[1]);
     if (method === 'GET' && path === '/attendance/advice') return advGet();
     if (method === 'POST' && path === '/attendance/advice/chat') return advSend(b);
     if (method === 'GET' && path === '/attendance/staff') return attStaff(q);

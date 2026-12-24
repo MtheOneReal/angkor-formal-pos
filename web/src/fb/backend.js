@@ -26,7 +26,7 @@ export const SWITCH_DEFAULTS = {
   require_scan_to_sell: false, blind_counts: false, registered_devices_only: false, pin_every_discount: false, pin_every_return: true, receipt_required: false,
   customer_required: false, autolock_minutes: 2, telegram_summary: false, cashier_see_other_stock: true, show_exact_other_qty: true,
   owner_approval_large_transfer: false, large_transfer_pieces: 20, cashier_discount_limit_percent: 10,
-  work_start_minutes: 540, late_grace_minutes: 0,
+  work_start_minutes: 540, late_grace_minutes: 0, leave_days_per_year: 18,
 };
 const OWNER_ONLY = ['orders.manage', 'users.manage', 'settings.manage', 'transfer.resolve', 'dashboard.all_stores', 'payroll.view', 'capital.manage'];
 

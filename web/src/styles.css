@@ -857,3 +857,13 @@ h1:has(> .ic), h3:has(> .ic) { display:flex; align-items:center; gap:8px; }
 
 .coach-chat-tog{border-top:0;padding-top:4px;padding-bottom:10px;font-weight:600}.coach-chev{transition:transform .15s;transform:rotate(-90deg);flex:0 0 auto;color:var(--muted,#8a7d6b)}.coach-chev.open{transform:rotate(0)}
 .coach-tog:hover{background:rgba(140,125,105,.1)}
+
+/* Leave */
+.lv-col{display:grid;gap:12px;align-content:start;min-width:0}
+.lv-bal{padding:14px 18px 16px;display:grid;gap:8px}.lv-big{font-size:15px}.lv-big b{font-size:30px;font-weight:700;margin-right:4px}
+.lv-bar{display:flex;height:8px;border-radius:4px;background:rgba(140,125,105,.2);overflow:hidden}.lv-bar i{display:block;height:8px;background:#3f9a63}.lv-bar i.p{background:#d98c3a}
+.lv-form{padding:14px 18px 18px;display:grid;gap:12px}.lv-form label{display:grid;gap:4px;font-size:13px;color:var(--muted,#8a7d6b)}
+.lv-dates{display:grid;grid-template-columns:1fr 1fr;gap:10px}.lv-dates input,.lv-form input{min-width:0;width:100%}
+.lv-act{display:flex;gap:8px;margin-top:4px}.lv-clash{color:#b46a1a}.theme-dark .lv-clash{color:#e0a05c}
+.lv-when{text-align:right}
+@media (max-width:480px){.lv-dates{grid-template-columns:1fr}.lv-when{text-align:left}}
