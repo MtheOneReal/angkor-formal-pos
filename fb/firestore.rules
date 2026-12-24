@@ -294,7 +294,8 @@ service cloud.firestore {
 
     match /incomePending/{id} {
       allow read: if active() && isLead() && inStore(resource.data.storeId);
-      allow create, delete: if false;
+      allow create: if false;
+      allow delete: if testReset();
       allow update: if leadOf(resource.data.storeId);
     }
     match /incomePendingPhotos/{id} {

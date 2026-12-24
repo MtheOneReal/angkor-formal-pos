@@ -63,7 +63,7 @@ function Board() {
 }
 
 function Mine({ onIn }) {
-  const { me } = useApp(); const [m, setM] = useState(null); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false); const [scan, setScan] = useState(false); const [why, setWhy] = useState(null);
+  const { me } = useApp(); const admin = !!me.is_super && !me.preview; const [m, setM] = useState(null); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false); const [scan, setScan] = useState(false); const [why, setWhy] = useState(null);
   const load = () => api.get(`/attendance/me${qs({ store_id: me.store_id })}`).then(setM).catch((e) => setErr(e.message));
   useEffect(() => { load(); }, [me.store_id]);
   // Clocking out needs the phone's location too (no selfie), so nobody can clock out from home.
@@ -72,18 +72,20 @@ function Mine({ onIn }) {
     navigator.geolocation.getCurrentPosition((p) => res({ lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy }),
       (e) => rej(new Error(e && e.code === 1 ? 'To clock out, allow Location for this website in your phone settings, then tap Clock out again.' : 'Could not find your location. Turn on Location, then tap Clock out again.')), { enableHighAccuracy: true, timeout: 20000, maximumAge: 10000 });
   });
-  const act = async (what, reason) => { setBusy(true); setErr(''); try { const geo = what === 'clock-out' && m?.checks?.geo ? await here() : {}; setM(await api.post(`/attendance/${what}`, { store_id: me.store_id, ...geo, ...(reason ? { reason } : {}) })); setWhy(null); } catch (e) { setErr(e.message); } finally { setBusy(false); } };
+  const act = async (what, reason) => { setBusy(true); setErr(''); try { const geo = what === 'clock-out' && !admin && m?.checks?.geo ? await here() : {}; setM(await api.post(`/attendance/${what}`, { store_id: me.store_id, ...geo, ...(reason ? { reason } : {}) })); setWhy(null); } catch (e) { setErr(e.message); } finally { setBusy(false); } };
   useEffect(() => { if (m) onIn(!!m.record); }, [m]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!m) return null;
   const r = m.record;
   return (
     <>
       <div className="card att-clock">
-        {!r && <button className="btn primary big att-btn" disabled={busy} onClick={() => setScan(true)}><BI k="camera" h={150} /> Clock in</button>}
+        {!r && <button className="btn primary big att-btn" disabled={busy} onClick={() => (admin ? act('clock-in') : setScan(true))}><BI k="camera" h={150} /> Clock in</button>}
         {r && <>
           <div className="att-info"><p>Arrived at <b>{clock(r.in_ts)}</b> {r.late_minutes > 0 && <span className={`badge ${r.excused ? 'ok' : 'out'}`}>{r.excused ? 'late (excused)' : `late ${r.late_minutes} min`}</span>}</p>{r.out_ts && <p>Left at <b>{clock(r.out_ts)}</b> {r.auto_out && <span className="muted small">(automatic)</span>} {r.left_early_minutes > 0 && <span className="badge low">left {r.left_early_minutes} min early</span>}</p>}</div>
-          {!r.out_ts && <button className="btn primary big att-btn" disabled={busy} onClick={() => { const nowMin = (() => { const x = new Date().toLocaleTimeString('en-GB', { timeZone: 'Asia/Phnom_Penh', hour: '2-digit', minute: '2-digit' }).split(':'); return Number(x[0]) * 60 + Number(x[1]); })(); if (m.my_end_minutes != null && nowMin < m.my_end_minutes) setWhy(''); else act('clock-out'); }}>Clock out</button>}
+          {!r.out_ts && <button className="btn primary big att-btn" disabled={busy} onClick={() => { if (admin) { act('clock-out'); return; } const nowMin = (() => { const x = new Date().toLocaleTimeString('en-GB', { timeZone: 'Asia/Phnom_Penh', hour: '2-digit', minute: '2-digit' }).split(':'); return Number(x[0]) * 60 + Number(x[1]); })(); if (m.my_end_minutes != null && nowMin < m.my_end_minutes) setWhy(''); else act('clock-out'); }}>Clock out</button>}
+          {r.out_ts && admin && <button className="btn big att-btn" disabled={busy} onClick={() => act('clock-in')}>Clock in again</button>}
         </>}
+        {admin && <p className="muted small" style={{ margin: '8px 0 0' }}>Admin: no photo, location or time limits. Your clock-ins are never counted in the rankings.</p>}
         {why !== null && <div style={{ marginTop: 10 }}>
           <p className="small" style={{ margin: '0 0 6px' }}><b>Leaving before {hhmm(m.my_end_minutes)}.</b> Why are you leaving early?</p>
           <textarea rows={3} value={why} onChange={(e) => setWhy(e.target.value)} placeholder="Reason" style={{ width: '100%' }} />

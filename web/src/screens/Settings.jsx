@@ -441,7 +441,7 @@ function TestReset() {
   return (
     <div className="card" style={{ maxWidth: 520 }}>
       <h3>Reset test data</h3>
-      <p className="muted">Clears everything created while testing: sales, receipts, shifts, stock counts, transfers, customers, expenses, attendance and the activity log. Stores, staff accounts, exchange rate and settings are kept.</p>
+      <p className="muted">Sets the app back to zero: sales, receipts, shifts, stock counts, transfers, customers, expenses, income, attendance, daily tasks, profit shares and the activity log. Stores, staff accounts, exchange rate and settings are kept.</p>
       <label className="row" style={{ textTransform: 'none', fontSize: 14, color: 'var(--text)' }}><input type="checkbox" style={{ width: 20, minHeight: 20 }} checked={cat} onChange={(e) => setCat(e.target.checked)} />Also delete all products (the catalogue)</label>
       <label className="row" style={{ textTransform: 'none', fontSize: 14, color: 'var(--text)' }}><input type="checkbox" style={{ width: 20, minHeight: 20 }} checked={capx} onChange={(e) => setCapx(e.target.checked)} />Also delete shareholders and capital payments</label>
       <p className="small muted">This cannot be undone. Type RESET to confirm.</p>

@@ -906,3 +906,11 @@ test('import old records: owner only, skips what is already there, creates new c
   await api.post('/auth/login', { email: 'mgr@x.com', password: 'Mgr-pass-123' });
   await fails(api.post('/expenses/import', { store_id: 1, rows }), 'FORBIDDEN');
 });
+
+test('attendance: the super admin clocks in and out any time with no photo, place or reason, again and again, and is never counted', async () => {
+  const { api } = await setup();
+  const i = await api.post('/attendance/clock-in', { store_id: 1 }); assert.ok(i.record);
+  const o = await api.post('/attendance/clock-out', { store_id: 1 }); assert.ok(o.record.out_ts);
+  const again = await api.post('/attendance/clock-in', { store_id: 1 }); assert.equal(again.record.out_ts, null);
+  const l = await api.get('/attendance?store_id=1'); assert.equal(l.rows.length, 0); assert.equal(l.summary.length, 0);
+});

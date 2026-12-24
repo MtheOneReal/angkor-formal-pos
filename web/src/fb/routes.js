@@ -65,7 +65,7 @@ export function createApi(B, extra = {}) {
     need('settings.manage'); if (!S().isSuper) throw forbidden('Only the super admin can reset.');
     if (b.confirm !== 'RESET') throw bad('CONFIRM', 'Type RESET to confirm.');
     await setDoc(ref('settings', 'testMode'), { enabled: true, ts: ts(), by: S().uid });
-    const cols = ['sales', 'returns', 'shifts', 'dailyStats', 'itemStats', 'monthStats', 'approvals', 'transfers', 'movements', 'stock', 'counters', 'expenses', 'expensePhotos', 'attendance', 'customers', ...(b.catalogue ? ['items', 'designs', 'costs'] : []), ...(b.capital ? ['capitalPayments', 'shareholders'] : []), 'balances', 'balancePayments', 'alterations', 'checklists', 'checklistPhotos', 'stocktakes', 'profitCloses', 'profitPayouts', 'auditLog'];
+    const cols = ['sales', 'returns', 'shifts', 'dailyStats', 'itemStats', 'monthStats', 'approvals', 'transfers', 'movements', 'stock', 'counters', 'expenses', 'expensePhotos', 'attendance', 'customers', ...(b.catalogue ? ['items', 'designs', 'costs'] : []), ...(b.capital ? ['capitalPayments', 'shareholders'] : []), 'balances', 'balancePayments', 'alterations', 'checklists', 'checklistPhotos', 'stocktakes', 'profitCloses', 'profitPayouts', 'auditLog', 'changeLog', 'income', 'incomePhotos', 'incomePending', 'incomePendingPhotos', 'attendancePresence', 'weeklyTasks'];
     let n = 0;
     for (const c of cols) {
       let docs; try { docs = (await getDocs(collection(db, c))).docs; } catch { throw bad('RESET_FAILED', `Could not read ${c}.`); }
@@ -77,6 +77,7 @@ export function createApi(B, extra = {}) {
     }
     if (b.catalogue) await setDoc(ref('meta', 'ids'), { design: 0, item: 0, transfer: 0 });
     else { const m = (await read('meta', 'ids')) || {}; await setDoc(ref('meta', 'ids'), { ...m, transfer: 0 }); }
+    await setDoc(ref('settings', 'testMode'), { enabled: false, ts: ts(), by: S().uid }).catch(() => {}); // delete permission is closed again
     B.clearCaches(); await B.startSession();
     await audit(null, 'test.reset', 'system', 'all', { removed: n, catalogue: !!b.catalogue }); return { ok: true, removed: n };
   }

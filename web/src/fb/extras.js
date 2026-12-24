@@ -440,35 +440,37 @@ export function createExtras(B) {
   }
   async function clockIn(b) {
     need('attendance.use'); const storeId = assertStore(b.store_id); const t = now(); const date = dateOf(t); const id = attId(storeId, S().uid, date);
-    if (await read('attendance', id)) throw bad('ALREADY_IN', 'You have already clocked in today.');
+    // The super admin can clock in any time, anywhere, as often as wanted; those records are marked admin and never counted anywhere.
+    const adm = !!S().isSuper;
+    if (await read('attendance', id)) { if (!adm) throw bad('ALREADY_IN', 'You have already clocked in today.'); const wb = writeBatch(db); wb.delete(ref('attendance', id)); wb.delete(ref('attendancePresence', `${date}_${S().uid}`)); await wb.commit().catch(wrap('Could not clock in again')); }
     const chk = await checksOf(storeId); let selfie = null; let distM = null; const sch = await schedOf(S().uid);
-    if (chk.geo) {
+    if (chk.geo && !adm) {
       const la = Number(b.lat); const lo = Number(b.lng); const acc = Math.min(Math.max(Number(b.acc) || 0, 0), 50);
       if (!Number.isFinite(la) || !Number.isFinite(lo) || b.lat == null) throw bad('NO_LOCATION', 'Allow your phone to share its location, then try again.');
       distM = Math.round(meters(chk.geo.lat, chk.geo.lng, la, lo));
       if (distM > chk.geo.radius + acc) throw bad('TOO_FAR', `You are about ${distM} m from the shop. Clock in when you are at the shop.`);
     }
-    {
+    if (!adm) {
       if (typeof b.selfie !== 'string' || !b.selfie.startsWith('data:image/jpeg') || b.selfie.length > 150000) throw bad('SELFIE_REQUIRED', 'Take a selfie to clock in.');
       selfie = b.selfie;
     }
-    await setDoc(ref('attendance', id), { storeId, userId: S().uid, userName: S().user.name, date, month: date.slice(0, 7), inTs: t, outTs: null, manual: false, excused: false, ...(selfie ? { selfie } : {}), ...(distM != null ? { distM } : {}), ...(sch.schedStart != null ? { schedStart: sch.schedStart } : {}), ...(sch.schedEnd != null ? { schedEnd: sch.schedEnd } : {}) }).catch(wrap('Could not clock in'));
+    await setDoc(ref('attendance', id), { storeId, userId: S().uid, userName: S().user.name, date, month: date.slice(0, 7), inTs: t, outTs: null, manual: false, excused: false, ...(adm ? { admin: true } : {}), ...(selfie ? { selfie } : {}), ...(distM != null ? { distM } : {}), ...(sch.schedStart != null ? { schedStart: sch.schedStart } : {}), ...(sch.schedEnd != null ? { schedEnd: sch.schedEnd } : {}) }).catch(wrap('Could not clock in'));
     // Simple "who is in" board for the team: a small copy of the arrival, readable by everyone signed in.
-    { const sw0 = await swOf(storeId); const li = lateInfo({ inTs: t, schedStart: sch.schedStart, excused: false }, sw0); await setDoc(ref('attendancePresence', `${date}_${S().uid}`), { date, userId: S().uid, userName: S().user.name, storeId, inTs: t, outTs: null, late: li.late, lateMin: li.late_minutes, earlyMin: Math.max(0, (sch.schedStart ?? sw0?.work_start_minutes ?? 540) - localMinutes(t)), feeCents: li.late ? await deductionCents().catch(() => 0) : 0, leftEarlyMin: 0 }).catch(() => {}); }
+    { const sw0 = await swOf(storeId); const li = lateInfo({ inTs: t, schedStart: sch.schedStart, excused: false }, sw0); await setDoc(ref('attendancePresence', `${date}_${S().uid}`), { date, userId: S().uid, userName: S().user.name, storeId, inTs: t, outTs: null, ...(adm ? { admin: true } : {}), late: li.late, lateMin: li.late_minutes, earlyMin: Math.max(0, (sch.schedStart ?? sw0?.work_start_minutes ?? 540) - localMinutes(t)), feeCents: li.late ? await deductionCents().catch(() => 0) : 0, leftEarlyMin: 0 }).catch(() => {}); }
     return attMine({ store_id: storeId });
   }
   async function clockOut(b) {
     need('attendance.use'); const storeId = assertStore(b.store_id); const date = dateOf(now()); const id = attId(storeId, S().uid, date);
-    const a = await read('attendance', id); if (!a) throw bad('NOT_IN', 'You have not clocked in today.'); if (a.outTs) throw bad('ALREADY_OUT', 'You have already clocked out.');
+    const a = await read('attendance', id); if (!a) throw bad('NOT_IN', 'You have not clocked in today.'); if (a.outTs && !S().isSuper) throw bad('ALREADY_OUT', 'You have already clocked out.');
     // Same place rule as clocking in (no selfie): leaving from home would hide an early leave.
-    { const chk = await checksOf(storeId); if (chk.geo) {
+    { const chk = await checksOf(storeId); if (chk.geo && !S().isSuper) {
       const la = Number(b.lat); const lo = Number(b.lng); const acc = Math.min(Math.max(Number(b.acc) || 0, 0), 50);
       if (!Number.isFinite(la) || !Number.isFinite(lo) || b.lat == null) throw bad('NO_LOCATION', 'Allow your phone to share its location, then try again.');
       const distM = Math.round(meters(chk.geo.lat, chk.geo.lng, la, lo));
       if (distM > chk.geo.radius + acc) throw bad('TOO_FAR', `You are about ${distM} m from the shop. Clock out when you are at the shop.`);
     } }
     const tOut = now(); const early = earlyInfo({ outTs: tOut, schedEnd: a.schedEnd }); const reason = String(b.reason || '').trim().slice(0, 200);
-    if (early > 0 && reason.length < 2) throw bad('REASON_REQUIRED', 'You are leaving before your finishing time. Please write the reason.');
+    if (early > 0 && reason.length < 2 && !S().isSuper) throw bad('REASON_REQUIRED', 'You are leaving before your finishing time. Please write the reason.');
     await updateDoc(ref('attendance', id), { outTs: tOut, ...(early > 0 ? { leaveReason: reason } : {}) }).catch(wrap('Could not clock out'));
     await updateDoc(ref('attendancePresence', `${date}_${S().uid}`), { outTs: tOut, leftEarlyMin: early }).catch(() => {});
     return attMine({ store_id: storeId });
@@ -492,7 +494,7 @@ export function createExtras(B) {
     const start = period === 'week' ? weekOf(today) : period === 'month' ? `${today.slice(0, 8)}01` : `${today.slice(0, 4)}-01-01`;
     const shops = new Map((await list('publicStores')).map((x) => [Number(x.id), x.name]));
     const per = new Map();
-    for (const r of await list('attendancePresence', where('date', '>=', start))) {
+    for (const r of (await list('attendancePresence', where('date', '>=', start))).filter((x) => !x.admin)) {
       const p = per.get(r.userId) || { id: r.userId, name: r.userName, shop: '', lateDays: 0, lateMin: 0, earlyDays: 0, earlyMin: 0, leftDays: 0, leftMin: 0, cents: 0, last: '' };
       if (r.date >= p.last) { p.last = r.date; p.shop = shops.get(Number(r.storeId)) || ''; p.name = r.userName || p.name; }
       if (r.late) { p.lateDays += 1; p.lateMin += r.lateMin || 0; p.cents += r.feeCents || 0; }
@@ -508,7 +510,7 @@ export function createExtras(B) {
     const all = String(q.store_id) === 'all' && can('dashboard.all_stores');
     const stores = (await B.loadStores()).filter((x) => x.active !== false && x.kind !== 'warehouse'); const ids = all ? stores.filter((x) => S().stores.includes(x.id)).map((x) => x.id) : [assertStore(q.store_id || S().storeId)];
     const nm = new Map(stores.map((x) => [x.id, x.name])); const rows = []; let sw = null;
-    for (const id of ids) { const w = await swOf(id); sw = sw || w; for (const r of await list('attendance', where('storeId', '==', id), where('month', '==', month))) rows.push({ ...attView(r, w), store_name: nm.get(id) || '' }); }
+    for (const id of ids) { const w = await swOf(id); sw = sw || w; for (const r of (await list('attendance', where('storeId', '==', id), where('month', '==', month))).filter((x) => !x.admin)) rows.push({ ...attView(r, w), store_name: nm.get(id) || '' }); }
     rows.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : a.user_name.localeCompare(b.user_name)));
     const per = {};
     for (const v of rows) { const p = per[v.user_id] || (per[v.user_id] = { user_id: v.user_id, user_name: v.user_name, shop: v.store_name, days: 0, late_days: 0, late_minutes: 0, fee_cents: 0, early_days: 0, early_minutes: 0 }); p.days += 1; if (v.left_early_minutes > 0) { p.early_days += 1; p.early_minutes += v.left_early_minutes; } if (v.late) { p.late_days += 1; p.late_minutes += v.late_minutes; p.fee_cents += fee; } }
@@ -562,7 +564,7 @@ export function createExtras(B) {
     need('payroll.view'); const month = monthOk(q.month); const ded = await deductionCents(); const only = q.store_id && q.store_id !== 'all' ? Number(q.store_id) : null;
     const users = (await list('users')).filter((u) => u.active === true && ((u.salaryCents || 0) > 0 || u.role !== 'owner'));
     const stores = (await B.loadStores()).filter((s) => s.active !== false && s.kind !== 'warehouse');
-    const att = []; for (const st of stores) for (const a of await list('attendance', where('storeId', '==', st.id), where('month', '==', month))) att.push({ a, sw: st.switches });
+    const att = []; for (const st of stores) for (const a of (await list('attendance', where('storeId', '==', st.id), where('month', '==', month))).filter((x) => !x.admin)) att.push({ a, sw: st.switches });
     const rows = []; const homeOf = (u) => Number((u.storeIds || [])[0]) || stores[0]?.id;
     for (const u of users) {
       if (only && homeOf(u) !== only) continue;
