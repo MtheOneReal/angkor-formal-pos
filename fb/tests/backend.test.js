@@ -966,3 +966,10 @@ test('attendance: lateness is judged against the hours as they are now, so a per
   await api.post('/attendance/hours', { store_id: 1, user_id: cas.id, start: '08:00', end: '19:30' }); // a 08:00 start: 10:00 is 2 hours late
   const late = await one(); assert.equal(late.late, true); assert.equal(late.late_minutes, 120);
 });
+
+test('attendance: the admin never appears in records, summary or rankings, even for old records without the admin flag', async () => {
+  const { api } = await setup();
+  await api.post('/attendance/clock-in', { store_id: 1 }); await api.post('/attendance/clock-out', { store_id: 1 });
+  const l = await api.get('/attendance?store_id=1&month=2026-10'); assert.equal(l.rows.length, 0); assert.equal(l.summary.length, 0);
+  const r = await api.get('/attendance/ranks?period=month'); assert.equal((r.late || []).length, 0);
+});
