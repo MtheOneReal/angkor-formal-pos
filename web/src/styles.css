@@ -822,7 +822,7 @@ h1:has(> .ic), h3:has(> .ic) { display:flex; align-items:center; gap:8px; }
 .atb-t{font-size:14px;font-variant-numeric:tabular-nums}
 .atb-c{gap:4px}.atb-c .badge{align-self:flex-start}
 .badge.early-in{background:rgba(70,130,200,.14);color:#2b67a8;border-color:rgba(70,130,200,.45)}.theme-dark .badge.early-in{color:#8db8e8}
-.badge.working{background:rgba(70,130,200,.14);color:#2b67a8;border-color:rgba(70,130,200,.45)}.theme-dark .badge.working{color:#8db8e8}
+.badge.working{color:var(--ok);border-color:var(--ok);background:color-mix(in srgb,var(--ok) 14%,transparent);font-weight:600;display:inline-flex;align-items:center;gap:6px}.badge.working::before{content:'';width:7px;height:7px;border-radius:50%;background:var(--ok);flex:0 0 auto}@media (prefers-reduced-motion:no-preference){.badge.working::before{animation:wkpulse 2s ease-in-out infinite}}@keyframes wkpulse{50%{opacity:.35}}
 .atb-bar{display:block;height:5px;border-radius:3px;background:rgba(140,125,105,.2);width:100%;max-width:140px}.atb-bar i{display:block;height:5px;border-radius:3px;background:#3f9a63}.atb-bar i.late{background:#d05a5a}.atb-bar i.warn{background:#d98c3a}
 .atb-ph{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 18px;font-weight:600;border-bottom:1px solid var(--line,#ddd)}
 .atb-pr{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 18px;border-top:1px solid color-mix(in srgb,var(--line,#ddd) 55%,transparent);font-size:14px;flex-wrap:wrap}
