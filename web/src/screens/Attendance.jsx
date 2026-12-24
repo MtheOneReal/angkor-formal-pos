@@ -41,7 +41,7 @@ function Board() {
   useEffect(() => { api.get('/attendance/board').then(setB).catch(() => {}); const id = setInterval(() => api.get('/attendance/board').then(setB).catch(() => {}), 60000); return () => clearInterval(id); }, []);
   if (!b || b.locked || !b.shops) return null;
   const tag = (p) => (p.state === 'in' || p.state === 'left' ? (p.late ? <span className="badge late">{L(`Late ${p.late_minutes} min`, `យឺត ${p.late_minutes} នាទី`)}</span> : <span className="badge ontime">{L('On time', 'ទាន់ម៉ោង')}</span>) : null);
-  const txt = (p) => (p.state === 'in' ? `${L('In', 'ចូល')} ${clock(p.in_ts)}` : p.state === 'left' ? `${clock(p.in_ts)} – ${clock(p.out_ts)}` : p.state === 'off' ? L('Day off', 'ឈប់សម្រាក') : L('Not in yet', 'មិនទាន់ចូល'));
+  const txt = (p) => (p.state === 'off' ? L('Day off', 'ឈប់សម្រាក') : `${L('In', 'ចូល')} ${p.in_ts ? clock(p.in_ts) : '—'}  ·  ${L('Out', 'ចេញ')} ${p.out_ts ? clock(p.out_ts) : '—'}`);
   const tabs = [['today', 'Today', 'ថ្ងៃនេះ'], ['week', 'This week', 'សប្តាហ៍នេះ'], ['month', 'This month', 'ខែនេះ'], ['year', 'This year', 'ឆ្នាំនេះ']];
   return (
     <div style={{ marginTop: 14 }}>
@@ -52,7 +52,7 @@ function Board() {
           <h3 style={{ marginBottom: 6 }}>{sh.name}</h3>
           {sh.people.map((p) => (
             <div key={p.id} className="row" style={{ justifyContent: 'space-between', alignItems: 'center', padding: '6px 0', borderTop: '1px solid var(--line, #eee)' }}>
-              <span className="att-who"><b>{p.name}</b>{tag(p)}<span className="muted small">{txt(p)}</span></span>
+              <span className="att-who"><span className="att-line"><b>{p.name}</b>{tag(p)}</span><span className="muted small att-time">{txt(p)}</span></span>
               <span style={{ display: 'flex', gap: 6, alignItems: 'center' }}><span className={`badge ${p.state === 'in' ? 'ok' : p.state === 'left' ? 'low' : ''}`}>{p.state === 'in' ? L('Working', 'កំពុងធ្វើការ') : p.state === 'left' ? L('Left', 'បានចេញ') : p.state === 'off' ? L('Off', 'ឈប់') : L('Not working', 'មិនធ្វើការ')}</span></span>
             </div>
           ))}
