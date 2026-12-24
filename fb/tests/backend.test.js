@@ -1035,3 +1035,18 @@ test('leave: a half day counts 0.5, moves the hours on the board, and is not cal
   const mine = await api.get('/attendance/me?store_id=1'); assert.equal(mine.my_start_minutes, 810);
   const inn = await api.post('/attendance/clock-in', { store_id: 1, selfie: 'data:image/jpeg;base64,AAAA' }); assert.equal(inn.record.late, false); // 10:00 would be 120 min late on the normal 8:00 start
 });
+
+test('attendance: after finishing time, away from the shop clocks the person out; at the shop it does not', async () => {
+  const { api } = await setup();
+  const staff = await api.get('/attendance/staff?store_id=1'); const me = staff.find((x) => x.name === 'Cashier');
+  await api.post('/attendance/settings', { store_id: 1, lat: 11.5564, lng: 104.9282, radius: 150 });
+  await api.post('/attendance/hours', { store_id: 1, user_id: me.id, start: '07:00', end: '09:00', day_off: 0 }); // test clock is 10:00, so the day is over
+  const pub = await api.get('/public/stores/1/staff'); await api.post('/auth/logout');
+  await api.post('/auth/pin-login', { store_id: 1, user_id: pub.find((x) => x.name === 'Cashier').id, pin: '123456' });
+  await api.post('/attendance/clock-in', { store_id: 1, selfie: 'data:image/jpeg;base64,AAAA', lat: 11.5565, lng: 104.9283, acc: 10 });
+  assert.equal((await api.post('/attendance/away-out', { store_id: 1, lat: 11.5565, lng: 104.9283, acc: 10 })).skipped, 'at_shop');
+  assert.equal((await api.post('/attendance/away-out', { store_id: 1 })).skipped, 'no_location');
+  const r = await api.post('/attendance/away-out', { store_id: 1, lat: 11.58, lng: 104.93, acc: 10 }); assert.equal(r.out, true);
+  const m = await api.get('/attendance/me?store_id=1'); assert.ok(m.record.out_ts); assert.equal(m.record.auto_out, true);
+  assert.equal((await api.post('/attendance/away-out', { store_id: 1, lat: 11.58, lng: 104.93, acc: 10 })).skipped, 'none');
+});

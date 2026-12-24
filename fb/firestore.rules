@@ -405,7 +405,7 @@ service cloud.firestore {
           && request.resource.data.inTs >= request.time.toMillis() - 300000 && request.resource.data.inTs <= request.time.toMillis() + 300000)
         || (leadOf(request.resource.data.storeId) && (isOwner() || request.resource.data.userId != request.auth.uid)));
       allow update: if active() && (
-        (resource.data.userId == request.auth.uid && onlyChanges(['outTs', 'leaveReason']) && resource.data.outTs == null
+        (resource.data.userId == request.auth.uid && onlyChanges(['outTs', 'leaveReason', 'autoOut']) && resource.data.outTs == null
           && request.resource.data.outTs >= request.time.toMillis() - 300000 && request.resource.data.outTs <= request.time.toMillis() + 300000)
         || (leadOf(resource.data.storeId) && (isOwner() || resource.data.userId != request.auth.uid)));
       allow delete: if leadOf(resource.data.storeId) && (isOwner() || resource.data.userId != request.auth.uid);

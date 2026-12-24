@@ -447,8 +447,9 @@ export function createExtras(B) {
     need('attendance.use'); const storeId = assertStore(q.store_id || S().storeId); const date = dateOf(now());
     const a = await read('attendance', attId(storeId, S().uid, date)); const sw = await swOf(storeId);
     const mySched = await schedOf(S().uid, storeId);
+    const yday = dateOf(now() - 864e5); const ya = S().isSuper ? null : await read('attendance', attId(storeId, S().uid, yday)).catch(() => null);
     if (a && !(await read('attendancePresence', `${date}_${S().uid}`).catch(() => null))) { const li = lateInfo(a, sw); await setDoc(ref('attendancePresence', `${date}_${S().uid}`), { date, userId: S().uid, userName: a.userName || S().user.name, storeId, inTs: a.inTs, outTs: a.outTs ?? null, late: li.late, lateMin: li.late_minutes, earlyMin: Math.max(0, (a.schedStart ?? sw?.work_start_minutes ?? 540) - localMinutes(a.inTs)), feeCents: li.late ? await deductionCents().catch(() => 0) : 0, leftEarlyMin: earlyInfo(a) }).catch(() => {}); }
-    return { date, my_start_minutes: mySched.schedStart ?? sw.work_start_minutes, my_end_minutes: mySched.schedEnd, checks: await checksOf(storeId), record: a ? attView(a, sw) : null, work_start_minutes: sw.work_start_minutes, late_grace_minutes: sw.late_grace_minutes };
+    return { date, my_start_minutes: mySched.schedStart ?? sw.work_start_minutes, my_end_minutes: mySched.schedEnd, checks: await checksOf(storeId), record: a ? attView(a, sw) : null, forgot: ya && ya.autoOut ? { date: yday, out_ts: ya.outTs ?? null } : null, work_start_minutes: sw.work_start_minutes, late_grace_minutes: sw.late_grace_minutes };
   }
   async function clockIn(b) {
     need('attendance.use'); const storeId = assertStore(b.store_id); const t = now(); const date = dateOf(t); const id = attId(storeId, S().uid, date);
@@ -486,6 +487,20 @@ export function createExtras(B) {
     await updateDoc(ref('attendance', id), { outTs: tOut, ...(early > 0 ? { leaveReason: reason } : {}) }).catch(wrap('Could not clock out'));
     await updateDoc(ref('attendancePresence', `${date}_${S().uid}`), { outTs: tOut, leftEarlyMin: early }).catch(() => {});
     return attMine({ store_id: storeId });
+  }
+  // After finishing time, if the phone is away from the shop and the person never clocked out, clock them out now. The app asks this whenever it is open after hours.
+  async function awayOut(b) {
+    need('attendance.use'); if (S().isSuper) return { skipped: 'admin' }; const storeId = assertStore(b.store_id); const date = dateOf(now()); const id = attId(storeId, S().uid, date);
+    const a = await read('attendance', id); if (!a || a.outTs) return { skipped: 'none' };
+    if (!Number.isInteger(a.schedEnd) || localMinutes(now()) < a.schedEnd) return { skipped: 'not_yet' };
+    const chk = await checksOf(storeId); if (!chk.geo) return { skipped: 'no_geo' };
+    const la = Number(b.lat); const lo = Number(b.lng); const acc = Math.min(Math.max(Number(b.acc) || 0, 0), 100);
+    if (!Number.isFinite(la) || !Number.isFinite(lo) || b.lat == null) return { skipped: 'no_location' };
+    const distM = Math.round(meters(chk.geo.lat, chk.geo.lng, la, lo)); if (distM <= chk.geo.radius + acc + 50) return { skipped: 'at_shop' };
+    const tOut = now();
+    await updateDoc(ref('attendance', id), { outTs: tOut, autoOut: true }).catch(wrap('Could not clock out'));
+    await updateDoc(ref('attendancePresence', `${date}_${S().uid}`), { outTs: tOut, leftEarlyMin: 0 }).catch(() => {});
+    return { out: true };
   }
   // Who is working today, across every shop. Only people who have clocked in today can open it.
   async function attBoard() {
@@ -845,6 +860,7 @@ export function createExtras(B) {
     if (method === 'GET' && (m = path.match(/^\/attendance\/([^/]+)\/selfie$/))) return attSelfie(m[1]);
     if (method === 'POST' && path === '/attendance/clock-in') return clockIn(b);
     if (method === 'POST' && path === '/attendance/clock-out') return clockOut(b);
+    if (method === 'POST' && path === '/attendance/away-out') return awayOut(b);
     if (method === 'GET' && path === '/attendance/board') return attBoard();
     if (method === 'GET' && path === '/attendance/ranks') return attRanks(q);
     if (method === 'GET' && path === '/leave') return leaveGet();

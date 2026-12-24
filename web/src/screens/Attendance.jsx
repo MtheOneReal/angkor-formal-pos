@@ -141,10 +141,26 @@ function Mine({ onIn }) {
   });
   const act = async (what, reason) => { setBusy(true); setErr(''); try { const geo = what === 'clock-out' && !admin && m?.checks?.geo ? await here() : {}; setM(await api.post(`/attendance/${what}`, { store_id: sid, ...geo, ...(reason ? { reason } : {}) })); setWhy(null); } catch (e) { setErr(e.message); } finally { setBusy(false); } };
   useEffect(() => { if (m) onIn(!!m.record); }, [m]); // eslint-disable-line react-hooks/exhaustive-deps
+  // After finishing time, if the app is open and the phone is away from the shop, clock out automatically (the server re-checks everything).
+  useEffect(() => {
+    if (admin || !m || !m.record || m.record.out_ts || m.my_end_minutes == null || !m.checks?.geo || !navigator.geolocation) return undefined;
+    let stop = false; let ask = false;
+    const mins = () => { const x = new Date().toLocaleTimeString('en-GB', { timeZone: 'Asia/Phnom_Penh', hour: '2-digit', minute: '2-digit' }).split(':'); return Number(x[0]) * 60 + Number(x[1]); };
+    const check = async () => {
+      if (stop || ask || document.visibilityState !== 'visible' || mins() < m.my_end_minutes) return;
+      try { const pr = navigator.permissions && (await navigator.permissions.query({ name: 'geolocation' })); if (pr && pr.state !== 'granted') return; } catch { /* ignore */ }
+      ask = true;
+      navigator.geolocation.getCurrentPosition(async (p) => { try { const r = await api.post('/attendance/away-out', { store_id: sid, lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy }); if (r.out) load(); } catch { /* ignore */ } ask = false; }, () => { ask = false; }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
+    };
+    check(); const t = setInterval(check, 5 * 60000); document.addEventListener('visibilitychange', check);
+    return () => { stop = true; clearInterval(t); document.removeEventListener('visibilitychange', check); };
+  }, [m?.record?.out_ts, m?.my_end_minutes, m?.checks?.geo]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [seen, setSeen] = useState(() => { try { return localStorage.getItem('forgotSeen') || ''; } catch { return ''; } });
   if (!m) return null;
   const r = m.record; const lateB = (x) => x.late_minutes > 0 && <span className={`badge ${x.excused ? 'ok' : 'out'}`}>{x.excused ? 'late (excused)' : `late ${x.late_minutes} min`}</span>;
   return (
     <>
+      {m.forgot && m.forgot.date !== seen && <div className="card att-forgot"><span className="ci-pastel"><Ic k="warn" h={40} s={36} /></span><div className="grow"><b>You did not clock out yesterday</b><span className="muted small">{m.forgot.out_ts ? `The app clocked you out at ${clock(m.forgot.out_ts)}. ` : ''}Please remember to press Clock out when you leave.</span></div><button type="button" className="btn small" onClick={() => { setSeen(m.forgot.date); try { localStorage.setItem('forgotSeen', m.forgot.date); } catch { /* ignore */ } }}>Got it</button></div>}
       <div className={`card att-clock att-hero ${!r ? 'idle' : r.out_ts ? 'done' : 'work'}`}>
         <span className="att-ico"><Ic k="attendance" h={!r ? 210 : r.out_ts ? 265 : 150} s={52} /></span>
         <div className="att-info">
