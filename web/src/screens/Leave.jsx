@@ -79,7 +79,7 @@ function Sheet({ d, me, admin, L, km, onClose, onDone }) {
           {TYPES.map((t) => (<button type="button" key={t[0]} className={'lv2-type' + (type === t[0] ? ' on' : '')} aria-pressed={type === t[0]} onClick={() => setType(t[0])}><Ic k={t[3]} h={t[4]} s={34} /><span>{km ? t[2] : t[1]}</span></button>))}
         </div>
         <div className="lv2-cal">
-          <div className="lv2-cal-h"><button type="button" className="lv2-nav" onClick={() => shift(-1)} disabled={ym <= today.slice(0, 7)} aria-label="Previous month"><Chev left /></button><b>{km ? MONTHS_KM[m - 1] : MONTHS[m - 1]} {y}</b><button type="button" className="lv2-nav" onClick={() => shift(1)} aria-label="Next month"><Chev /></button></div>
+          <div className="lv2-cal-h"><button type="button" className="lv2-nav" onClick={() => shift(-1)} disabled={ym <= today.slice(0, 7)} aria-label={L('Previous month', 'ខែមុន')}><Chev left /></button><b>{km ? MONTHS_KM[m - 1] : MONTHS[m - 1]} {y}</b><button type="button" className="lv2-nav" onClick={() => shift(1)} aria-label={L('Next month', 'ខែបន្ទាប់')}><Chev /></button></div>
           <div className="lv2-grid lv2-wd">{WD.map((w, i) => <span key={i}>{w}</span>)}</div>
           <div className="lv2-grid">
             {cells.map((s, i) => { if (!s) return <span key={'e' + i} />; const past = s < today; const bk = isBooked(s); const isOff = Number.isInteger(off) && dowOf(s) === off; const st = s === from; const en = hi && s === hi && (to || s === from); const mid = from && hi && s > from && s < hi;

@@ -1,4 +1,5 @@
 // Small fetch wrapper. Every call carries the header the server requires.
+import { kmError } from './errKm.js';
 export class ApiError extends Error {
   constructor(status, code, message, extra) { super(message); this.status = status; this.code = code; this.extra = extra; }
 }
@@ -25,7 +26,7 @@ const viaFirebase = (method) => async (u, b = {}) => {
   fbPromise = fbPromise || import('./fb/real.js');
   const { fbApi } = await fbPromise;
   try { return await fbApi[method](u, b); } catch (e) {
-    const err = new ApiError(e.status || 500, e.code || 'ERROR', e.message || 'Something went wrong.', e.extra);
+    const err = new ApiError(e.status || 500, e.code || 'ERROR', kmError(e.message || 'Something went wrong.'), e.extra);
     if (err.status === 401 && u !== '/me' && !u.startsWith('/auth/')) window.dispatchEvent(new Event('af-logged-out'));
     throw err;
   }
