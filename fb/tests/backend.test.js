@@ -739,6 +739,27 @@ test('attendance: each person has their own start/end time; late and left-early 
   const l = await api.get('/attendance?store_id=1&month=2026-10'); assert.equal(l.summary[0].late_days, 0); assert.equal(l.summary[0].early_days, 1);
 });
 
+test('attendance: an early leave needs a reason, and a manager or the owner approves or rejects it; the board shows who', async () => {
+  const { api, cas } = await setup();
+  await api.post('/attendance/hours', { store_id: 1, user_id: cas.id, start: '08:00', end: '19:30' });
+  const pub = await api.get('/public/stores/1/staff'); await api.post('/auth/logout');
+  await api.post('/auth/pin-login', { store_id: 1, user_id: pub.find((x) => x.name === 'Cashier').id, pin: '123456' });
+  await api.post('/attendance/clock-in', { store_id: 1, selfie: 'data:image/jpeg;base64,AAAA' });
+  await fails(api.post('/attendance/clock-out', { store_id: 1 }), 'REASON_REQUIRED');
+  const out = await api.post('/attendance/clock-out', { store_id: 1, reason: 'Child is sick' }); assert.ok(out.record.left_early_minutes > 0);
+  const b0 = await api.get('/attendance/board'); const me0 = b0.shops.flatMap((x) => x.people).find((x) => x.id === cas.id);
+  assert.ok(me0.early_minutes > 0); assert.equal(me0.leave_reason, undefined); // staff see that someone left early, not why
+  await fails(api.post(`/attendance/${out.record.id}/leave-ok`, { ok: true }), 'FORBIDDEN');
+  await api.post('/auth/logout'); await api.post('/auth/login', { email: 'vibol@x.com', password: 'Strong-pass-1' });
+  await api.post('/attendance/clock-in', { store_id: 1 });
+  const b1 = await api.get('/attendance/board'); const p1 = b1.shops.flatMap((x) => x.people).find((x) => x.id === cas.id);
+  assert.equal(p1.leave_reason, 'Child is sick'); assert.equal(p1.leave_ok, null);
+  await api.post(`/attendance/${p1.att_id}/leave-ok`, { ok: true });
+  const p2 = (await api.get('/attendance/board')).shops.flatMap((x) => x.people).find((x) => x.id === cas.id); assert.equal(p2.leave_ok, 'approved'); assert.ok(p2.leave_by_name);
+  await api.post(`/attendance/${p1.att_id}/leave-ok`, { ok: false });
+  assert.equal((await api.get('/attendance/board')).shops.flatMap((x) => x.people).find((x) => x.id === cas.id).leave_ok, 'rejected');
+});
+
 test('staff phone number is saved and shown to the owner on the attendance staff list', async () => {
   const { api, cas } = await setup();
   await api.put(`/admin/users/${cas.id}`, { phone: '012 345 678' });

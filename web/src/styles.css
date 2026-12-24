@@ -807,3 +807,12 @@ h1:has(> .ic), h3:has(> .ic) { display:flex; align-items:center; gap:8px; }
 .att-av{overflow:hidden;box-shadow:0 0 0 2px transparent}.att-av img{width:100%;height:100%;object-fit:cover;display:block;background:#fff}.att-av.ok:has(img){box-shadow:0 0 0 2px rgba(70,150,95,.75)}.att-av.late:has(img){box-shadow:0 0 0 2px rgba(205,80,80,.8)}.att-av.idle:has(img){box-shadow:0 0 0 2px rgba(140,125,105,.45)}.att-av.idle img{filter:grayscale(.6);opacity:.85}
 .att-stat .small{white-space:nowrap}
 @media (max-width:360px){.att-stat .small{white-space:normal}}
+
+.early{color:#b86a1a;font-weight:700}.theme-dark .early{color:#e8a35a}
+.att-stat .early.small{font-weight:600}
+.att-leave{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;margin:2px 0 0 50px;padding:8px 10px;border-radius:12px;background:rgba(232,163,90,.13)}
+.att-why{display:flex;align-items:center;gap:8px;font-size:13px;min-width:0;flex:1 1 200px;overflow-wrap:anywhere}
+.att-ok{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.att-ok .btn{padding:6px 12px}
+.att-row{flex-wrap:wrap}.att-who{flex:1 1 120px}
+@media (max-width:360px){.att-leave{margin-left:0}}
+.att-leave .att-ok .btn{padding:3px 12px;font-size:13px;min-height:0;height:auto;line-height:1.5;border-radius:999px}

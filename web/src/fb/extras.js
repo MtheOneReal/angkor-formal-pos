@@ -412,7 +412,7 @@ export function createExtras(B) {
   const lateInfo = (a, sw) => { const start = a.schedStart ?? sw?.work_start_minutes ?? 540; const grace = sw?.late_grace_minutes ?? 0; const mins = localMinutes(a.inTs) - start; return { late_minutes: mins > grace ? mins : 0, late: mins > grace && !a.excused }; };
   const earlyInfo = (a) => { if (a.outTs == null || a.schedEnd == null) return 0; const m = a.schedEnd - localMinutes(a.outTs); return m > 0 && m < 720 ? m : 0; };
   const schedOf = async (uid) => { const d = await read('staffDirectory', uid).catch(() => null); return { schedStart: Number.isInteger(d?.workStartMin) ? d.workStartMin : null, schedEnd: Number.isInteger(d?.workEndMin) ? d.workEndMin : null, dayOff: Number.isInteger(d?.dayOff) ? d.dayOff : null }; };
-  const attView = (a, sw) => ({ id: a.id, store_id: a.storeId, user_id: a.userId, user_name: a.userName, date: a.date, in_ts: a.inTs, out_ts: a.outTs ?? null, manual: !!a.manual, excused: !!a.excused, has_selfie: !!a.selfie, dist_m: a.distM ?? null, sched_start: a.schedStart ?? null, sched_end: a.schedEnd ?? null, left_early_minutes: earlyInfo(a), auto_out: !!a.autoOut, leave_reason: a.leaveReason || '', ...lateInfo(a, sw) });
+  const attView = (a, sw) => ({ id: a.id, store_id: a.storeId, user_id: a.userId, user_name: a.userName, date: a.date, in_ts: a.inTs, out_ts: a.outTs ?? null, manual: !!a.manual, excused: !!a.excused, has_selfie: !!a.selfie, dist_m: a.distM ?? null, sched_start: a.schedStart ?? null, sched_end: a.schedEnd ?? null, left_early_minutes: earlyInfo(a), auto_out: !!a.autoOut, leave_reason: a.leaveReason || '', leave_ok: a.leaveOk ?? null, leave_by_name: a.leaveByName || '', ...lateInfo(a, sw) });
   const attId = (storeId, uid, date) => `${storeId}_${uid}_${date}`;
   // Per-shop clock-in check the owner can switch on: shop location. A live selfie is always required.
   const checksOf = async (storeId) => { const c = (await read('settings', 'attendanceChecks'))?.stores?.[String(storeId)] || {}; return { geo: c.lat != null && c.lng != null ? { lat: c.lat, lng: c.lng, radius: c.radius || 150 } : null }; };
@@ -483,9 +483,10 @@ export function createExtras(B) {
     const present = new Map((await list('attendancePresence', where('date', '==', date))).map((r) => [r.userId, r]));
     const shops = (await list('publicStores')).filter((x) => x.active !== false && x.kind !== 'warehouse');
     const staff = (await list('staffDirectory')).filter((r) => r.active !== false && (['manager', 'cashier'].includes(r.role) || (r.role === 'owner' && r.worksIn != null)));
+    const leave = new Map(); if (can('attendance.manage')) for (const p of present.values()) if ((p.leftEarlyMin || 0) > 0 && p.outTs && !p.admin) { const a = await read('attendance', attId(p.storeId, p.userId, date)).catch(() => null); if (a) leave.set(p.userId, a); }
     const shopStart = new Map(); for (const sh of shops) shopStart.set(Number(sh.id), (await swOf(sh.id))?.work_start_minutes ?? 540);
     const out = shops.map((sh) => ({ id: sh.id, name: sh.name, people: staff.filter((r) => (r.storeIds || []).map(Number).includes(Number(sh.id)) || (r.role === 'owner' && Number(r.worksIn) === Number(sh.id)) || present.get(r.id)?.storeId === sh.id).map((r) => { const p = present.get(r.id); const off = Number.isInteger(r.dayOff) && r.dayOff === dow;
-      return { id: r.id, name: r.name, state: p ? (p.outTs ? 'left' : 'in') : off ? 'off' : 'not_in', in_ts: p?.inTs ?? null, out_ts: p?.outTs ?? null, late_minutes: p?.late ? p.lateMin : 0, late: !!p?.late, sched_start: Number.isInteger(r.workStartMin) ? r.workStartMin : shopStart.get(Number(sh.id)), sched_end: Number.isInteger(r.workEndMin) ? r.workEndMin : null }; }).sort((a, b) => ({ in: 0, left: 1, not_in: 2, off: 3 }[a.state] - { in: 0, left: 1, not_in: 2, off: 3 }[b.state]) || a.name.localeCompare(b.name)) })).filter((x) => x.people.length);
+      return { id: r.id, name: r.name, state: p ? (p.outTs ? 'left' : 'in') : off ? 'off' : 'not_in', in_ts: p?.inTs ?? null, out_ts: p?.outTs ?? null, late_minutes: p?.late ? p.lateMin : 0, late: !!p?.late, early_minutes: p?.outTs ? (p.leftEarlyMin || 0) : 0, ...(leave.has(r.id) ? { att_id: leave.get(r.id).id, leave_reason: leave.get(r.id).leaveReason || '', leave_ok: leave.get(r.id).leaveOk ?? null, leave_by_name: leave.get(r.id).leaveByName || '' } : {}), sched_start: Number.isInteger(r.workStartMin) ? r.workStartMin : shopStart.get(Number(sh.id)), sched_end: Number.isInteger(r.workEndMin) ? r.workEndMin : null }; }).sort((a, b) => ({ in: 0, left: 1, not_in: 2, off: 3 }[a.state] - { in: 0, left: 1, not_in: 2, off: 3 }[b.state]) || a.name.localeCompare(b.name)) })).filter((x) => x.people.length);
     return { date, shops: out, photos: await staffPhotos() };
   }
   // Rankings from the daily board copies: late, early, late fines, leaving early. Only for people who have clocked in today.
@@ -552,6 +553,15 @@ export function createExtras(B) {
     need('attendance.manage'); const a = await read('attendance', id); if (!a) throw notFound(); assertStore(a.storeId);
     if (a.userId === S().uid && S().user.role !== 'owner') throw forbidden('You cannot excuse your own late arrival.');
     await updateDoc(ref('attendance', id), { excused: !!b.excused }).catch(wrap('Could not save')); await audit(a.storeId, 'attendance.excuse', 'attendance', id, { excused: !!b.excused }); return { ok: true };
+  }
+  // A manager or the owner says yes or no to an early leave. The answer and who gave it are kept on the record.
+  async function attLeaveOk(id, b) {
+    need('attendance.manage'); const a = await read('attendance', id); if (!a) throw notFound(); assertStore(a.storeId);
+    if (a.outTs == null || !(earlyInfo(a) > 0)) throw bad('NOT_EARLY', 'This person did not leave early.');
+    if (a.userId === S().uid && S().user.role !== 'owner') throw forbidden('You cannot approve your own early leave.');
+    const ok = b.ok === true ? 'approved' : b.ok === false ? 'rejected' : null; if (!ok && b.ok !== null) throw bad('BAD_INPUT', 'Approve or reject.');
+    await updateDoc(ref('attendance', id), ok ? { leaveOk: ok, leaveBy: S().uid, leaveByName: S().user.name, leaveOkTs: now() } : { leaveOk: null, leaveBy: null, leaveByName: null, leaveOkTs: null }).catch(wrap('Could not save'));
+    await audit(a.storeId, 'attendance.leave_ok', 'attendance', id, { result: ok }); return { ok: true };
   }
   async function attDelete(id) {
     need('attendance.manage'); const a = await read('attendance', id); if (!a) throw notFound(); assertStore(a.storeId);
@@ -743,6 +753,7 @@ export function createExtras(B) {
     if (method === 'POST' && path === '/attendance/manual') return attManual(b);
     if (method === 'POST' && path === '/attendance/hours') return attHours(b);
     if (method === 'POST' && (m = path.match(/^\/attendance\/([^/]+)\/excuse$/))) return attExcuse(m[1], b);
+    if (method === 'POST' && (m = path.match(/^\/attendance\/([^/]+)\/leave-ok$/))) return attLeaveOk(m[1], b);
     if (method === 'POST' && (m = path.match(/^\/attendance\/([^/]+)\/delete$/))) return attDelete(m[1]);
     if (method === 'GET' && path === '/payroll') return payroll(q);
     if (method === 'POST' && path === '/payroll/settings') return payrollSettings(b);
