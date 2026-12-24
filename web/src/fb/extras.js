@@ -518,10 +518,11 @@ export function createExtras(B) {
       const plan = rows.filter((x) => x.status === 'approved' && x.to >= today).sort((a, b) => (a.from < b.from ? -1 : 1)).map(view);
       const dirAll = await list('staffDirectory').catch(() => []);
       const mine = new Set((S().stores || []).map(Number));
-      const people = dirAll.filter((r) => r.active !== false && r.name && r.id !== S().superUid && (['manager', 'cashier'].includes(r.role) || (r.role === 'owner' && r.worksIn != null))).map((r) => { const sid = (r.storeIds || []).map(Number).find((i) => mine.has(i)) ?? (r.role === 'owner' && mine.has(Number(r.worksIn)) ? Number(r.worksIn) : null); return sid == null ? null : { id: r.id, name: r.name, store_id: sid, shop: shops.get(sid) || '' }; }).filter(Boolean).sort((a, b) => a.name.localeCompare(b.name));
+      const people = dirAll.filter((r) => r.active !== false && r.name && r.id !== S().superUid && (['manager', 'cashier'].includes(r.role) || (r.role === 'owner' && r.worksIn != null))).map((r) => { const sid = (r.storeIds || []).map(Number).find((i) => mine.has(i)) ?? (r.role === 'owner' && mine.has(Number(r.worksIn)) ? Number(r.worksIn) : null); return sid == null ? null : { id: r.id, name: r.name, day_off: Number.isInteger(r.dayOff) ? r.dayOff : null, store_id: sid, shop: shops.get(sid) || '' }; }).filter(Boolean).sort((a, b) => a.name.localeCompare(b.name));
       team = { pending, plan, people };
     }
-    return { today, allowance, used: inYear.filter((x) => x.status === 'approved').reduce((n, x) => n + (x.days || 0), 0), pending_days: inYear.filter((x) => x.status === 'pending').reduce((n, x) => n + (x.days || 0), 0), mine: mine.map(leaveView), team };
+    const meDir = await read('staffDirectory', uid).catch(() => null); const day_off = Number.isInteger(meDir?.dayOff) ? meDir.dayOff : null;
+    return { today, allowance, day_off, used: inYear.filter((x) => x.status === 'approved').reduce((n, x) => n + (x.days || 0), 0), pending_days: inYear.filter((x) => x.status === 'pending').reduce((n, x) => n + (x.days || 0), 0), mine: mine.map(leaveView), team };
   }
   async function leaveAsk(b) {
     need('attendance.use'); const forOther = b.user_id && b.user_id !== S().uid; if (forOther) need('attendance.manage'); else if (S().isSuper) throw bad('NOT_FOR_ADMIN', 'Choose the person this leave is for.');
