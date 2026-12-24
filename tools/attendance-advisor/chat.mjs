@@ -1,15 +1,19 @@
 // Attendance coach chat (always running on the Mac mini): answers the questions staff type under their note.
-import { connect, gather, askClaude, SKILL } from './lib.mjs';
+import { connect, gather, askClaude, teamSummary, SKILL } from './lib.mjs';
 
 const { db } = await connect();
-let cache = { at: 0, data: null };
-const people = async () => { if (!cache.data || Date.now() - cache.at > 10 * 60 * 1000) cache = { at: Date.now(), data: (await gather(db)).people }; return cache.data; };
+let cache = { at: 0, data: null, admin: null };
+const people = async () => { if (!cache.data || Date.now() - cache.at > 10 * 60 * 1000) { const g = await gather(db); cache = { at: Date.now(), data: g.people, admin: g.adminUid }; } return cache.data; };
 
 async function answer(m) {
-  const p = (await people()).find((x) => x.id === m.uid);
+  const all = await people();
+  const p = all.find((x) => x.id === m.uid);
   const note = (await db.collection('attendanceAdvice').doc(m.uid).get()).data();
   const history = (await db.collection('advisorChat').where('uid', '==', m.uid).get()).docs.map((d) => d.data()).sort((a, b) => a.createdAt - b.createdAt).slice(-12);
   const convo = history.map((h) => `${h.role === 'user' ? (p?.name || 'Staff') : 'Claude'}: ${h.text}`).join('\n');
+  if (cache.admin && m.uid === cache.admin) {
+    return askClaude(`${SKILL}\n\n---\nYou are chatting with the owner. mode: owner. Chat reply.\nTeam data: ${JSON.stringify(teamSummary(all))}\nYour note to him today: ${note ? note.text?.en : '(none yet)'}\nlang: ${m.lang || 'en'}\n\nConversation so far:\n${history.map((h) => `${h.role === 'user' ? 'Owner' : 'Claude'}: ${h.text}`).join('\n')}\n\nReply to his last message now. Plain text only.`);
+  }
   const prompt = `${SKILL}\n\n---\nYou are chatting with ${p?.name || m.name}${p?.shop ? ` of ${p.shop}` : ''}. This is a chat reply.\nTheir numbers: ${JSON.stringify(p ? { hours: p.hours, stats: p.stats } : {})}\nYour note to them today: ${note ? note.text?.en : '(none yet)'}\nlang: ${m.lang || 'en'}\n\nConversation so far:\n${convo}\n\nReply to their last message now. Plain text only.`;
   return askClaude(prompt);
 }

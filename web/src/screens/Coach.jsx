@@ -6,7 +6,6 @@ import { usd } from '../format.js';
 // The attendance coach: Claude's morning note for this person, a small chat, and (for managers) the team's notes.
 export default function Coach() {
   const { me, lang } = useApp(); const km = lang === 'km'; const L = (en, kmt) => (km ? kmt : en);
-  const admin = !!me.is_super && !me.preview;
   const [d, setD] = useState(null); const [q, setQ] = useState(''); const [busy, setBusy] = useState(false); const [err, setErr] = useState(''); const [showTeam, setShowTeam] = useState(false);
   const load = () => api.get('/attendance/advice').then(setD).catch(() => {});
   useEffect(() => { load(); }, []);
@@ -18,22 +17,26 @@ export default function Coach() {
     e.preventDefault(); const text = q.trim(); if (text.length < 2 || busy) return; setBusy(true); setErr('');
     try { await api.post('/attendance/advice/chat', { text, lang }); setQ(''); await load(); } catch (x) { setErr(x.message); } finally { setBusy(false); }
   };
-  const chips = (s) => [
+  const chips = (s, kind) => kind === 'leader' ? [
+    [L('Team on time', 'ក្រុមទាន់ម៉ោង'), `${s.ontime_pct ?? 0}%`, (s.ontime_pct || 0) >= 90 ? 'ok' : 'late'],
+    [L('Late days', 'ថ្ងៃយឺត'), s.late_days ?? 0, (s.late_days || 0) > 0 ? 'late' : 'ok'],
+    [L('Improving', 'កំពុងប្រសើរ'), s.improving ?? 0, 'ok'],
+  ] : [
     [L('Late days', 'ថ្ងៃយឺត'), s.late_days ?? 0, (s.late_days || 0) > 0 ? 'late' : 'ok'],
     [L('On-time streak', 'ទាន់ម៉ោងជាប់គ្នា'), `${s.streak ?? 0} ${L('days', 'ថ្ងៃ')}`, 'ok'],
     ...((s.fee_cents || 0) > 0 ? [[L('Late fees', 'ថ្លៃយឺត'), usd(s.fee_cents), 'late']] : []),
   ];
   return (
     <div className="card atb coach">
-      <div className="atb-ph"><span><Ic k="spark" h={25} s={20} />{L('Your coach', 'គ្រូណែនាំរបស់អ្នក')} <span className="muted small">· Claude</span></span></div>
-      {!admin && <div className={`coach-note ${m?.kind || 'welcome'}`}>
+      <div className="atb-ph"><span><Ic k="spark" h={25} s={20} />{me.is_super ? L('Leadership coach', 'គ្រូណែនាំភាពជាអ្នកដឹកនាំ') : L('Your coach', 'គ្រូណែនាំរបស់អ្នក')} <span className="muted small">· Claude</span></span></div>
+      {<div className={`coach-note ${m?.kind || 'welcome'}`}>
         {m ? <>
           <b className="coach-head">{pick(m.headline)}</b>
           <p>{pick(m.text)}</p>
-          <div className="coach-chips">{chips(st).map(([k, v, c]) => <span key={k} className={`coach-chip ${c}`}>{k}: <b>{v}</b></span>)}<span className="muted small">{L('last 30 days', '៣០ថ្ងៃចុងក្រោយ')}</span></div>
+          <div className="coach-chips">{chips(st, m.kind).map(([k, v, c]) => <span key={k} className={`coach-chip ${c}`}>{k}: <b>{v}</b></span>)}<span className="muted small">{L('last 30 days', '៣០ថ្ងៃចុងក្រោយ')}</span></div>
         </> : <p className="muted">{L('Your coach is getting to know you. Your first note arrives tomorrow morning.', 'គ្រូរបស់អ្នកកំពុងស្គាល់អ្នក។ កំណត់ត្រាដំបូងនឹងមកដល់ព្រឹកស្អែក។')}</p>}
       </div>}
-      {!admin && <div className="coach-chat">
+      {<div className="coach-chat">
         {d.messages.slice(-6).map((x) => <div key={x.id} className={`coach-msg ${x.role}`}>{x.text}</div>)}
         {d.waiting && <div className="coach-msg claude muted">{L('Claude is thinking…', 'Claude កំពុងគិត…')}</div>}
         <form onSubmit={send} className="coach-form">

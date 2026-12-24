@@ -57,7 +57,7 @@ export async function gather(db) {
     const mine = pres.filter((p) => p.userId === r.id);
     return { id: r.id, name: r.name, role: r.role, storeId, shop: stores[storeId] || '', hours: { start_min: Number.isInteger(r.workStartMin) ? r.workStartMin : null, end_min: Number.isInteger(r.workEndMin) ? r.workEndMin : null, day_off: Number.isInteger(r.dayOff) ? r.dayOff : null }, stats: statsFor(mine, today) };
   });
-  return { today, people };
+  return { today, people, adminUid: setup.firstOwner || null };
 }
 
 // Ask Claude Code (signed in on this Mac) and return its plain text answer.
@@ -78,4 +78,17 @@ export function lastJson(text) {
   const end = text.lastIndexOf('}');
   for (let i = text.lastIndexOf('{', end); i >= 0; i = text.lastIndexOf('{', i - 1)) { try { return JSON.parse(text.slice(i, end + 1)); } catch { /* keep looking */ } }
   return null;
+}
+
+// Team-wide numbers for the owner's leadership note (the owner may see names)
+export function teamSummary(people) {
+  const w = people.filter((p) => p.stats.last30.days);
+  const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
+  const days = w.reduce((a, p) => a + p.stats.last30.days, 0), late = w.reduce((a, p) => a + p.stats.last30.late_days, 0);
+  const pdays = w.reduce((a, p) => a + p.stats.previous30.days, 0), plate = w.reduce((a, p) => a + p.stats.previous30.late_days, 0);
+  const improving = w.filter((p) => p.stats.previous30.late_days > p.stats.last30.late_days).length;
+  return {
+    team: { people: people.length, days_worked: days, late_days: late, ontime_pct: pct(days - late, days), previous_ontime_pct: pct(pdays - plate, pdays), improving },
+    staff: people.map((p) => ({ name: p.name, shop: p.shop, hours: p.hours, late_days: p.stats.last30.late_days, days: p.stats.last30.days, avg_late_min: p.stats.last30.avg_late_minutes, worst_weekday: p.stats.last30.worst_weekday, ontime_streak: p.stats.last30.ontime_streak, previous_late_days: p.stats.previous30.late_days, left_early_days: p.stats.last30.left_early_days })),
+  };
 }

@@ -974,7 +974,7 @@ test('attendance: the admin never appears in records, summary or rankings, even 
   const r = await api.get('/attendance/ranks?period=month'); assert.equal((r.late || []).length, 0);
 });
 
-test('attendance coach: a person reads only their own note and chat; managers see the team notes; the admin has no chat', async () => {
+test('attendance coach: a person reads only their own note and chat; managers see the team notes; the admin gets a coach too', async () => {
   const { api, F, cas } = await setup();
   F.db.data.set(`attendanceAdvice/${cas.id}`, { userId: cas.id, storeId: 1, name: 'Cashier', shop: 'Angkor Formal', kind: 'coach', headline: { en: 'Small steps', km: 'ជំហានតូច' }, text: { en: 'Try leaving 10 minutes earlier.', km: 'សាកចេញមុន១០នាទី។' }, stats: { late_days: 3, streak: 0, fee_cents: 1500 }, updatedAt: 1 });
   const pub = await api.get('/public/stores/1/staff'); await api.post('/auth/logout');
@@ -985,5 +985,5 @@ test('attendance coach: a person reads only their own note and chat; managers se
   const a1 = await api.get('/attendance/advice'); assert.equal(a1.messages.length, 1); assert.equal(a1.waiting, true);
   await api.post('/auth/logout'); await api.post('/auth/login', { email: 'vibol@x.com', password: 'Strong-pass-1' });
   const adm = await api.get('/attendance/advice'); assert.equal(adm.mine, null); assert.equal(adm.messages.length, 0); assert.equal(adm.team.length, 1); assert.equal(adm.team[0].name, 'Cashier');
-  await fails(api.post('/attendance/advice/chat', { text: 'hello' }), 'NOT_FOR_ADMIN');
+  await api.post('/attendance/advice/chat', { text: 'How do I inspire the team?' }); assert.equal((await api.get('/attendance/advice')).messages.length, 1);
 });
