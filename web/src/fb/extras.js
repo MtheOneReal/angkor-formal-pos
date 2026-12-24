@@ -516,23 +516,29 @@ export function createExtras(B) {
       const view = (x) => ({ ...leaveView(x), shop: shops.get(Number(x.storeId)) || '' });
       const pending = rows.filter((x) => x.status === 'pending' && (x.userId !== uid || S().isSuper)).sort((a, b) => (a.from < b.from ? -1 : 1)).map((x) => ({ ...view(x), clash: rows.filter((y) => y.id !== x.id && y.status === 'approved' && Number(y.storeId) === Number(x.storeId) && y.from <= x.to && y.to >= x.from).map((y) => y.userName) }));
       const plan = rows.filter((x) => x.status === 'approved' && x.to >= today).sort((a, b) => (a.from < b.from ? -1 : 1)).map(view);
-      team = { pending, plan };
+      const dirAll = await list('staffDirectory').catch(() => []);
+      const mine = new Set((S().stores || []).map(Number));
+      const people = dirAll.filter((r) => r.active !== false && r.name && r.id !== S().superUid && (['manager', 'cashier'].includes(r.role) || (r.role === 'owner' && r.worksIn != null))).map((r) => { const sid = (r.storeIds || []).map(Number).find((i) => mine.has(i)) ?? (r.role === 'owner' && mine.has(Number(r.worksIn)) ? Number(r.worksIn) : null); return sid == null ? null : { id: r.id, name: r.name, store_id: sid, shop: shops.get(sid) || '' }; }).filter(Boolean).sort((a, b) => a.name.localeCompare(b.name));
+      team = { pending, plan, people };
     }
     return { today, allowance, used: inYear.filter((x) => x.status === 'approved').reduce((n, x) => n + (x.days || 0), 0), pending_days: inYear.filter((x) => x.status === 'pending').reduce((n, x) => n + (x.days || 0), 0), mine: mine.map(leaveView), team };
   }
   async function leaveAsk(b) {
-    need('attendance.use'); if (S().isSuper) throw bad('NOT_FOR_ADMIN', 'The admin does not request leave.');
+    need('attendance.use'); const forOther = b.user_id && b.user_id !== S().uid; if (forOther) need('attendance.manage'); else if (S().isSuper) throw bad('NOT_FOR_ADMIN', 'Choose the person this leave is for.');
     const type = LEAVE_TYPES.includes(b.type) ? b.type : 'annual'; const from = b.from, to = b.to || b.from; const today = dateOf(now());
     if (!isoOk(from) || !isoOk(to)) throw bad('BAD_INPUT', 'Choose the dates.'); if (to < from) throw bad('BAD_INPUT', 'The last day is before the first day.'); if (from < today) throw bad('PAST', 'Leave must start today or later.');
     if (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`) > 60 * 864e5) throw bad('TOO_LONG', 'Please ask for 60 days or fewer at a time.');
     const reason = String(b.reason || '').trim().slice(0, 200); if (type === 'other' && reason.length < 3) throw bad('REASON', 'Please write a short reason.');
-    const dir = await read('staffDirectory', S().uid).catch(() => null); const days = leaveDays(from, to, Number.isInteger(dir?.dayOff) ? dir.dayOff : null);
+    const who = forOther ? await read('staffDirectory', b.user_id).catch(() => null) : null; if (forOther && !who) throw bad('BAD_INPUT', 'Choose the person.');
+    const uid = forOther ? b.user_id : S().uid; const uname = forOther ? who.name : S().user.name;
+    let storeId = Number(S().storeId); if (forOther) { const sids = [...(who.storeIds || []).map(Number), ...(who.role === 'owner' && who.worksIn != null ? [Number(who.worksIn)] : [])]; storeId = sids.find((i) => (S().stores || []).map(Number).includes(i)); if (storeId == null) throw forbidden('You do not manage this person.'); }
+    const dir = forOther ? who : await read('staffDirectory', S().uid).catch(() => null); const days = leaveDays(from, to, Number.isInteger(dir?.dayOff) ? dir.dayOff : null);
     if (days < 1) throw bad('BAD_INPUT', 'Those dates are only your day off.');
-    const mine = await list('leaveRequests', where('userId', '==', S().uid)).catch(() => []);
-    if (mine.some((x) => ['pending', 'approved'].includes(x.status) && x.from <= to && x.to >= from)) throw bad('OVERLAP', 'You already have leave on some of those days.');
-    const storeId = Number(S().storeId); const r = doc(collection(db, 'leaveRequests'));
-    await setDoc(r, { userId: S().uid, userName: S().user.name, storeId, type, from, to, days, reason, status: 'pending', createdAt: now() }).catch(wrap('Could not send'));
-    await audit(storeId, 'leave.request', 'leave', r.id, { from, to, days, type }).catch(() => {}); return { ok: true, id: r.id, days };
+    const mine = await list('leaveRequests', where('userId', '==', uid)).catch(() => []);
+    if (mine.some((x) => ['pending', 'approved'].includes(x.status) && x.from <= to && x.to >= from)) throw bad('OVERLAP', forOther ? `${uname} already has leave on some of those days.` : 'You already have leave on some of those days.');
+    const r = doc(collection(db, 'leaveRequests'));
+    await setDoc(r, { userId: uid, userName: uname, storeId, type, from, to, days, reason, createdAt: now(), ...(forOther ? { status: 'approved', decidedBy: S().uid, decidedByName: S().user.name, decidedAt: now(), note: '' } : { status: 'pending' }) }).catch(wrap('Could not send'));
+    await audit(storeId, forOther ? 'leave.record' : 'leave.request', 'leave', r.id, { user: uname, from, to, days, type }).catch(() => {}); return { ok: true, id: r.id, days };
   }
   async function leaveDecide(id, b) {
     need('attendance.manage'); const x = await read('leaveRequests', id).catch(() => null); if (!x) throw notFound('Request not found.'); assertStore(x.storeId);

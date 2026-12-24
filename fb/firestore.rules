@@ -382,6 +382,7 @@ service cloud.firestore {
     match /leaveRequests/{id} {
       allow read: if active() && (resource.data.userId == request.auth.uid || leadOf(resource.data.storeId));
       allow create: if active() && request.resource.data.userId == request.auth.uid && request.resource.data.status == 'pending' && inStore(request.resource.data.storeId);
+      allow create: if active() && leadOf(request.resource.data.storeId) && request.resource.data.status == 'approved' && request.resource.data.decidedBy == request.auth.uid;
       allow update: if active() && ((resource.data.userId == request.auth.uid && resource.data.status in ['pending', 'approved'] && request.resource.data.status == 'cancelled' && onlyChanges(['status', 'cancelledAt']))
         || (leadOf(resource.data.storeId) && resource.data.status == 'pending' && onlyChanges(['status', 'decidedBy', 'decidedByName', 'decidedAt', 'note'])));
       allow delete: if testReset();

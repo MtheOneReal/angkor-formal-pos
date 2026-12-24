@@ -1010,3 +1010,12 @@ test('leave: ask, balance, overlap, manager decides, board shows On leave, cance
   const bd = await api.get('/attendance/board'); const me = bd.shops.flatMap((s) => s.people).find((p) => p.id === cid);
   assert.equal(me.state, 'off'); assert.equal(me.on_leave, true);
 });
+
+test('leave: the owner records leave for a person; it is approved at once and shows in the plan', async () => {
+  const { api, cas } = await setup();
+  const today = '2026-10-21'; const addD = (n) => new Date(Date.parse(`${today}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
+  await fails(api.post('/leave', { type: 'annual', from: addD(2) }), 'NOT_FOR_ADMIN');
+  const r = await api.post('/leave', { user_id: cas.id, type: 'annual', from: addD(2), to: addD(3), reason: 'Told me by phone' }); assert.equal(r.days, 2);
+  await fails(api.post('/leave', { user_id: cas.id, type: 'sick', from: addD(3) }), 'OVERLAP');
+  const l = await api.get('/leave'); assert.equal(l.team.plan.length, 1); assert.equal(l.team.plan[0].name, 'Cashier'); assert.equal(l.team.pending.length, 0); assert.ok(l.team.people.some((x) => x.id === cas.id));
+});
