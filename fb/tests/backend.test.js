@@ -1051,7 +1051,8 @@ test('attendance: after finishing time, away from the shop clocks the person out
   assert.equal((await api.post('/attendance/away-out', { store_id: 1, lat: 11.58, lng: 104.93, acc: 10 })).skipped, 'none');
 });
 
-test('attendance: owner "start fresh" forgives lates before today only', async () => {
+test('attendance: owner "start fresh" deletes records before today only', async () => {
   const { api } = await setup();
-  const r = await api.post('/attendance/reset-late', {}); assert.equal(typeof r.forgiven, 'number');
+  const c = await api.post('/attendance/reset-late', { count_only: true }); assert.equal(typeof c.count, 'number');
+  const r = await api.post('/attendance/reset-late', {}); assert.equal(typeof r.deleted, 'number');
 });

@@ -52,15 +52,19 @@ export function LateFee({ storeId }) {
   useEffect(() => { api.get(`/attendance?store_id=${storeId}&month=${todayISO().slice(0, 7)}`).then((x) => setV(String(x.late_fee_cents / 100))).catch(() => setV('')); }, []);
   const save = async () => { setErr(''); setMsg(''); try { await api.post('/payroll/settings', { late_deduction_usd: Number(v) }); setMsg('Saved'); } catch (e) { setErr(e.message); } };
   const [busy, setBusy] = useState(false); const [done, setDone] = useState('');
-  const reset = async () => { setBusy(true); setErr(''); try { const r = await api.post('/attendance/reset-late', {}); setDone(r.forgiven ? `Done. ${r.forgiven} late record${r.forgiven === 1 ? '' : 's'} forgiven.` : 'Nothing to forgive. Everything already starts from zero.'); } catch (e) { setErr(e.message); } finally { setBusy(false); } };
+  const [ask, setAsk] = useState(null);
+  const prep = async () => { setBusy(true); setErr(''); setDone(''); try { setAsk((await api.post('/attendance/reset-late', { count_only: true })).count); } catch (e) { setErr(e.message); } finally { setBusy(false); } };
+  const reset = async () => { setBusy(true); setErr(''); try { const r = await api.post('/attendance/reset-late', {}); setDone(r.deleted ? `Done. ${r.deleted} old records deleted. Everything starts fresh from today.` : 'Nothing to delete. Everything already starts from today.'); setAsk(null); } catch (e) { setErr(e.message); } finally { setBusy(false); } };
   if (v === null) return null;
   return (<>
     <label>Late fee per late day ($) — the same for every shop</label>
     <div className="row" style={{ gap: 8, alignItems: 'center' }}><input type="number" min="0" step="0.5" value={v} onChange={(e) => { setV(e.target.value); setMsg(''); }} style={{ width: 120 }} /><button className="btn" onClick={save}>Save</button>{msg && <span className="small" style={{ color: 'var(--ok)' }}>{msg}</span>}</div>
     {err && <div className="error">{err}</div>}
     <label style={{ marginTop: 14 }}>Start fresh</label>
-    <p className="muted small" style={{ margin: '0 0 6px' }}>One click for all staff in every shop: forgives every late from the 1st of this month up to yesterday, so late days, fees and the ranking count again from today. The records stay, marked excused.</p>
-    <button className="btn" disabled={busy} onClick={reset}>{busy ? 'Working…' : 'Start fresh from today'}</button>
+    <p className="muted small" style={{ margin: '0 0 6px' }}>Deletes every old attendance record before today for all staff in every shop: clock-ins, lates, fees and the ranking. Today is kept. This cannot be undone.</p>
+    {ask === null ? <button className="btn" disabled={busy} onClick={prep}>Start fresh from today</button>
+      : ask === 0 ? <div className="row" style={{ gap: 8, alignItems: 'center' }}><span className="small">Nothing old to delete.</span><button className="btn" onClick={() => setAsk(null)}>OK</button></div>
+      : <div className="row" style={{ gap: 8, alignItems: 'center', flexWrap: 'wrap' }}><span className="small">Delete {ask} old records for good?</span><button className="btn primary" disabled={busy} onClick={reset}>{busy ? 'Working…' : 'Yes, delete and start fresh'}</button><button className="btn" onClick={() => setAsk(null)}>Cancel</button></div>}
     {done && <div className="small" style={{ color: 'var(--ok)', marginTop: 6 }}>{done}</div>}
   </>);
 }
