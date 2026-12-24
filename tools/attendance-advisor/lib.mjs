@@ -18,6 +18,7 @@ export const ymd = (ms) => ppDate(ms).toISOString().slice(0, 10);
 export const minutesOf = (ms) => { const d = ppDate(ms); return d.getUTCHours() * 60 + d.getUTCMinutes(); };
 
 export async function connect() {
+  if (process.env.COACH_FAKE_DB) return (await import(process.env.COACH_FAKE_DB)).default(); // used only by the tests
   const { default: admin } = await import('firebase-admin');
   admin.initializeApp({ credential: admin.credential.cert(JSON.parse(readFileSync(join(HERE, 'service-account.json'), 'utf8'))) });
   const db = admin.firestore(); db.settings({ preferRest: true });
@@ -53,8 +54,8 @@ export async function gather(db) {
     .filter((r) => r.active !== false && r.id !== setup.firstOwner && (['manager', 'cashier'].includes(r.role) || (r.role === 'owner' && r.worksIn != null)));
   const pres = (await db.collection('attendancePresence').where('date', '>=', from60).get()).docs.map((d) => d.data()).filter((r) => !r.admin);
   const people = dir.map((r) => {
-    const storeId = Number(r.worksIn ?? (r.storeIds || [])[0]);
     const mine = pres.filter((p) => p.userId === r.id);
+    const storeId = Number((r.storeIds || []).map(Number)[0] ?? r.worksIn ?? mine[mine.length - 1]?.storeId);
     return { id: r.id, name: r.name, role: r.role, storeId, shop: stores[storeId] || '', hours: { start_min: Number.isInteger(r.workStartMin) ? r.workStartMin : null, end_min: Number.isInteger(r.workEndMin) ? r.workEndMin : null, day_off: Number.isInteger(r.dayOff) ? r.dayOff : null }, stats: statsFor(mine, today) };
   });
   return { today, people, adminUid: setup.firstOwner || null };
