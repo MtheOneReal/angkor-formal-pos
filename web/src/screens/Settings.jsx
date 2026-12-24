@@ -174,7 +174,15 @@ function Structure({ users, stores, onOpen }) {
 function Users() {
   const { me } = useApp(); const [data, setData] = useState(null); const [stores, setStores] = useState([]); const [edit, setEdit] = useState(null);
   const [hours, setHours] = useState({});
-  const load = () => api.get('/admin/users').then((d) => {
+  // Show each person right under their manager, whatever order the list was saved in.
+  const grouped = (us) => {
+    const ids = new Set(us.map((x) => x.id)); const out = []; const seen = new Set();
+    const put = (u) => { if (seen.has(u.id)) return; seen.add(u.id); out.push(u); us.filter((x) => x.manager_id === u.id && x.id !== u.id && x.role !== 'owner').forEach(put); };
+    us.filter((x) => !(x.role !== 'owner' && x.manager_id && x.manager_id !== x.id && ids.has(x.manager_id))).forEach(put);
+    us.forEach(put); return out;
+  };
+  const load = () => api.get('/admin/users').then((d0) => {
+    const d = { ...d0, users: grouped(d0.users) };
     setData(d);
     const ids = [...new Set(d.users.flatMap((u) => (u.role !== 'owner' ? (u.store_ids || []) : u.works_in ? [u.works_in] : [])))]; const m = {};
     Promise.all(ids.map((id) => api.get(`/attendance/staff?store_id=${id}`).then((rows) => rows.forEach((r) => { m[r.id] = r; })).catch(() => {}))).then(() => setHours(m));
