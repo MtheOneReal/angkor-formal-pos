@@ -176,11 +176,11 @@ function Users() {
   const [hours, setHours] = useState({});
   const load = () => api.get('/admin/users').then((d) => {
     setData(d);
-    const ids = [...new Set(d.users.filter((u) => u.role !== 'owner').flatMap((u) => u.store_ids || []))]; const m = {};
+    const ids = [...new Set(d.users.flatMap((u) => (u.role !== 'owner' ? (u.store_ids || []) : u.works_in ? [u.works_in] : [])))]; const m = {};
     Promise.all(ids.map((id) => api.get(`/attendance/staff?store_id=${id}`).then((rows) => rows.forEach((r) => { m[r.id] = r; })).catch(() => {}))).then(() => setHours(m));
   });
   const hm = (n) => `${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`;
-  const hoursOf = (u) => { if (u.role === 'owner') return '—'; const r = hours[u.id]; if (!r) return '…'; const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']; const t = r.start_min != null && r.end_min != null ? <>{hm(r.start_min)}–{hm(r.end_min)}{r.end_min > r.start_min && <> · <b className="hgreen">{Math.floor((r.end_min - r.start_min) / 60)} h{(r.end_min - r.start_min) % 60 ? ` ${(r.end_min - r.start_min) % 60} min` : ''}</b></>}</> : r.start_min != null ? `from ${hm(r.start_min)}` : r.end_min != null ? `until ${hm(r.end_min)}` : 'Shop time'; return r.day_off != null ? <>{t} · off {days[r.day_off]}</> : t; };
+  const hoursOf = (u) => { if (u.role === 'owner' && !u.works_in) return '—'; const r = hours[u.id]; if (!r) return '…'; const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']; const t = r.start_min != null && r.end_min != null ? <>{hm(r.start_min)}–{hm(r.end_min)}{r.end_min > r.start_min && <> · <b className="hgreen">{Math.floor((r.end_min - r.start_min) / 60)} h{(r.end_min - r.start_min) % 60 ? ` ${(r.end_min - r.start_min) % 60} min` : ''}</b></>}</> : r.start_min != null ? `from ${hm(r.start_min)}` : r.end_min != null ? `until ${hm(r.end_min)}` : 'Shop time'; return r.day_off != null ? <>{t} · off {days[r.day_off]}</> : t; };
   useEffect(() => { load(); api.get('/public/stores').then(setStores); }, []);
   const [view, setView] = useState('list'); const [dragId, setDragId] = useState(null); const listRef = React.useRef(null); const orderRef = React.useRef([]);
   const startDrag = (e, id) => { e.preventDefault(); e.stopPropagation(); try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* ignore */ } orderRef.current = data.users.map((u) => u.id); setDragId(id); };
@@ -219,7 +219,7 @@ function Users() {
       {view === 'list' && <div className="card stafflist" style={{ marginTop: 12 }} ref={listRef}>
         <div className="srow shead"><span>Name</span><span>Role</span><span>Shops</span><span>Hours</span><span>Phone</span><span className="r">Salary / month</span></div>
         {data.users.map((u) => {
-          const shops = u.role === 'owner' || u.role === 'shareholder' ? 'All shops' : u.store_ids.map((id) => stores.find((s) => s.id === id)?.name).filter(Boolean).join(' · ');
+          const shops = u.role === 'owner' || u.role === 'shareholder' ? `All shops${u.works_in ? ` · works in ${stores.find((s) => s.id === u.works_in)?.name || ''}` : ''}` : u.store_ids.map((id) => stores.find((s) => s.id === id)?.name).filter(Boolean).join(' · ');
           return (
             <div key={u.id} data-uid={u.id} className={`srow click ${u.role !== 'owner' && u.manager_id && data.users.some((x) => x.id === u.manager_id) ? 'sub' : ''} ${dragId === u.id ? 'dragging' : ''}`} role="button" tabIndex={0} onClick={() => setEdit({ ...u, password: '', pin: '' })} onKeyDown={(e) => e.key === 'Enter' && setEdit({ ...u, password: '', pin: '' })} style={{ opacity: u.active ? 1 : .5 }}>
               <span className="sname"><span className="sname-in"><span className="grip" title="Drag to move" onClick={(e) => e.stopPropagation()} onPointerDown={(e) => startDrag(e, u.id)} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={endDrag}><svg width="14" height="20" viewBox="0 0 14 20" fill="currentColor"><circle cx="4" cy="4" r="1.6"/><circle cx="10" cy="4" r="1.6"/><circle cx="4" cy="10" r="1.6"/><circle cx="10" cy="10" r="1.6"/><circle cx="4" cy="16" r="1.6"/><circle cx="10" cy="16" r="1.6"/></svg></span><Avatar name={u.name} photo={u.photo} hue={[...String(u.name || '?')].reduce((h, c) => (h * 31 + c.codePointAt(0)) % 360, 0)} size={34} /><span className="sname-txt"><b>{u.name}</b>{u.is_super && <span className="badge ok" style={{ marginLeft: 8 }}><Ic k="crown" h={45} s={16} />Super admin</span>}{u.demo && <span className="badge low" style={{ marginLeft: 8 }}>demo</span>}{!u.active && <span className="badge" style={{ marginLeft: 8 }}>inactive</span>}{u.email && <div className="small muted">{u.email}</div>}{teamPill(u)}</span></span></span>
@@ -274,16 +274,17 @@ function UserForm({ u, stores, leads = [], rolePerms = {}, onClose, onSaved }) {
   const remove = async () => { if (!window.confirm(`Delete ${u.name} for good?`)) return; try { await api.post(`/admin/users/${u.id}/delete`); onSaved(); } catch (e) { setErr(e.message); } };
   const [f, setF] = useState(u); const [err, setErr] = useState(''); const isNew = !u.id;
   // working hours (start, finish, day off) live here with the rest of the person's details
-  const hasHours = !isNew && u.role !== 'owner' && (u.store_ids || []).length > 0;
+  const hStore = f.role === 'owner' ? (f.works_in || null) : (u.role !== 'owner' ? (u.store_ids || [])[0] || null : null);
+  const hasHours = !isNew && !!hStore;
   const [hrs, setHrs] = useState(null); const [hrsOn, setHrsOn] = useState(false);
-  useEffect(() => { if (!hasHours) return; api.get(`/attendance/staff?store_id=${u.store_ids[0]}`).then((rows) => { const r = rows.find((x) => x.id === u.id); const t = (n) => (n == null ? '' : `${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`); setHrs({ start: t(r?.start_min), end: t(r?.end_min), off: r?.day_off == null ? '' : String(r.day_off) }); }).catch(() => {}); }, []);
+  useEffect(() => { if (!hasHours) return; api.get(`/attendance/staff?store_id=${hStore}`).then((rows) => { const r = rows.find((x) => x.id === u.id); const t = (n) => (n == null ? '' : `${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`); setHrs({ start: t(r?.start_min), end: t(r?.end_min), off: r?.day_off == null ? '' : String(r.day_off) }); }).catch(() => {}); }, [hStore]); // eslint-disable-line react-hooks/exhaustive-deps
   const setH = (k, v) => { setHrs((h) => ({ ...h, [k]: v })); setHrsOn(true); };
   const save = async () => {
     try {
-      const body = { manager_id: f.manager_id || '', name: f.name, role: f.role, store_ids: f.store_ids, email: f.email || null, lang: f.lang, perms: ['owner', 'shareholder'].includes(f.role) ? {} : (f.perms || {}), salary_usd: f.salary_usd === '' || f.salary_usd == null ? 0 : Number(f.salary_usd), phones: (f.phones || []).map((x) => x.trim()).filter(Boolean) };
+      const body = { manager_id: f.manager_id || '', name: f.name, role: f.role, store_ids: f.store_ids, email: f.email || null, lang: f.lang, perms: ['owner', 'shareholder'].includes(f.role) ? {} : (f.perms || {}), salary_usd: f.salary_usd === '' || f.salary_usd == null ? 0 : Number(f.salary_usd), phones: (f.phones || []).map((x) => x.trim()).filter(Boolean), ...(f.role === 'owner' && !f.is_super ? { works_in: f.works_in || null } : {}) };
       if (f.password) body.password = f.password; if (f.pin) body.pin = f.pin; if (f.pin_length) body.pin_length = Number(f.pin_length);
       if (isNew) await api.post('/admin/users', body); else await api.put(`/admin/users/${u.id}`, { ...body, active: f.active });
-      if (hasHours && hrs && hrsOn) await api.post('/attendance/hours', { store_id: u.store_ids[0], user_id: u.id, start: hrs.start, end: hrs.end, day_off: hrs.off });
+      if (hasHours && hrs && hrsOn) await api.post('/attendance/hours', { store_id: hStore, user_id: u.id, start: hrs.start, end: hrs.end, day_off: hrs.off });
       onSaved();
     } catch (e) { setErr(e.message); }
   };
@@ -302,6 +303,11 @@ function UserForm({ u, stores, leads = [], rolePerms = {}, onClose, onSaved }) {
       {isNew && f.role === 'cashier' && <><label>PIN (4–6 digits; it signs in by itself once all digits are typed)</label><input inputMode="numeric" value={f.pin} onChange={(e) => setF({ ...f, pin: e.target.value })} />{f.pin === '1212' && <p className="small muted">Default PIN 1212. They must choose their own PIN the first time they sign in.</p>}</>}
       {!isNew && !['owner', 'shareholder'].includes(f.role) && <PermSwitches role={f.role} perms={f.perms} rolePerms={rolePerms} onChange={(perms) => setF({ ...f, perms })} />}
       {!['owner', 'shareholder'].includes(f.role) && f.role !== 'manager' && leads.length > 0 && <><label>Reports to</label><div className="row wrap" style={{ gap: 8 }}><button type="button" className={`chip ${!f.manager_id ? 'on' : ''}`} onClick={() => setF({ ...f, manager_id: '' })}>No one</button>{leads.map((l) => <button type="button" key={l.id} className={`chip ${f.manager_id === l.id ? 'on' : ''}`} onClick={() => setF({ ...f, manager_id: l.id })}>{l.name}</button>)}</div></>}
+      {!isNew && f.role === 'owner' && !f.is_super && <div className="card" style={{ marginTop: 10 }}>
+        <b>Works in a shop</b>
+        <p className="muted small" style={{ margin: '4px 0 8px' }}>Use this when an owner is also working in a shop. He keeps all his owner access, and after he clocks in he shows on that shop's attendance board like the staff.</p>
+        <div className="row wrap" style={{ gap: 6 }}><button type="button" className={`chip ${!f.works_in ? 'on' : ''}`} onClick={() => setF({ ...f, works_in: null })}>No</button>{stores.filter((s) => s.kind !== 'warehouse').map((s) => <button key={s.id} type="button" className={`chip ${Number(f.works_in) === s.id ? 'on' : ''}`} onClick={() => setF({ ...f, works_in: s.id })}>{s.name}</button>)}</div>
+      </div>}
       <label>Phone numbers (optional)</label>
       {(f.phones?.length ? f.phones : ['']).map((p, i, arr) => (
         <div className="row" style={{ gap: 8, marginBottom: 6 }} key={i}>

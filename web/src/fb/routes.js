@@ -880,7 +880,7 @@ export function createApi(B, extra = {}) {
   // A person can have several phone numbers; "phone" stays the first one.
   const phonesIn = (v) => (Array.isArray(v) ? v : []).map((x) => txt(String(x || ''), 30).trim()).filter(Boolean).slice(0, 6);
   const phonesOfUser = (u) => (Array.isArray(u.phones) && u.phones.length ? u.phones : u.phone ? [u.phone] : []);
-  const userView = (u) => ({ is_super: !!S().superUid && u.id === S().superUid, id: u.id, name: u.name, email: u.email || null, role: u.role, active: u.active === true, lang: u.lang || 'en', demo: !!u.demo, perms: u.perms || {}, store_ids: (u.storeIds || []).map(Number), has_pin: !!u.hasPin, manager_id: u.managerId || '', has_password: !!u.email, salary_usd: (u.salaryCents || 0) / 100, phone: phonesOfUser(u)[0] || '', phones: phonesOfUser(u) });
+  const userView = (u) => ({ is_super: !!S().superUid && u.id === S().superUid, id: u.id, name: u.name, email: u.email || null, role: u.role, active: u.active === true, lang: u.lang || 'en', demo: !!u.demo, perms: u.perms || {}, store_ids: (u.storeIds || []).map(Number), has_pin: !!u.hasPin, manager_id: u.managerId || '', works_in: u.worksIn ?? null, has_password: !!u.email, salary_usd: (u.salaryCents || 0) / 100, phone: phonesOfUser(u)[0] || '', phones: phonesOfUser(u) });
   async function adminUsers() { need('users.manage'); const rows = await list('users'); const ord = ((await read('settings', 'staffOrder').catch(() => null))?.ids) || []; const pos = (id) => { const i = ord.indexOf(id); return i < 0 ? 1e6 : i; }; const ph = new Map((await list('staffPhotos').catch(() => [])).map((r) => [r.id, r.photo])); return { users: rows.sort((a, b) => pos(a.id) - pos(b.id) || (a.active === b.active ? 0 : a.active ? -1 : 1) || a.role.localeCompare(b.role) || a.name.localeCompare(b.name)).map((u) => ({ ...userView(u), photo: ph.get(u.id) || null })), all_perms: Object.keys(ROLE_PERMS).length ? [...new Set(Object.values(ROLE_PERMS).flat())] : [], role_perms: ROLE_PERMS }; }
   const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 12) || 'staff';
   async function adminUserCreate(b) {
@@ -924,6 +924,12 @@ export function createApi(B, extra = {}) {
     const dir = await read('staffDirectory', id);
     const pl = Math.floor(Number(b.pin_length)); const plOk = role === 'cashier' && pl >= 4 && pl <= 6;
     if (dir) batch.update(ref('staffDirectory', id), { name: txt(b.name ?? u.name, 80).trim(), role, active, storeIds: ['owner', 'shareholder'].includes(role) ? [] : storeIds, ...(plOk ? { pinLength: pl } : {}) });
+    if (b.works_in !== undefined || role !== 'owner') {
+      // An owner can also work in one shop for a while (shown on that shop's attendance board once he clocks in).
+      let wi = role === 'owner' && b.works_in ? Number(b.works_in) : null;
+      if (wi != null) { const st = (await B.loadStores()).find((x) => x.id === wi); if (!st || st.kind === 'warehouse' || st.active === false) throw bad('BAD_INPUT', 'Choose a shop.'); }
+      batch.update(ref('users', id), { worksIn: wi }); if (dir) batch.update(ref('staffDirectory', id), { worksIn: wi });
+    }
     if (b.manager_id !== undefined) batch.update(ref('users', id), { managerId: b.manager_id && b.manager_id !== id ? String(b.manager_id) : '' });
     auditIn(batch, null, 'user.update', 'user', id, { role, active }); await batch.commit(); return { ok: true };
   }

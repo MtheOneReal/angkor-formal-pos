@@ -482,8 +482,8 @@ export function createExtras(B) {
     const dow = new Date(`${date}T00:00:00Z`).getUTCDay();
     const present = new Map((await list('attendancePresence', where('date', '==', date))).map((r) => [r.userId, r]));
     const shops = (await list('publicStores')).filter((x) => x.active !== false && x.kind !== 'warehouse');
-    const staff = (await list('staffDirectory')).filter((r) => r.active !== false && ['manager', 'cashier'].includes(r.role));
-    const out = shops.map((sh) => ({ id: sh.id, name: sh.name, people: staff.filter((r) => (r.storeIds || []).map(Number).includes(Number(sh.id)) || present.get(r.id)?.storeId === sh.id).map((r) => { const p = present.get(r.id); const off = Number.isInteger(r.dayOff) && r.dayOff === dow;
+    const staff = (await list('staffDirectory')).filter((r) => r.active !== false && (['manager', 'cashier'].includes(r.role) || (r.role === 'owner' && r.worksIn != null)));
+    const out = shops.map((sh) => ({ id: sh.id, name: sh.name, people: staff.filter((r) => (r.storeIds || []).map(Number).includes(Number(sh.id)) || (r.role === 'owner' && Number(r.worksIn) === Number(sh.id)) || present.get(r.id)?.storeId === sh.id).map((r) => { const p = present.get(r.id); const off = Number.isInteger(r.dayOff) && r.dayOff === dow;
       return { id: r.id, name: r.name, state: p ? (p.outTs ? 'left' : 'in') : off ? 'off' : 'not_in', in_ts: p?.inTs ?? null, out_ts: p?.outTs ?? null, late_minutes: p?.late ? p.lateMin : 0, late: !!p?.late }; }).sort((a, b) => ({ in: 0, left: 1, not_in: 2, off: 3 }[a.state] - { in: 0, left: 1, not_in: 2, off: 3 }[b.state]) || a.name.localeCompare(b.name)) })).filter((x) => x.people.length);
     return { date, shops: out };
   }
@@ -519,7 +519,7 @@ export function createExtras(B) {
   }
   async function attHours(b) {
     if (S().user.role !== 'owner') throw forbidden('Only the owner can set working hours.');
-    const storeId = assertStore(b.store_id); const dir = await read('staffDirectory', b.user_id); if (!dir || !(dir.storeIds || []).map(Number).includes(storeId)) throw bad('BAD_INPUT', 'Choose someone who works in this store.');
+    const storeId = assertStore(b.store_id); const dir = await read('staffDirectory', b.user_id); if (!dir || !((dir.storeIds || []).map(Number).includes(storeId) || (dir.role === 'owner' && Number(dir.worksIn) === storeId))) throw bad('BAD_INPUT', 'Choose someone who works in this store.');
     const st = b.start ? parseTime(b.start) : null; const en = b.end ? parseTime(b.end) : null;
     if ((b.start && st == null) || (b.end && en == null)) throw bad('BAD_INPUT', 'Enter the times like 08:30.');
     if (st != null && en != null && en <= st) throw bad('BAD_INPUT', 'The finishing time must be after the starting time.');
@@ -533,7 +533,7 @@ export function createExtras(B) {
   }
   async function attStaff(q) {
     need('attendance.manage'); const storeId = assertStore(q.store_id || S().storeId);
-    const rows = await list('staffDirectory'); const phones = S().user.role === 'owner' ? new Map((await list('users')).map((u) => [u.id, Array.isArray(u.phones) && u.phones.length ? u.phones : u.phone ? [u.phone] : []])) : new Map(); return rows.filter((r) => r.active !== false && (r.storeIds || []).map(Number).includes(storeId)).map((r) => ({ id: r.id, name: r.name, role: r.role, start_min: Number.isInteger(r.workStartMin) ? r.workStartMin : null, end_min: Number.isInteger(r.workEndMin) ? r.workEndMin : null, day_off: Number.isInteger(r.dayOff) ? r.dayOff : null, phones: phones.get(r.id) || [], phone: (phones.get(r.id) || [])[0] || '' }));
+    const rows = await list('staffDirectory'); const phones = S().user.role === 'owner' ? new Map((await list('users')).map((u) => [u.id, Array.isArray(u.phones) && u.phones.length ? u.phones : u.phone ? [u.phone] : []])) : new Map(); return rows.filter((r) => r.active !== false && ((r.storeIds || []).map(Number).includes(storeId) || (r.role === 'owner' && r.worksIn != null && Number(r.worksIn) === storeId))).map((r) => ({ id: r.id, name: r.name, role: r.role, start_min: Number.isInteger(r.workStartMin) ? r.workStartMin : null, end_min: Number.isInteger(r.workEndMin) ? r.workEndMin : null, day_off: Number.isInteger(r.dayOff) ? r.dayOff : null, phones: phones.get(r.id) || [], phone: (phones.get(r.id) || [])[0] || '' }));
   }
   const parseTime = (s) => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(s || '')); if (!m || Number(m[1]) > 23 || Number(m[2]) > 59) return null; return Number(m[1]) * 60 + Number(m[2]); };
   const atLocal = (date, minutes) => Date.parse(`${date}T00:00:00Z`) - PP + minutes * 60000;
@@ -542,7 +542,7 @@ export function createExtras(B) {
     if (!date || inM == null) throw bad('BAD_INPUT', 'Choose a date and a valid arrival time (like 08:45).');
     if (b.out_time && outM == null) throw bad('BAD_INPUT', 'The leaving time is not valid.');
     if (b.user_id === S().uid && S().user.role !== 'owner') throw forbidden('You cannot edit your own attendance.');
-    const dir = await read('staffDirectory', b.user_id); if (!dir || !(dir.storeIds || []).map(Number).includes(storeId)) throw bad('BAD_INPUT', 'Choose someone who works in this store.');
+    const dir = await read('staffDirectory', b.user_id); if (!dir || !((dir.storeIds || []).map(Number).includes(storeId) || (dir.role === 'owner' && Number(dir.worksIn) === storeId))) throw bad('BAD_INPUT', 'Choose someone who works in this store.');
     const id = attId(storeId, b.user_id, date); const old = await read('attendance', id); const sch2 = await schedOf(b.user_id);
     await setDoc(ref('attendance', id), { storeId, userId: b.user_id, userName: dir.name, date, month: date.slice(0, 7), inTs: atLocal(date, inM), outTs: outM == null ? null : atLocal(date, outM), manual: true, excused: old?.excused || false, ...(sch2.schedStart != null ? { schedStart: sch2.schedStart } : {}), ...(sch2.schedEnd != null ? { schedEnd: sch2.schedEnd } : {}) }).catch(wrap('Could not save'));
     await audit(storeId, 'attendance.manual', 'attendance', id, { by: S().uid, in: b.in_time, out: b.out_time || null }); return { id };

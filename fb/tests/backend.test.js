@@ -914,3 +914,20 @@ test('attendance: the super admin clocks in and out any time with no photo, plac
   const again = await api.post('/attendance/clock-in', { store_id: 1 }); assert.equal(again.record.out_ts, null);
   const l = await api.get('/attendance?store_id=1'); assert.equal(l.rows.length, 0); assert.equal(l.summary.length, 0);
 });
+
+test('an owner can work in one shop: he gets his own hours, clocks in with the shop rules, shows on that shop board and is counted', async () => {
+  const { api, A } = await setup();
+  const o2 = await api.post('/admin/users', { name: 'Second', role: 'owner', email: 'o2@x.com', password: 'Owner-pass-12' });
+  await fails(api.put(`/admin/users/${o2.id}`, { role: 'owner', works_in: 999 }), 'BAD_INPUT');
+  await api.put(`/admin/users/${o2.id}`, { name: 'Second', role: 'owner', works_in: 1 });
+  assert.equal((await api.get('/admin/users')).users.find((u) => u.id === o2.id).works_in, 1);
+  await api.post('/attendance/hours', { store_id: 1, user_id: o2.id, start: '08:00', end: '17:00', day_off: '' });
+  assert.ok((await api.get('/attendance/staff?store_id=1')).find((x) => x.id === o2.id));
+  await A.auth.signOut(); await api.post('/auth/login', { email: 'o2@x.com', password: 'Owner-pass-12' });
+  assert.equal((await api.get('/me')).works_in, 1);
+  await fails(api.post('/attendance/clock-in', { store_id: 1 }), 'SELFIE_REQUIRED');
+  await api.post('/attendance/clock-in', { store_id: 1, selfie: 'data:image/jpeg;base64,AAAA', lat: 11.5565, lng: 104.9283, acc: 10 });
+  const b = await api.get('/attendance/board'); const shop = b.shops.find((s) => s.id === 1);
+  assert.ok(shop.people.find((p) => p.id === o2.id && p.state === 'in'));
+  assert.ok((await api.get('/attendance?store_id=1')).rows.find((r) => r.user_id === o2.id));
+});
