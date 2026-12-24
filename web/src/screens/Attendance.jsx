@@ -89,11 +89,11 @@ function Board() {
                 return (<div key={p.id} className={`atb-row${here ? '' : ' away'}`}>
                   <span className="atb-who">
                     <span className={`att-av ${here ? (p.late ? 'late' : 'ok') : 'idle'}`}>{(b.photos || {})[p.id] ? <img src={b.photos[p.id]} alt="" /> : Array.from(p.name || '?')[0].toUpperCase()}</span>
-                    <span className="atb-name"><b>{p.name}</b>{sched(p) && <span className="muted small">{sched(p)}</span>}</span>
+                    <span className="atb-name"><b>{p.name}</b>{sched(p) && <span className="muted small">{sched(p)}</span>}{p.half_leave && <span className="badge half-off">{p.half_leave === 'am' ? L('Morning off', 'ព្រឹកឈប់') : L('Afternoon off', 'ល្ងាចឈប់')}</span>}</span>
                   </span>
                   <span className="atb-c" data-l={L('Clock in', 'ចូល')}>
                     {here ? (p.late ? <span className="badge late">{L(`Late ${p.late_minutes} min`, `យឺត ${p.late_minutes} នាទី`)}</span> : ea ? <span className="badge early-in">{L(`Early ${ea} min`, `មុន ${ea} នាទី`)}</span> : <span className="badge ontime">{L('On time', 'ទាន់ម៉ោង')}</span>)
-                      : w ? <span className="badge low">{L(`Waiting · ${dur(w)}`, `រង់ចាំ · ${dur(w)}`)}</span> : over(p) ? <span className="badge late">{L('Absent', 'អវត្តមាន')}</span> : <span className="badge">{p.on_leave ? L('On leave', 'ឈប់ច្បាប់') : p.state === 'off' ? L('Day off', 'ឈប់សម្រាក') : L('Not in yet', 'មិនទាន់ចូល')}</span>}
+                      : w ? <span className="badge low">{L(`Waiting · ${dur(w)}`, `រង់ចាំ · ${dur(w)}`)}</span> : over(p) ? <span className="badge late">{L('Absent', 'អវត្តមាន')}</span> : <span className="badge">{p.on_leave ? L('On leave', 'ឈប់ច្បាប់') : p.half_leave === 'am' ? L('Morning off', 'ព្រឹកឈប់') : p.state === 'off' ? L('Day off', 'ឈប់សម្រាក') : L('Not in yet', 'មិនទាន់ចូល')}</span>}
                     <span className="atb-t">{here ? clock(p.in_ts) : w ? <span className="muted small">{L('due', 'ត្រូវចូល')} {hhmm(p.sched_start)}</span> : <span className="muted">—</span>}</span>
                   </span>
                   <span className="atb-c" data-l={L('Clock out', 'ចេញ')}>

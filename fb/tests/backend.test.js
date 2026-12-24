@@ -1019,3 +1019,19 @@ test('leave: the owner records leave for a person; it is approved at once and sh
   await fails(api.post('/leave', { user_id: cas.id, type: 'sick', from: addD(3) }), 'OVERLAP');
   const l = await api.get('/leave'); assert.equal(l.team.plan.length, 1); assert.equal(l.team.plan[0].name, 'Cashier'); assert.equal(l.team.pending.length, 0); assert.ok(l.team.people.some((x) => x.id === cas.id));
 });
+
+test('leave: a half day counts 0.5, moves the hours on the board, and is not called late', async () => {
+  const { api, cas } = await setup();
+  const today = '2026-10-21';
+  await api.post('/attendance/hours', { store_id: 1, user_id: cas.id, start: '08:00', end: '19:00' });
+  const r = await api.post('/leave', { user_id: cas.id, type: 'annual', from: today, half: 'am', reason: 'Dentist' }); assert.equal(r.days, 0.5);
+  await fails(api.post('/leave', { user_id: cas.id, type: 'sick', from: today }), 'OVERLAP');
+  const l = await api.get('/leave'); assert.equal(l.team.plan[0].half, 'am'); assert.equal(l.team.plan[0].days, 0.5);
+  await api.post('/attendance/clock-in', { store_id: 1 }); const b = await api.get('/attendance/board'); assert.ok(b.shops, JSON.stringify(b).slice(0,200)); const p = b.shops.flatMap((s) => s.people).find((x) => x.id === cas.id);
+  assert.equal(p.half_leave, 'am'); assert.equal(p.state, 'not_in'); assert.equal(p.sched_start, 810); assert.equal(p.sched_end, 1140); // 1:30 PM to 7:00 PM
+  const r2 = await api.post('/leave', { user_id: cas.id, type: 'annual', from: '2026-10-23', half: 'pm' }); assert.equal(r2.days, 0.5);
+  const pub = await api.get('/public/stores/1/staff'); await api.post('/auth/logout');
+  await api.post('/auth/pin-login', { store_id: 1, user_id: pub.find((x) => x.name === 'Cashier').id, pin: '123456' });
+  const mine = await api.get('/attendance/me?store_id=1'); assert.equal(mine.my_start_minutes, 810);
+  const inn = await api.post('/attendance/clock-in', { store_id: 1, selfie: 'data:image/jpeg;base64,AAAA' }); assert.equal(inn.record.late, false); // 10:00 would be 120 min late on the normal 8:00 start
+});

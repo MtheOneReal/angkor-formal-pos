@@ -411,7 +411,17 @@ export function createExtras(B) {
   const swOf = async (storeId) => (await B.loadStores()).find((s) => s.id === Number(storeId))?.switches;
   const lateInfo = (a, sw) => { const start = a.schedStart ?? sw?.work_start_minutes ?? 540; const grace = sw?.late_grace_minutes ?? 0; const mins = localMinutes(a.inTs) - start; return { late_minutes: mins > grace ? mins : 0, late: mins > grace && !a.excused }; };
   const earlyInfo = (a) => { if (a.outTs == null || a.schedEnd == null) return 0; const m = a.schedEnd - localMinutes(a.outTs); return m > 0 && m < 720 ? m : 0; };
-  const schedOf = async (uid) => { const d = await read('staffDirectory', uid).catch(() => null); return { schedStart: Number.isInteger(d?.workStartMin) ? d.workStartMin : null, schedEnd: Number.isInteger(d?.workEndMin) ? d.workEndMin : null, dayOff: Number.isInteger(d?.dayOff) ? d.dayOff : null }; };
+  // A half day of approved leave moves the working hours: a morning off starts the day at the middle of the shift, an afternoon off ends it there.
+  const halfMid = (start, end) => (end != null ? Math.round((start + end) / 2 / 30) * 30 : 780);
+  const schedOf = async (uid, storeId) => {
+    const d = await read('staffDirectory', uid).catch(() => null);
+    const out = { schedStart: Number.isInteger(d?.workStartMin) ? d.workStartMin : null, schedEnd: Number.isInteger(d?.workEndMin) ? d.workEndMin : null, dayOff: Number.isInteger(d?.dayOff) ? d.dayOff : null };
+    if (storeId != null) {
+      const today = dateOf(now()); const h = (await list('leaveRequests', where('userId', '==', uid)).catch(() => [])).find((x) => x.status === 'approved' && x.half && x.from === today);
+      if (h) { const sw = await swOf(storeId); const mid = halfMid(out.schedStart ?? sw?.work_start_minutes ?? 540, out.schedEnd); if (h.half === 'am') out.schedStart = mid; else if (out.schedEnd != null) out.schedEnd = mid; }
+    }
+    return out;
+  };
   const attView = (a, sw) => ({ id: a.id, store_id: a.storeId, user_id: a.userId, user_name: a.userName, date: a.date, in_ts: a.inTs, out_ts: a.outTs ?? null, manual: !!a.manual, excused: !!a.excused, has_selfie: !!a.selfie, dist_m: a.distM ?? null, sched_start: a.schedStart ?? null, sched_end: a.schedEnd ?? null, left_early_minutes: earlyInfo(a), auto_out: !!a.autoOut, leave_reason: a.leaveReason || '', leave_ok: a.leaveOk ?? null, leave_by_name: a.leaveByName || '', ...lateInfo(a, sw) });
   // The admin's own clock-ins are never counted anywhere, including ones saved before the admin flag existed.
   const isAdminRec = (x) => !!x.admin || (!!S().superUid && x.userId === S().superUid);
@@ -436,7 +446,7 @@ export function createExtras(B) {
   async function attMine(q) {
     need('attendance.use'); const storeId = assertStore(q.store_id || S().storeId); const date = dateOf(now());
     const a = await read('attendance', attId(storeId, S().uid, date)); const sw = await swOf(storeId);
-    const mySched = await schedOf(S().uid);
+    const mySched = await schedOf(S().uid, storeId);
     if (a && !(await read('attendancePresence', `${date}_${S().uid}`).catch(() => null))) { const li = lateInfo(a, sw); await setDoc(ref('attendancePresence', `${date}_${S().uid}`), { date, userId: S().uid, userName: a.userName || S().user.name, storeId, inTs: a.inTs, outTs: a.outTs ?? null, late: li.late, lateMin: li.late_minutes, earlyMin: Math.max(0, (a.schedStart ?? sw?.work_start_minutes ?? 540) - localMinutes(a.inTs)), feeCents: li.late ? await deductionCents().catch(() => 0) : 0, leftEarlyMin: earlyInfo(a) }).catch(() => {}); }
     return { date, my_start_minutes: mySched.schedStart ?? sw.work_start_minutes, my_end_minutes: mySched.schedEnd, checks: await checksOf(storeId), record: a ? attView(a, sw) : null, work_start_minutes: sw.work_start_minutes, late_grace_minutes: sw.late_grace_minutes };
   }
@@ -445,7 +455,7 @@ export function createExtras(B) {
     // The super admin can clock in any time, anywhere, as often as wanted; those records are marked admin and never counted anywhere.
     const adm = !!S().isSuper;
     if (await read('attendance', id)) { if (!adm) throw bad('ALREADY_IN', 'You have already clocked in today.'); const wb = writeBatch(db); wb.delete(ref('attendance', id)); wb.delete(ref('attendancePresence', `${date}_${S().uid}`)); await wb.commit().catch(wrap('Could not clock in again')); }
-    const chk = await checksOf(storeId); let selfie = null; let distM = null; const sch = await schedOf(S().uid);
+    const chk = await checksOf(storeId); let selfie = null; let distM = null; const sch = await schedOf(S().uid, storeId);
     if (chk.geo && !adm) {
       const la = Number(b.lat); const lo = Number(b.lng); const acc = Math.min(Math.max(Number(b.acc) || 0, 0), 50);
       if (!Number.isFinite(la) || !Number.isFinite(lo) || b.lat == null) throw bad('NO_LOCATION', 'Allow your phone to share its location, then try again.');
@@ -487,23 +497,25 @@ export function createExtras(B) {
     const staff = (await list('staffDirectory')).filter((r) => r.active !== false && (['manager', 'cashier'].includes(r.role) || (r.role === 'owner' && r.worksIn != null)));
     const shopStart = new Map(); const shopGrace = new Map(); for (const sh of shops) { const sw = await swOf(sh.id); shopStart.set(Number(sh.id), sw?.work_start_minutes ?? 540); shopGrace.set(Number(sh.id), sw?.late_grace_minutes ?? 0); }
     // Late and early are judged against the person's hours as they are set now, so a record made before the hours were set is not called on time by mistake.
-    const judge = (r, p, shopId) => { const start = Number.isInteger(r.workStartMin) ? r.workStartMin : shopStart.get(Number(shopId)); const mins = localMinutes(p.inTs) - start; const late = mins > (shopGrace.get(Number(shopId)) ?? 0); const em = Number.isInteger(r.workEndMin) && p.outTs != null ? r.workEndMin - localMinutes(p.outTs) : null; return { late, lateMin: late ? mins : 0, early: p.outTs == null ? 0 : em != null ? (em > 0 && em < 720 ? em : 0) : (p.leftEarlyMin || 0) }; };
+    const onLeave = new Set(); const halfOf = new Map(); for (const sh of shops) for (const x of await list('leaveRequests', where('storeId', '==', Number(sh.id))).catch(() => [])) if (x.status === 'approved' && x.from <= date && x.to >= date) { if (x.half) halfOf.set(x.userId, x.half); else onLeave.add(x.userId); }
+    // The person's hours today: a half day of leave moves the start (morning off) or the end (afternoon off) to the middle of the shift.
+    const eff = (r, shopId) => { let start = Number.isInteger(r.workStartMin) ? r.workStartMin : null; let end = Number.isInteger(r.workEndMin) ? r.workEndMin : null; const h = halfOf.get(r.id); if (h) { const mid = halfMid(start ?? shopStart.get(Number(shopId)) ?? 540, end); if (h === 'am') start = mid; else if (end != null) end = mid; } return { start, end }; };
+    const judge = (r, p, shopId) => { const e = eff(r, shopId); const start = e.start ?? shopStart.get(Number(shopId)); const mins = localMinutes(p.inTs) - start; const late = mins > (shopGrace.get(Number(shopId)) ?? 0); const em = e.end != null && p.outTs != null ? e.end - localMinutes(p.outTs) : null; return { late, lateMin: late ? mins : 0, early: p.outTs == null ? 0 : em != null ? (em > 0 && em < 720 ? em : 0) : (p.leftEarlyMin || 0) }; };
     // Best effort: when a manager opens the board, fix today's saved late and early flags that were made before the person's hours were set.
     if (can('attendance.manage')) for (const r of staff) { const p = present.get(r.id); if (!p || isAdminRec(p)) continue; const j = judge(r, p, p.storeId);
       if (j.late !== !!p.late || j.lateMin !== (p.lateMin || 0) || (p.outTs != null && j.early !== (p.leftEarlyMin || 0))) {
         await updateDoc(ref('attendancePresence', `${date}_${r.id}`), { late: j.late, lateMin: j.lateMin, feeCents: j.late ? await deductionCents().catch(() => 0) : 0, leftEarlyMin: j.early }).catch(() => {});
-        await updateDoc(ref('attendance', attId(p.storeId, r.id, date)), { schedStart: Number.isInteger(r.workStartMin) ? r.workStartMin : null, schedEnd: Number.isInteger(r.workEndMin) ? r.workEndMin : null }).catch(() => {}); } }
+        await updateDoc(ref('attendance', attId(p.storeId, r.id, date)), { schedStart: eff(r, p.storeId).start, schedEnd: eff(r, p.storeId).end }).catch(() => {}); } }
     const leave = new Map(); if (can('attendance.manage')) for (const r of staff) { const p = present.get(r.id); if (!p || isAdminRec(p) || p.outTs == null) continue; if (judge(r, p, p.storeId).early > 0) { const a = await read('attendance', attId(p.storeId, p.userId, date)).catch(() => null); if (a) leave.set(r.id, a); } }
-    const onLeave = new Set(); for (const sh of shops) for (const x of await list('leaveRequests', where('storeId', '==', Number(sh.id))).catch(() => [])) if (x.status === 'approved' && x.from <= date && x.to >= date) onLeave.add(x.userId);
     const out = shops.map((sh) => ({ id: sh.id, name: sh.name, people: staff.filter((r) => (r.storeIds || []).map(Number).includes(Number(sh.id)) || (r.role === 'owner' && Number(r.worksIn) === Number(sh.id)) || present.get(r.id)?.storeId === sh.id).map((r) => { const p = present.get(r.id); const lv = onLeave.has(r.id); const off = lv || (Number.isInteger(r.dayOff) && r.dayOff === dow);
-      return { id: r.id, name: r.name, state: p ? (p.outTs ? 'left' : 'in') : off ? 'off' : 'not_in', ...(lv && !p ? { on_leave: true } : {}), in_ts: p?.inTs ?? null, out_ts: p?.outTs ?? null, late_minutes: p ? judge(r, p, sh.id).lateMin : 0, late: p ? judge(r, p, sh.id).late : false, early_minutes: p ? judge(r, p, sh.id).early : 0, ...(leave.has(r.id) ? { att_id: leave.get(r.id).id, leave_reason: leave.get(r.id).leaveReason || '', leave_ok: leave.get(r.id).leaveOk ?? null, leave_by_name: leave.get(r.id).leaveByName || '' } : {}), sched_start: Number.isInteger(r.workStartMin) ? r.workStartMin : shopStart.get(Number(sh.id)), sched_end: Number.isInteger(r.workEndMin) ? r.workEndMin : null }; }).sort((a, b) => ({ in: 0, left: 1, not_in: 2, off: 3 }[a.state] - { in: 0, left: 1, not_in: 2, off: 3 }[b.state]) || a.name.localeCompare(b.name)) })).filter((x) => x.people.length);
+      return { id: r.id, name: r.name, state: p ? (p.outTs ? 'left' : 'in') : off ? 'off' : 'not_in', ...(lv && !p ? { on_leave: true } : {}), ...(halfOf.has(r.id) ? { half_leave: halfOf.get(r.id) } : {}), in_ts: p?.inTs ?? null, out_ts: p?.outTs ?? null, late_minutes: p ? judge(r, p, sh.id).lateMin : 0, late: p ? judge(r, p, sh.id).late : false, early_minutes: p ? judge(r, p, sh.id).early : 0, ...(leave.has(r.id) ? { att_id: leave.get(r.id).id, leave_reason: leave.get(r.id).leaveReason || '', leave_ok: leave.get(r.id).leaveOk ?? null, leave_by_name: leave.get(r.id).leaveByName || '' } : {}), sched_start: eff(r, sh.id).start ?? shopStart.get(Number(sh.id)), sched_end: eff(r, sh.id).end }; }).sort((a, b) => ({ in: 0, left: 1, not_in: 2, off: 3 }[a.state] - { in: 0, left: 1, not_in: 2, off: 3 }[b.state]) || a.name.localeCompare(b.name)) })).filter((x) => x.people.length);
     return { date, shops: out, photos: await staffPhotos() };
   }
   // ---- Leave: staff ask for days off, managers decide, approved leave shows on the board and in the plan ----
   const LEAVE_TYPES = ['annual', 'sick', 'other'];
   const isoOk = (x) => /^\d{4}-\d{2}-\d{2}$/.test(String(x || '')) && !Number.isNaN(Date.parse(`${x}T00:00:00Z`));
   const leaveDays = (from, to, dayOff) => { let n = 0; for (let t = Date.parse(`${from}T00:00:00Z`); t <= Date.parse(`${to}T00:00:00Z`); t += 864e5) { if (!(Number.isInteger(dayOff) && new Date(t).getUTCDay() === dayOff)) n++; } return n; };
-  const leaveView = (x) => ({ id: x.id, user_id: x.userId, name: x.userName, store_id: x.storeId, type: x.type, from: x.from, to: x.to, days: x.days, reason: x.reason || '', status: x.status, decided_by: x.decidedByName || '', note: x.note || '', at: x.createdAt || 0 });
+  const leaveView = (x) => ({ id: x.id, user_id: x.userId, name: x.userName, store_id: x.storeId, type: x.type, from: x.from, to: x.to, days: x.days, half: x.half || null, reason: x.reason || '', status: x.status, decided_by: x.decidedByName || '', note: x.note || '', at: x.createdAt || 0 });
   async function leaveGet() {
     need('attendance.use'); const uid = S().uid; const today = dateOf(now()); const year = today.slice(0, 4);
     const mine = (await list('leaveRequests', where('userId', '==', uid)).catch(() => [])).sort((a, b) => (b.from < a.from ? -1 : 1));
@@ -529,16 +541,17 @@ export function createExtras(B) {
     const type = LEAVE_TYPES.includes(b.type) ? b.type : 'annual'; const from = b.from, to = b.to || b.from; const today = dateOf(now());
     if (!isoOk(from) || !isoOk(to)) throw bad('BAD_INPUT', 'Choose the dates.'); if (to < from) throw bad('BAD_INPUT', 'The last day is before the first day.'); if (from < today) throw bad('PAST', 'Leave must start today or later.');
     if (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`) > 60 * 864e5) throw bad('TOO_LONG', 'Please ask for 60 days or fewer at a time.');
+    const half = (b.half === 'am' || b.half === 'pm') && from === to ? b.half : null;
     const reason = String(b.reason || '').trim().slice(0, 200); if (type === 'other' && reason.length < 3) throw bad('REASON', 'Please write a short reason.');
     const who = forOther ? await read('staffDirectory', b.user_id).catch(() => null) : null; if (forOther && !who) throw bad('BAD_INPUT', 'Choose the person.');
     const uid = forOther ? b.user_id : S().uid; const uname = forOther ? who.name : S().user.name;
     let storeId = Number(S().storeId); if (forOther) { const sids = [...(who.storeIds || []).map(Number), ...(who.role === 'owner' && who.worksIn != null ? [Number(who.worksIn)] : [])]; storeId = sids.find((i) => (S().stores || []).map(Number).includes(i)); if (storeId == null) throw forbidden('You do not manage this person.'); }
-    const dir = forOther ? who : await read('staffDirectory', S().uid).catch(() => null); const days = leaveDays(from, to, Number.isInteger(dir?.dayOff) ? dir.dayOff : null);
-    if (days < 1) throw bad('BAD_INPUT', 'Those dates are only your day off.');
+    const dir = forOther ? who : await read('staffDirectory', S().uid).catch(() => null); const days = half ? (leaveDays(from, to, Number.isInteger(dir?.dayOff) ? dir.dayOff : null) >= 1 ? 0.5 : 0) : leaveDays(from, to, Number.isInteger(dir?.dayOff) ? dir.dayOff : null);
+    if (days <= 0) throw bad('BAD_INPUT', 'Those dates are only your day off.');
     const mine = await list('leaveRequests', where('userId', '==', uid)).catch(() => []);
     if (mine.some((x) => ['pending', 'approved'].includes(x.status) && x.from <= to && x.to >= from)) throw bad('OVERLAP', forOther ? `${uname} already has leave on some of those days.` : 'You already have leave on some of those days.');
     const r = doc(collection(db, 'leaveRequests'));
-    await setDoc(r, { userId: uid, userName: uname, storeId, type, from, to, days, reason, createdAt: now(), ...(forOther ? { status: 'approved', decidedBy: S().uid, decidedByName: S().user.name, decidedAt: now(), note: '' } : { status: 'pending' }) }).catch(wrap('Could not send'));
+    await setDoc(r, { userId: uid, userName: uname, storeId, type, from, to, days, ...(half ? { half } : {}), reason, createdAt: now(), ...(forOther ? { status: 'approved', decidedBy: S().uid, decidedByName: S().user.name, decidedAt: now(), note: '' } : { status: 'pending' }) }).catch(wrap('Could not send'));
     await audit(storeId, forOther ? 'leave.record' : 'leave.request', 'leave', r.id, { user: uname, from, to, days, type }).catch(() => {}); return { ok: true, id: r.id, days };
   }
   async function leaveDecide(id, b) {

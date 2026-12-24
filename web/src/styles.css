@@ -944,3 +944,11 @@ h1:has(> .ic), h3:has(> .ic) { display:flex; align-items:center; gap:8px; }
 .att-hero>p,.att-hero>.error,.att-hero>div:not(.att-info){flex:1 1 100%;margin:0}
 .att-hero .att-btn{border-radius:999px;font-weight:600}
 @media (max-width:699px){.att-hero{padding:16px}.att-hero .att-ico .ico{width:44px!important;height:44px!important}}
+.lv2-half{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:var(--surface2);border-radius:12px;padding:3px}
+.lv2-seg{border:0;background:none;color:var(--text);padding:8px 4px;border-radius:10px;font-size:14px;cursor:pointer}
+.lv2-seg.on{background:var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.18);font-weight:600}
+.lv2-wc>i.a.h.am{background:linear-gradient(to bottom,var(--ok) 50%,color-mix(in srgb,var(--muted) 12%,transparent) 50%)}
+.lv2-wc>i.a.h.pm{background:linear-gradient(to top,var(--ok) 50%,color-mix(in srgb,var(--muted) 12%,transparent) 50%)}
+.lv2-wc>i.p.h.am{background:linear-gradient(to bottom,#d98c3a 50%,color-mix(in srgb,var(--muted) 12%,transparent) 50%)}
+.lv2-wc>i.p.h.pm{background:linear-gradient(to top,#d98c3a 50%,color-mix(in srgb,var(--muted) 12%,transparent) 50%)}
+.badge.half-off{display:inline-block;width:max-content;font-size:11px;padding:1px 7px;color:var(--accent);border-color:var(--accent)}

@@ -11,6 +11,9 @@ const iso = (t) => new Date(t).toISOString().slice(0, 10);
 const addD = (s, n) => iso(T(s) + n * 864e5);
 const dowOf = (s) => new Date(T(s)).getUTCDay();
 const countDays = (a, b, off) => { let n = 0; for (let t = T(a); t <= T(b); t += 864e5) if (!(Number.isInteger(off) && new Date(t).getUTCDay() === off)) n++; return n; };
+const fmt = (n) => (Number.isInteger(n) ? n : Number(Number(n).toFixed(1)));
+const dayWord = (n, L) => (n === 0.5 ? L('½ day', 'កន្លះថ្ងៃ') : `${fmt(n)} ${L(n === 1 ? 'day' : 'days', 'ថ្ងៃ')}`);
+const halfTag = (h, L) => (h === 'am' ? L('Morning', 'ព្រឹក') : h === 'pm' ? L('Afternoon', 'ល្ងាច') : '');
 const hueOf = (name) => { let h = 0; for (const c of String(name)) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const MONTHS_KM = ['មករា', 'កុម្ភៈ', 'មីនា', 'មេសា', 'ឧសភា', 'មិថុនា', 'កក្កដា', 'សីហា', 'កញ្ញា', 'តុលា', 'វិច្ឆិកា', 'ធ្នូ'];
@@ -22,12 +25,12 @@ function Ring({ allowance, used, pending, L }) {
   const u = Math.min(1, used / a); const p = Math.min(1 - u, pending / a); const left = Math.max(0, allowance - used - pending);
   return (
     <div className="lv2-ring">
-      <svg viewBox="0 0 140 140" width="140" height="140" role="img" aria-label={`${left} / ${allowance}`}>
+      <svg viewBox="0 0 140 140" width="140" height="140" role="img" aria-label={`${fmt(left)} / ${allowance}`}>
         <circle cx="70" cy="70" r={R} className="trk" />
         {u > 0 && <circle cx="70" cy="70" r={R} className="use" strokeDasharray={`${u * C} ${C}`} transform="rotate(-90 70 70)" />}
         {p > 0 && <circle cx="70" cy="70" r={R} className="pen" strokeDasharray={`${p * C} ${C}`} strokeDashoffset={-u * C} transform="rotate(-90 70 70)" />}
       </svg>
-      <div className="mid"><b>{left}</b><span>{L('days left', 'ថ្ងៃនៅសល់')}</span></div>
+      <div className="mid"><b>{fmt(left)}</b><span>{L('days left', 'ថ្ងៃនៅសល់')}</span></div>
     </div>);
 }
 
@@ -36,7 +39,7 @@ function Sheet({ d, me, admin, L, km, onClose, onDone }) {
   const [who, setWho] = useState(admin ? '' : 'me');
   const [type, setType] = useState('annual');
   const [from, setFrom] = useState(''); const [to, setTo] = useState('');
-  const [note, setNote] = useState(''); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
+  const [half, setHalf] = useState(''); const [note, setNote] = useState(''); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
   const today = d.today; const [ym, setYm] = useState(today.slice(0, 7));
   const other = who && who !== 'me'; const person = other ? people.find((x) => x.id === who) : null;
   const off = other ? person?.day_off ?? null : d.day_off ?? null;
@@ -44,7 +47,8 @@ function Sheet({ d, me, admin, L, km, onClose, onDone }) {
   const booked = (other ? [...(d.team?.plan || []), ...(d.team?.pending || [])].filter((x) => x.name === name) : d.mine.filter((x) => ['pending', 'approved'].includes(x.status))).filter((x) => x.to >= today);
   const isBooked = (s) => booked.some((x) => x.from <= s && x.to >= s);
   const clash = from && booked.some((x) => x.from <= (to || from) && x.to >= from);
-  const n = from ? countDays(from, to || from, off) : 0;
+  const single = !!from && (!to || to === from); const halfOn = single ? half : '';
+  const full = from ? countDays(from, to || from, off) : 0; const n = halfOn ? (full >= 1 ? 0.5 : 0) : full;
   const left = Math.max(0, d.allowance - d.used - d.pending_days);
 
   const [y, m] = ym.split('-').map(Number); const first = `${ym}-01`; const lead = dowOf(first); const dim = new Date(Date.UTC(y, m, 0)).getUTCDate();
@@ -59,7 +63,7 @@ function Sheet({ d, me, admin, L, km, onClose, onDone }) {
     if (!from) { setErr(L('Tap the first day.', 'ចុចថ្ងៃដំបូង។')); return; }
     if (type === 'other' && note.trim().length < 3) { setErr(L('Add a short reason.', 'សូមបញ្ចូលមូលហេតុខ្លី។')); return; }
     setBusy(true); setErr('');
-    try { await api.post('/leave', { ...(other ? { user_id: who } : {}), type, from, to: to || from, reason: note.trim() }); onDone(other ? L('Leave recorded', 'បានកត់ត្រាច្បាប់') : L('Request sent to your manager', 'បានផ្ញើសំណើទៅអ្នកគ្រប់គ្រង')); }
+    try { await api.post('/leave', { ...(other ? { user_id: who } : {}), type, from, to: to || from, ...(halfOn ? { half: halfOn } : {}), reason: note.trim() }); onDone(other ? L('Leave recorded', 'បានកត់ត្រាច្បាប់') : L('Request sent to your manager', 'បានផ្ញើសំណើទៅអ្នកគ្រប់គ្រង')); }
     catch (e) { setErr(e.message); setBusy(false); }
   };
 
@@ -82,7 +86,8 @@ function Sheet({ d, me, admin, L, km, onClose, onDone }) {
               return (<button type="button" key={s} disabled={past || bk} onClick={() => pick(s)} title={bk ? L('Already booked', 'មានច្បាប់រួចហើយ') : isOff ? L('Day off, not counted', 'ថ្ងៃឈប់សម្រាក មិនរាប់') : ''}
                 className={'lv2-day' + (st || en ? ' sel' : '') + (mid ? ' mid' : '') + (from && hi && from !== hi && st ? ' s' : '') + (from && hi && from !== hi && en ? ' e' : '') + (s === today ? ' today' : '') + (isOff ? ' off' : '') + (bk ? ' bk' : '')}><span>{Number(s.slice(8))}</span></button>); })}
           </div>
-          <div className="lv2-sum">{from ? <><b>{range(from, to || from)}</b> <span className="muted">· {n} {L(n === 1 ? 'day' : 'days', 'ថ្ងៃ')}{type === 'annual' && !other && n > 0 ? ` · ${L(`${Math.max(0, left - n)} left after`, `នៅសល់ ${Math.max(0, left - n)} បន្ទាប់ពីនេះ`)}` : ''}</span></> : <span className="muted">{L('Tap the first day, then the last day. Tap one day twice for a single day.', 'ចុចថ្ងៃដំបូង រួចថ្ងៃចុងក្រោយ។ ចុចថ្ងៃតែមួយពីរដងសម្រាប់មួយថ្ងៃ។')}</span>}</div>
+          {single && <div className="lv2-half" role="group" aria-label={L('Length', 'រយៈពេល')}>{[['', L('Full day', 'ពេញមួយថ្ងៃ')], ['am', L('Morning', 'ព្រឹក')], ['pm', L('Afternoon', 'ល្ងាច')]].map(([k, label]) => <button type="button" key={k} className={'lv2-seg' + (half === k ? ' on' : '')} aria-pressed={half === k} onClick={() => setHalf(k)}>{label}</button>)}</div>}
+          <div className="lv2-sum">{from ? <><b>{range(from, to || from)}</b> <span className="muted">· {dayWord(n, L)}{halfOn ? ` · ${halfTag(halfOn, L)}` : ''}{type === 'annual' && !other && n > 0 ? ` · ${L(`${fmt(Math.max(0, left - n))} left after`, `នៅសល់ ${fmt(Math.max(0, left - n))} បន្ទាប់ពីនេះ`)}` : ''}</span></> : <span className="muted">{L('Tap the first day, then the last day. Tap one day twice for a single day.', 'ចុចថ្ងៃដំបូង រួចថ្ងៃចុងក្រោយ។ ចុចថ្ងៃតែមួយពីរដងសម្រាប់មួយថ្ងៃ។')}</span>}</div>
           {Number.isInteger(off) && <div className="muted small">{L('Greyed days are the day off and are not counted.', 'ថ្ងៃពណ៌ប្រផេះជាថ្ងៃឈប់សម្រាក មិនរាប់ទេ។')}</div>}
         </div>
         <label className="lv2-note">{type === 'other' ? L('Reason', 'មូលហេតុ') : L('Note (optional)', 'កំណត់ចំណាំ (ស្រេចចិត្ត)')}<input value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} placeholder={L('e.g. family event in the province', 'ឧ. កិច្ចការគ្រួសារនៅខេត្ត')} /></label>
@@ -104,21 +109,21 @@ export default function Leave() {
   const today = d.today;
   const tname = (t) => { const x = TYPES.find((y) => y[0] === t) || TYPES[2]; return km ? x[2] : x[1]; };
   const ticon = (t) => { const x = TYPES.find((y) => y[0] === t) || TYPES[2]; return <Ic k={x[3]} h={x[4]} s={34} />; };
-  const dn = (n) => `${n} ${L(n === 1 ? 'day' : 'days', 'ថ្ងៃ')}`;
+  const dn = (n, h) => `${dayWord(n, L)}${h ? ` · ${halfTag(h, L)}` : ''}`;
   const statusBadge = (x) => ({ pending: <span className="badge low">{L('Pending', 'រង់ចាំ')}</span>, approved: <span className="badge ok">{L('Approved', 'អនុម័ត')}</span>, rejected: <span className="badge late">{L('Not approved', 'មិនអនុម័ត')}</span>, cancelled: <span className="badge">{L('Cancelled', 'បានលុប')}</span> }[x.status]);
   const act = async (key, fn, okMsg) => { setBusy(key); setErr(''); try { await fn(); show(okMsg); await load(); } catch (e) { setErr(e.message); } finally { setBusy(''); } };
 
   const Hero = () => (
     <div className="card atb"><div className="atb-ph"><span><Ic k="leave" h={210} s={20} /> {L('Your leave this year', 'ច្បាប់របស់អ្នកឆ្នាំនេះ')}</span></div>
       <div className="lv2-hero"><Ring allowance={d.allowance} used={d.used} pending={d.pending_days} L={L} />
-        <div className="lv2-leg"><div><i className="use" /><span>{L('Used', 'បានប្រើ')}</span><b>{d.used}</b></div><div><i className="pen" /><span>{L('Waiting', 'រង់ចាំ')}</span><b>{d.pending_days}</b></div><div><i className="trk" /><span>{L('Per year', 'ក្នុងមួយឆ្នាំ')}</span><b>{d.allowance}</b></div>
+        <div className="lv2-leg"><div><i className="use" /><span>{L('Used', 'បានប្រើ')}</span><b>{fmt(d.used)}</b></div><div><i className="pen" /><span>{L('Waiting', 'រង់ចាំ')}</span><b>{fmt(d.pending_days)}</b></div><div><i className="trk" /><span>{L('Per year', 'ក្នុងមួយឆ្នាំ')}</span><b>{d.allowance}</b></div>
           <div className="muted small">{L('Sick leave is not counted.', 'ច្បាប់ឈឺមិនកាត់ចេញទេ។')}</div></div></div></div>);
 
   const mineUp = d.mine.filter((x) => x.status === 'pending' || (x.status === 'approved' && x.to >= today)).sort((a, b) => (a.from < b.from ? -1 : 1));
   const mineOld = d.mine.filter((x) => !mineUp.includes(x));
   const Row = ({ x }) => (
     <div className="lv2-row">{ticon(x.type)}
-      <div className="lv2-main"><b>{range(x.from, x.to)}</b><span className="muted small">{dn(x.days)} · {tname(x.type)}{x.reason ? ` · ${x.reason}` : ''}</span>
+      <div className="lv2-main"><b>{range(x.from, x.to)}</b><span className="muted small">{dn(x.days, x.half)} · {tname(x.type)}{x.reason ? ` · ${x.reason}` : ''}</span>
         {x.status === 'rejected' && <span className="small">{L('Not approved by', 'មិនអនុម័តដោយ')} {x.decided_by}{x.note ? ` — ${x.note}` : ''}</span>}
         {x.status === 'approved' && x.decided_by && <span className="small muted">{L('Approved by', 'អនុម័តដោយ')} {x.decided_by}</span>}</div>
       <div className="lv2-end">{statusBadge(x)}{(x.status === 'pending' || (x.status === 'approved' && x.from > today)) && <button type="button" className="lv2-link" disabled={busy === x.id} onClick={() => act(x.id, () => api.post(`/leave/${x.id}/cancel`, {}), L('Cancelled', 'បានលុប'))}>{L('Cancel', 'លុប')}</button>}</div>
@@ -137,7 +142,7 @@ export default function Leave() {
       {d.team.pending.length === 0 && <div className="lv2-empty"><Ic k="check" h={150} s={40} /><span>{L('All caught up', 'បានឆ្លើយអស់ហើយ')}</span><span className="muted small">{L('New requests show up here.', 'សំណើថ្មីនឹងបង្ហាញនៅទីនេះ។')}</span></div>}
       {d.team.pending.map((x) => (
         <div key={x.id} className="lv2-req"><div className="lv2-who"><Av name={x.name} /><div><b>{x.name}</b><div className="muted small">{x.shop}</div></div></div>
-          <div className="lv2-when2"><b>{range(x.from, x.to)}</b><span className="muted small">{dn(x.days)} · {tname(x.type)}</span></div>
+          <div className="lv2-when2"><b>{range(x.from, x.to)}</b><span className="muted small">{dn(x.days, x.half)} · {tname(x.type)}</span></div>
           {x.reason && <div className="small muted">{x.reason}</div>}
           {x.clash.length > 0 && <div className="small lv-clash"><Ic k="warn" h={40} s={18} /> {L('Also off then: ', 'ឈប់ដូចគ្នា៖ ')}{x.clash.join(', ')}</div>}
           <div className="lv-act"><button type="button" className="btn primary small" disabled={busy === x.id} onClick={() => act(x.id, () => api.post(`/leave/${x.id}/decide`, { ok: true }), L('Approved', 'បានអនុម័ត'))}>{L('Approve', 'អនុម័ត')}</button>
@@ -154,9 +159,9 @@ export default function Leave() {
       {rows.length === 0 ? <div className="lv2-empty"><Ic k="check" h={150} s={40} /><span>{L('Everyone is in', 'មកធ្វើការគ្រប់គ្នា')}</span><span className="muted small">{L('No one is booked off for 2 weeks.', 'គ្មានអ្នកឈប់ក្នុងរយៈពេល២សប្តាហ៍។')}</span></div> :
         <div className="lv2-wall"><div className="lv2-wr lv2-wh"><span /><div className="lv2-wc">{days.map((s) => <span key={s} className={(s === today ? 'today ' : '') + ([0, 6].includes(dowOf(s)) ? 'we' : '')}><small>{WD1[dowOf(s)]}</small>{Number(s.slice(8))}</span>)}</div></div>
           {rows.map((r) => (<div key={r.name} className="lv2-wr"><span className="lv2-nm"><b>{r.name}</b><small className="muted">{r.shop}</small></span>
-            <div className="lv2-wc">{days.map((s) => { const hit = r.list.find((x) => x.from <= s && x.to >= s); return <i key={s} className={(hit ? (hit.st === 'a' ? 'a' : 'p') : '') + (s === today ? ' today' : '') + ([0, 6].includes(dowOf(s)) ? ' we' : '')} title={hit ? `${r.name}: ${range(hit.from, hit.to)}${hit.st === 'p' ? ' (' + L('pending', 'រង់ចាំ') + ')' : ''}` : ''} />; })}</div></div>))}
+            <div className="lv2-wc">{days.map((s) => { const hit = r.list.find((x) => x.from <= s && x.to >= s); return <i key={s} className={(hit ? (hit.st === 'a' ? 'a' : 'p') + (hit.half ? ` h ${hit.half}` : '') : '') + (s === today ? ' today' : '') + ([0, 6].includes(dowOf(s)) ? ' we' : '')} title={hit ? `${r.name}: ${range(hit.from, hit.to)}${hit.st === 'p' ? ' (' + L('pending', 'រង់ចាំ') + ')' : ''}` : ''} />; })}</div></div>))}
           <div className="lv2-key"><span><i className="a" />{L('Approved', 'អនុម័ត')}</span><span><i className="p" />{L('Pending', 'រង់ចាំ')}</span></div></div>}
-      {later.length > 0 && <div className="lv2-later"><div className="muted small">{L('Later', 'ពេលក្រោយ')}</div>{later.map((x) => <div key={x.id} className="atb-pr"><span><b>{x.name}</b> <span className="muted small">· {x.shop}</span></span><span>{range(x.from, x.to)} <span className="muted small">· {dn(x.days)}{x.st === 'p' ? ` · ${L('pending', 'រង់ចាំ')}` : ''}</span></span></div>)}</div>}
+      {later.length > 0 && <div className="lv2-later"><div className="muted small">{L('Later', 'ពេលក្រោយ')}</div>{later.map((x) => <div key={x.id} className="atb-pr"><span><b>{x.name}</b> <span className="muted small">· {x.shop}</span></span><span>{range(x.from, x.to)} <span className="muted small">· {dn(x.days, x.half)}{x.st === 'p' ? ` · ${L('pending', 'រង់ចាំ')}` : ''}</span></span></div>)}</div>}
     </div>);
 
   const offNow = manager ? d.team.plan.filter((x) => x.from <= today && x.to >= today).length : 0;
