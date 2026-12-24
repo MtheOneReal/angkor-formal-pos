@@ -786,3 +786,8 @@ h1:has(> .ic), h3:has(> .ic) { display:flex; align-items:center; gap:8px; }
 .badge:has(> .dotc) { display:inline-flex; align-items:center; }
 
 .hgreen { color:var(--ok); font-weight:700; }
+
+/* staff under a manager sit one step in */
+.srow.sub .sname { padding-left:34px; position:relative; }
+.srow.sub .sname::before { content:''; position:absolute; left:12px; top:-14px; bottom:50%; width:12px; border-left:2px solid var(--line); border-bottom:2px solid var(--line); border-bottom-left-radius:8px; }
+@media (max-width:1180px) { .srow.sub { padding-left:42px; } .srow.sub .sname { padding-left:0; } .srow.sub .sname::before { left:-28px; } }
