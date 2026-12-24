@@ -76,7 +76,7 @@ function Board() {
         const over = (p) => p.state === 'not_in' && p.sched_end != null && nowMin >= p.sched_end;
         const waiting = (p) => (p.state === 'not_in' && p.sched_start != null && nowMin > p.sched_start && !over(p) ? nowMin - p.sched_start : 0);
         const arrive = (p) => { const e = p.sched_start != null ? p.sched_start - mod(p.in_ts) : 0; return e >= 5 ? e : 0; };
-        const heads = [L('Staff', 'បុគ្គលិក'), L('Clock in', 'ចូល'), L('Clock out', 'ចេញ'), L('Hours', 'ម៉ោងធ្វើការ')];
+        const heads = [L('Staff', 'បុគ្គលិក'), L('Clock in', 'ចូល'), L('Clock out', 'ចេញ')];
         const pend = all.filter((p) => p.early_minutes > 0 && p.att_id && !p.leave_ok);
         const wait = all.filter((p) => waiting(p) > 0);
         const cov = b.shops.map((sh) => { const exp = sh.people.filter((p) => p.state !== 'off'); return { id: sh.id, name: sh.name, inn: exp.filter((p) => p.state === 'in').length, exp: exp.length }; });
@@ -88,7 +88,6 @@ function Board() {
             <div key={sh.id}>
               <div className="atb-shop"><b>{sh.name}</b><span className="muted small">{L(`${sh.people.filter((p) => p.state === 'in' || p.state === 'left').length} of ${sh.people.length} in`, `ចូល ${sh.people.filter((p) => p.state === 'in' || p.state === 'left').length} / ${sh.people.length}`)}</span></div>
               {sh.people.map((p) => { const here = p.state === 'in' || p.state === 'left'; const rq = required(p); const ac = actual(p); const w = waiting(p); const ea = here ? arrive(p) : 0;
-                const pct = rq && ac != null ? Math.min(100, Math.round((ac / rq) * 100)) : (here ? 0 : 0);
                 return (<div key={p.id} className={`atb-row${here ? '' : ' away'}`}>
                   <span className="atb-who">
                     <span className={`att-av ${here ? (p.late ? 'late' : 'ok') : 'idle'}`}>{(b.photos || {})[p.id] ? <img src={b.photos[p.id]} alt="" /> : Array.from(p.name || '?')[0].toUpperCase()}</span>
@@ -100,12 +99,8 @@ function Board() {
                     <span className="atb-t">{here ? clock(p.in_ts) : w ? <span className="muted small">{L('due', 'ត្រូវចូល')} {hhmm(p.sched_start)}</span> : <span className="muted">—</span>}</span>
                   </span>
                   <span className="atb-c" data-l={L('Clock out', 'ចេញ')}>
-                    {p.state === 'in' ? <span className="badge working">{L('Working', 'កំពុងធ្វើការ')}</span> : p.state === 'left' ? (p.early_minutes > 0 ? <span className="badge low">{L('Left early', 'ចេញមុន')}</span> : <span className="badge">{L('Left', 'បានចេញ')}</span>) : null}
+                    {p.state === 'in' ? <span className="badge working" title={rq != null ? `${dur(ac)} ${L('of', 'ក្នុង')} ${dur(rq)}` : undefined}>{L('Working', 'កំពុងធ្វើការ')}{ac != null && <> · {dur(ac)}</>}</span> : p.state === 'left' ? (p.early_minutes > 0 ? <span className="badge low">{L('Left early', 'ចេញមុន')}{ac != null && <> · {dur(ac)}</>}</span> : <span className="badge">{L('Left', 'បានចេញ')}{ac != null && <> · {dur(ac)}</>}</span>) : null}
                     <span className="atb-t">{p.out_ts ? <>{p.early_minutes > 0 ? <b className="early">{clock(p.out_ts)}</b> : clock(p.out_ts)}{p.early_minutes > 0 && <span className="muted small"> · {p.early_minutes} {L('min', 'នាទី')}</span>}</> : <span className="muted">—</span>}</span>
-                  </span>
-                  <span className="atb-c atb-h" data-l={L('Hours', 'ម៉ោងធ្វើការ')}>
-                    {ac != null ? <><span>{dur(ac)}{rq != null && <span className="muted small"> {L('of', 'ក្នុង')} {dur(rq)}</span>}</span>{rq != null && <span className="atb-bar"><i className={p.late ? 'late' : p.early_minutes > 0 ? 'warn' : ''} style={{ width: `${pct}%` }} /></span>}</>
-                      : <span className="muted">{p.state === 'off' ? '—' : rq != null ? `0 ${L('of', 'ក្នុង')} ${dur(rq)}` : '—'}</span>}
                   </span>
                   {p.early_minutes > 0 && p.att_id && <span className="att-leave">
                     <span className="att-why"><Ic k="warn" h={38} s={18} /><span><b>{L('Reason', 'មូលហេតុ')}:</b> {p.leave_reason || '—'}</span></span>
