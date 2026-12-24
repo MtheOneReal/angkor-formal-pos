@@ -53,9 +53,10 @@ function Board() {
         <div className="card" key={sh.id} style={{ marginBottom: 10 }}>
           <h3 style={{ marginBottom: 6 }}>{sh.name}</h3>
           {sh.people.map((p) => (
-            <div key={p.id} className="row att-row" style={{ justifyContent: 'space-between', alignItems: 'center', padding: '6px 0', borderTop: '1px solid var(--line, #eee)' }}>
+            <div key={p.id} className="att-row">
+              <span className={`att-av ${p.state === 'in' || p.state === 'left' ? (p.late ? 'late' : 'ok') : 'idle'}`}>{Array.from(p.name || '?')[0].toUpperCase()}</span>
               <span className="att-who"><b>{p.name}</b>{sched(p) && <span className="muted small att-time">{sched(p)}</span>}</span>
-              <span style={{ display: 'flex', gap: 10, alignItems: 'center' }}><span className="att-stat">{tag(p)}<span className="muted small">{txt(p)}</span></span><span className={`badge ${p.state === 'in' ? 'ok' : p.state === 'left' ? 'low' : ''}`}>{p.state === 'in' ? L('Working', 'កំពុងធ្វើការ') : p.state === 'left' ? L('Left', 'បានចេញ') : p.state === 'off' ? L('Off', 'ឈប់') : L('Not working', 'មិនធ្វើការ')}</span></span>
+              <span className="att-stat">{tag(p)}<span className="muted small">{txt(p)}</span></span>
             </div>
           ))}
         </div>
