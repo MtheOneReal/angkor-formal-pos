@@ -377,6 +377,17 @@ service cloud.firestore {
       allow update: if leadOf(resource.data.storeId) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['late', 'lateMin', 'earlyMin', 'feeCents', 'leftEarlyMin']);
       allow delete: if leadOf(resource.data.storeId);
     }
+    // The attendance coach. Claude (a job on the Mac mini, using the admin key) writes the notes and replies; people only read their own.
+    match /attendanceAdvice/{id} {
+      allow read: if active() && (resource.data.userId == request.auth.uid || leadOf(resource.data.storeId));
+      allow write: if false;
+    }
+    match /advisorChat/{id} {
+      allow read: if active() && resource.data.uid == request.auth.uid;
+      allow create: if active() && request.resource.data.uid == request.auth.uid && request.resource.data.role == 'user'
+        && request.resource.data.status == 'new' && request.resource.data.text is string && request.resource.data.text.size() <= 600;
+      allow update, delete: if false;
+    }
     match /attendance/{id} {
       allow read: if active() && (resource == null || resource.data.userId == request.auth.uid || (isLead() && inStore(resource.data.storeId)));
       allow create: if active() && (

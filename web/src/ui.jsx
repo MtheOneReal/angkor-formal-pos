@@ -127,6 +127,8 @@ export function useName() {
 // Line icons for the side menu (one colour, drawn with strokes).
 const NAV_PATHS = {
   check: 'M5 12.5l4.5 4.5L19 7',
+  spark: 'M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z M18.5 15.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z',
+  send: 'M4 12l16-8-6 16-3-6.5z M11 13.5L20 4',
   edit: 'M4 20h4L19 9l-4-4L4 16z M13.5 6.5l4 4',
   register: 'M6 3h12v18l-3-2-3 2-3-2-3 2z M9 8h6 M9 12h6',
   inventory: 'M3 7l9-4 9 4v10l-9 4-9-4z M3 7l9 4 9-4 M12 11v10',

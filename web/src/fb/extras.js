@@ -498,6 +498,25 @@ export function createExtras(B) {
       return { id: r.id, name: r.name, state: p ? (p.outTs ? 'left' : 'in') : off ? 'off' : 'not_in', in_ts: p?.inTs ?? null, out_ts: p?.outTs ?? null, late_minutes: p ? judge(r, p, sh.id).lateMin : 0, late: p ? judge(r, p, sh.id).late : false, early_minutes: p ? judge(r, p, sh.id).early : 0, ...(leave.has(r.id) ? { att_id: leave.get(r.id).id, leave_reason: leave.get(r.id).leaveReason || '', leave_ok: leave.get(r.id).leaveOk ?? null, leave_by_name: leave.get(r.id).leaveByName || '' } : {}), sched_start: Number.isInteger(r.workStartMin) ? r.workStartMin : shopStart.get(Number(sh.id)), sched_end: Number.isInteger(r.workEndMin) ? r.workEndMin : null }; }).sort((a, b) => ({ in: 0, left: 1, not_in: 2, off: 3 }[a.state] - { in: 0, left: 1, not_in: 2, off: 3 }[b.state]) || a.name.localeCompare(b.name)) })).filter((x) => x.people.length);
     return { date, shops: out, photos: await staffPhotos() };
   }
+  // The attendance coach: Claude writes a short note for each person every morning (a Mac mini job) and answers their questions.
+  // Everyone reads only their own note and chat; managers and the owner can read the notes of their shops.
+  async function advGet() {
+    need('attendance.use'); const uid = S().uid; const adm = !!S().isSuper;
+    const mine = adm ? null : await read('attendanceAdvice', uid).catch(() => null);
+    const msgs = adm ? [] : (await list('advisorChat', where('uid', '==', uid)).catch(() => [])).sort((x, y) => (x.createdAt || 0) - (y.createdAt || 0)).slice(-40).map((m) => ({ id: m.id, role: m.role, text: m.text, at: m.createdAt || 0 }));
+    let team = [];
+    if (can('attendance.manage')) team = (await list('attendanceAdvice').catch(() => [])).filter((x) => x.userId !== uid && (S().stores || []).map(Number).includes(Number(x.storeId))).map((x) => ({ id: x.userId, name: x.name, shop: x.shop || '', kind: x.kind, headline: x.headline || {}, stats: x.stats || {} })).sort((x, y) => (y.stats?.late_days || 0) - (x.stats?.late_days || 0) || x.name.localeCompare(y.name));
+    const view = (x) => (x ? { kind: x.kind, headline: x.headline || {}, text: x.text || {}, stats: x.stats || {}, at: x.updatedAt || 0 } : null);
+    return { mine: view(mine), messages: msgs, team, waiting: msgs.length > 0 && msgs[msgs.length - 1].role === 'user' };
+  }
+  async function advSend(b) {
+    need('attendance.use'); if (S().isSuper) throw bad('NOT_FOR_ADMIN', 'The coach talks with the team, not the admin.');
+    const text = String(b.text || '').trim(); if (text.length < 2 || text.length > 600) throw bad('BAD_INPUT', 'Write a short message (up to 600 letters).');
+    const today = dateOf(now()); const mineToday = (await list('advisorChat', where('uid', '==', S().uid)).catch(() => [])).filter((m) => m.role === 'user' && dateOf(m.createdAt) === today);
+    if (mineToday.length >= 20) throw bad('LIMIT', 'You have asked many questions today. Please try again tomorrow.');
+    const r = doc(collection(db, 'advisorChat')); await setDoc(r, { uid: S().uid, name: S().user.name, role: 'user', text, lang: b.lang === 'km' ? 'km' : 'en', status: 'new', createdAt: now() }).catch(wrap('Could not send'));
+    return { ok: true, id: r.id };
+  }
   // Rankings from the daily board copies: late, early, late fines, leaving early. Only for people who have clocked in today.
   async function attRanks(q) {
     need('attendance.use'); const today = dateOf(now()); if (!(await read('attendancePresence', `${today}_${S().uid}`).catch(() => null))) return { locked: true };
@@ -761,6 +780,8 @@ export function createExtras(B) {
     if (method === 'POST' && path === '/attendance/clock-out') return clockOut(b);
     if (method === 'GET' && path === '/attendance/board') return attBoard();
     if (method === 'GET' && path === '/attendance/ranks') return attRanks(q);
+    if (method === 'GET' && path === '/attendance/advice') return advGet();
+    if (method === 'POST' && path === '/attendance/advice/chat') return advSend(b);
     if (method === 'GET' && path === '/attendance/staff') return attStaff(q);
     if (method === 'GET' && path === '/expense-payers') return expPayers(q);
     if (method === 'GET' && path === '/attendance') return attList(q);

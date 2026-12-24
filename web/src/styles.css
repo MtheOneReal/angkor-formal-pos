@@ -840,3 +840,17 @@ h1:has(> .ic), h3:has(> .ic) { display:flex; align-items:center; gap:8px; }
 }
 .atb-row{padding-top:11px;padding-bottom:11px}.atb-head{padding-top:10px;padding-bottom:10px;font-size:13px;color:var(--muted,#8a7d6b);border-bottom:1px solid var(--line,#ddd)}
 .atb-head,.atb-row{grid-template-columns:minmax(0,1.4fr) minmax(138px,1fr) minmax(112px,.9fr) minmax(104px,.9fr)}@media (max-width:899px){.atb-head,.atb-row{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Attendance coach (Claude) */
+.coach-note{margin:12px 16px;padding:12px 14px;border-radius:14px;background:rgba(217,119,87,.12)}
+.coach-note.praise{background:rgba(70,150,95,.13)}.coach-note.welcome{background:rgba(140,125,105,.13)}
+.coach-note p{margin:6px 0 10px;line-height:1.55;font-size:14px}.coach-head{font-size:15px}
+.coach-chips{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center}
+.coach-chip{font-size:12px;padding:2px 9px;border-radius:99px;background:rgba(140,125,105,.16)}.coach-chip.ok{background:rgba(70,150,95,.16);color:#2f7a4a}.coach-chip.late{background:rgba(205,80,80,.14);color:#b63c3c}
+.theme-dark .coach-chip.ok{color:#7fc79a}.theme-dark .coach-chip.late{color:#e88a8a}
+.coach-chat{padding:0 16px 14px;display:grid;gap:8px}
+.coach-msg{max-width:92%;padding:8px 12px;border-radius:14px;font-size:14px;line-height:1.45;overflow-wrap:anywhere;white-space:pre-wrap}
+.coach-msg.user{justify-self:end;background:rgba(140,125,105,.2)}.coach-msg.claude{justify-self:start;background:rgba(217,119,87,.14)}
+.coach-form{display:flex;gap:8px;align-items:center}.coach-form input{flex:1 1 auto;min-width:0}
+.coach-send{flex:0 0 auto;padding:8px 12px;border-radius:999px;display:grid;place-items:center}
+.coach-tog{display:flex;justify-content:space-between;align-items:center;width:100%;padding:11px 18px;border:0;border-top:1px solid var(--line,#ddd);background:transparent;text-align:left;font:inherit;cursor:pointer}

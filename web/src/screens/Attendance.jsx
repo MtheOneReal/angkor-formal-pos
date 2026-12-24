@@ -4,6 +4,7 @@ import { useApp, useT, useToast, Modal, Choice, BI, Ic } from '../ui.jsx';
 import { todayISO, usd } from '../format.js';
 import { ClockInFlow } from './AttendanceScan.jsx';
 import PhoneDrop from './PhoneDrop.jsx';
+import Coach from './Coach.jsx';
 import { Hero, Stats, Ranking, PotRing, hueOf } from './StyleKit.jsx';
 
 const hhmm = (mins) => `${(Math.floor(mins / 60) % 12) || 12}:${String(mins % 60).padStart(2, '0')} ${Math.floor(mins / 60) % 24 >= 12 ? 'PM' : 'AM'}`;
@@ -116,6 +117,7 @@ function Board() {
           ))}
         </div>
         <div className="atb-side">
+          <Coach />
           <div className="card atb">
             <div className="atb-ph"><span><Ic k="warn" h={38} s={18} />{L('Needs your attention', 'ត្រូវការការយកចិត្តទុកដាក់')}</span>{pend.length + wait.length > 0 && <span className="badge low">{pend.length + wait.length}</span>}</div>
             {pend.length + wait.length === 0 && <div className="atb-pr muted">{L('All clear right now.', 'គ្មានអ្វីត្រូវធ្វើទេ។')}</div>}
@@ -233,5 +235,5 @@ export default function Attendance() {
   const { me } = useApp(); const t = useT(); const [clockedIn, setClockedIn] = useState(false); const admin = !!me.is_super && !me.preview;
   // Everyone except the admin (you) must clock in first: until then they see only the Clock in button.
   const team = me.perms.includes('attendance.manage') && (admin || clockedIn);
-  return (<div><h1>{t('attendance')}</h1><div className="att" style={{ marginTop: 12 }}><Mine onIn={setClockedIn} />{team && <Team />}</div></div>);
+  return (<div><h1>{t('attendance')}</h1><div className="att" style={{ marginTop: 12 }}><Mine onIn={setClockedIn} />{!admin && !clockedIn && <Coach />}{team && <Team />}</div></div>);
 }
