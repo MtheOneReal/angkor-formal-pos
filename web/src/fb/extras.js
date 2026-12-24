@@ -664,6 +664,23 @@ export function createExtras(B) {
     await setDoc(ref('attendance', id), { storeId, userId: b.user_id, userName: dir.name, date, month: date.slice(0, 7), inTs: atLocal(date, inM), outTs: outM == null ? null : atLocal(date, outM), manual: true, excused: old?.excused || false, ...(sch2.schedStart != null ? { schedStart: sch2.schedStart } : {}), ...(sch2.schedEnd != null ? { schedEnd: sch2.schedEnd } : {}) }).catch(wrap('Could not save'));
     await audit(storeId, 'attendance.manual', 'attendance', id, { by: S().uid, in: b.in_time, out: b.out_time || null }); return { id };
   }
+  // Owner only: forgive every late from the start of this month up to yesterday (records stay, marked excused) so the ranking and fees start again from today.
+  async function attResetLate() {
+    if (!S().isSuper) throw forbidden('Only the owner can do this.');
+    const today = dateOf(now()); const month = today.slice(0, 7); const stores = (await B.loadStores()).filter((x) => x.active !== false && x.kind !== 'warehouse'); let n = 0;
+    for (const st of stores) {
+      for (const r of await list('attendance', where('storeId', '==', st.id), where('month', '==', month))) {
+        if (r.date >= today || isAdminRec(r) || r.excused) continue;
+        if (!lateInfo({ ...r, excused: false }, await swOf(st.id)).late_minutes) continue;
+        await updateDoc(ref('attendance', r.id || attId(st.id, r.userId, r.date)), { excused: true }).catch(wrap('Could not save')); n += 1;
+      }
+      for (const r of await list('attendancePresence', where('storeId', '==', st.id))) {
+        if (r.date >= today || r.date.slice(0, 7) !== month || (!r.late && !r.lateMin && !r.feeCents)) continue;
+        await updateDoc(ref('attendancePresence', `${r.date}_${r.userId}`), { late: false, lateMin: 0, feeCents: 0 }).catch(() => {});
+      }
+    }
+    await audit(S().storeId, 'attendance.reset_late', 'attendance', month, { forgiven: n }); return { ok: true, forgiven: n };
+  }
   async function attExcuse(id, b) {
     need('attendance.manage'); const a = await read('attendance', id); if (!a) throw notFound(); assertStore(a.storeId);
     if (a.userId === S().uid && S().user.role !== 'owner') throw forbidden('You cannot excuse your own late arrival.');
@@ -874,6 +891,7 @@ export function createExtras(B) {
     if (method === 'GET' && path === '/attendance') return attList(q);
     if (method === 'POST' && path === '/attendance/manual') return attManual(b);
     if (method === 'POST' && path === '/attendance/hours') return attHours(b);
+    if (method === 'POST' && path === '/attendance/reset-late') return attResetLate();
     if (method === 'POST' && (m = path.match(/^\/attendance\/([^/]+)\/excuse$/))) return attExcuse(m[1], b);
     if (method === 'POST' && (m = path.match(/^\/attendance\/([^/]+)\/leave-ok$/))) return attLeaveOk(m[1], b);
     if (method === 'POST' && (m = path.match(/^\/attendance\/([^/]+)\/delete$/))) return attDelete(m[1]);

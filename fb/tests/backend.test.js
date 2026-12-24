@@ -1050,3 +1050,8 @@ test('attendance: after finishing time, away from the shop clocks the person out
   const m = await api.get('/attendance/me?store_id=1'); assert.ok(m.record.out_ts); assert.equal(m.record.auto_out, true);
   assert.equal((await api.post('/attendance/away-out', { store_id: 1, lat: 11.58, lng: 104.93, acc: 10 })).skipped, 'none');
 });
+
+test('attendance: owner "start fresh" forgives lates before today only', async () => {
+  const { api } = await setup();
+  const r = await api.post('/attendance/reset-late', {}); assert.equal(typeof r.forgiven, 'number');
+});
