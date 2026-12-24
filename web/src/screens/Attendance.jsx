@@ -169,8 +169,8 @@ function Mine({ onIn }) {
           {r && r.out_ts && <><b className="att-t">Done for today</b><span className="muted">Arrived <b>{clock(r.in_ts)}</b> {lateB(r)} · Left <b>{clock(r.out_ts)}</b> {r.auto_out && <span className="small">(automatic)</span>} {r.left_early_minutes > 0 && <span className="badge low">left {r.left_early_minutes} min early</span>}</span></>}
         </div>
         {!r && <button className="btn primary big att-btn" disabled={busy} onClick={() => (admin ? act('clock-in') : setScan(true))}><BI k="camera" h={150} /> Clock in</button>}
-        {!r.out_ts && <button className="btn primary big att-btn" disabled={busy} onClick={() => { if (admin) { act('clock-out'); return; } const nowMin = (() => { const x = new Date().toLocaleTimeString('en-GB', { timeZone: 'Asia/Phnom_Penh', hour: '2-digit', minute: '2-digit' }).split(':'); return Number(x[0]) * 60 + Number(x[1]); })(); if (m.my_end_minutes != null && nowMin < m.my_end_minutes) setWhy(''); else act('clock-out'); }}>Clock out</button>}
-        {r.out_ts && admin && <button className="btn big att-btn" disabled={busy} onClick={() => act('clock-in')}>Clock in again</button>}
+        {r && !r.out_ts && <button className="btn primary big att-btn" disabled={busy} onClick={() => { if (admin) { act('clock-out'); return; } const nowMin = (() => { const x = new Date().toLocaleTimeString('en-GB', { timeZone: 'Asia/Phnom_Penh', hour: '2-digit', minute: '2-digit' }).split(':'); return Number(x[0]) * 60 + Number(x[1]); })(); if (m.my_end_minutes != null && nowMin < m.my_end_minutes) setWhy(''); else act('clock-out'); }}>Clock out</button>}
+        {r && r.out_ts && admin && <button className="btn big att-btn" disabled={busy} onClick={() => act('clock-in')}>Clock in again</button>}
         {admin && <p className="muted small" style={{ margin: '8px 0 0' }}>Admin: no photo, location or time limits. Your clock-ins are never counted in the rankings.</p>}
         {why !== null && <div style={{ marginTop: 10 }}>
           <p className="small" style={{ margin: '0 0 6px' }}><b>Leaving before {hhmm(m.my_end_minutes)}.</b> Why are you leaving early?</p>
