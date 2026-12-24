@@ -54,7 +54,7 @@ function Board() {
           <h3 style={{ marginBottom: 6 }}>{sh.name}</h3>
           {sh.people.map((p) => (
             <div key={p.id} className="att-row">
-              <span className={`att-av ${p.state === 'in' || p.state === 'left' ? (p.late ? 'late' : 'ok') : 'idle'}`}>{Array.from(p.name || '?')[0].toUpperCase()}</span>
+              <span className={`att-av ${p.state === 'in' || p.state === 'left' ? (p.late ? 'late' : 'ok') : 'idle'}`}>{(b.photos || {})[p.id] ? <img src={b.photos[p.id]} alt="" /> : Array.from(p.name || '?')[0].toUpperCase()}</span>
               <span className="att-who"><b>{p.name}</b>{sched(p) && <span className="muted small att-time">{sched(p)}</span>}</span>
               <span className="att-stat">{tag(p)}<span className="muted small">{txt(p)}</span></span>
             </div>

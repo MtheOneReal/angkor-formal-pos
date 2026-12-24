@@ -486,7 +486,7 @@ export function createExtras(B) {
     const shopStart = new Map(); for (const sh of shops) shopStart.set(Number(sh.id), (await swOf(sh.id))?.work_start_minutes ?? 540);
     const out = shops.map((sh) => ({ id: sh.id, name: sh.name, people: staff.filter((r) => (r.storeIds || []).map(Number).includes(Number(sh.id)) || (r.role === 'owner' && Number(r.worksIn) === Number(sh.id)) || present.get(r.id)?.storeId === sh.id).map((r) => { const p = present.get(r.id); const off = Number.isInteger(r.dayOff) && r.dayOff === dow;
       return { id: r.id, name: r.name, state: p ? (p.outTs ? 'left' : 'in') : off ? 'off' : 'not_in', in_ts: p?.inTs ?? null, out_ts: p?.outTs ?? null, late_minutes: p?.late ? p.lateMin : 0, late: !!p?.late, sched_start: Number.isInteger(r.workStartMin) ? r.workStartMin : shopStart.get(Number(sh.id)), sched_end: Number.isInteger(r.workEndMin) ? r.workEndMin : null }; }).sort((a, b) => ({ in: 0, left: 1, not_in: 2, off: 3 }[a.state] - { in: 0, left: 1, not_in: 2, off: 3 }[b.state]) || a.name.localeCompare(b.name)) })).filter((x) => x.people.length);
-    return { date, shops: out };
+    return { date, shops: out, photos: await staffPhotos() };
   }
   // Rankings from the daily board copies: late, early, late fines, leaving early. Only for people who have clocked in today.
   async function attRanks(q) {
