@@ -36,6 +36,19 @@ function Ranks({ period, L }) {
   );
 }
 
+function MonthPanel({ L }) {
+  const [d, setD] = useState(null);
+  useEffect(() => { api.get(`/attendance/ranks${qs({ period: 'month' })}`).then(setD).catch(() => setD({})); }, []);
+  if (!d || d.locked || !d.late) return null;
+  const top = (k) => (d[k] || []).slice(0, 3); const pot = (d.fines || []).reduce((a, p) => a + p.cents, 0);
+  const blocks = [['late', L('Most late this month', 'យឺតច្រើនជាងគេខែនេះ'), L(`Pot ${usd(pot)}`, `ប្រាក់ ${usd(pot)}`)], ['left_early', L('Leave early most this month', 'ចេញមុនច្រើនជាងគេខែនេះ'), '']];
+  return (<div className="card atb">
+    <div className="atb-ph"><span>{L('This month', 'ខែនេះ')}</span></div>
+    {blocks.map(([k, title, extra]) => (<div key={k} className="atb-pr col"><span className="atb-split"><b>{title}</b><span className="muted small">{extra}</span></span>
+      {top(k).length === 0 ? <span className="muted small">{L('Nobody yet.', 'មិនទាន់មាន។')}</span> : top(k).map((p, i) => <span key={p.id} className="atb-split"><span>{i + 1} · {p.name}</span><span className="muted small">{p.days} {L(p.days === 1 ? 'day' : 'days', 'ថ្ងៃ')} · {p.minutes} {L('min', 'នាទី')}</span></span>)}</div>))}
+  </div>);
+}
+
 function Board() {
   const me0 = useApp().me; const [leaveErr, setLeaveErr] = useState('');
   const [b, setB] = useState(null); const [tab, setTab] = useState('today'); const km = useApp().lang === 'km'; const L = (en, kmt) => (km ? kmt : en);
@@ -55,26 +68,44 @@ function Board() {
         const all = b.shops.flatMap((sh) => sh.people); const n = (f) => all.filter(f).length;
         const sums = [['ok', L('Working', 'កំពុងធ្វើការ'), n((p) => p.state === 'in')], ['late', L('Late', 'យឺត'), n((p) => (p.state === 'in' || p.state === 'left') && p.late)], ['early', L('Left early', 'ចេញមុន'), n((p) => p.early_minutes > 0)], ['left', L('Left', 'បានចេញ'), n((p) => p.state === 'left')], ['idle', L('Not in yet', 'មិនទាន់ចូល'), n((p) => p.state === 'not_in')], ['off', L('Day off', 'ឈប់សម្រាក'), n((p) => p.state === 'off')]];
         const dur = (m) => (m < 60 ? `${m} ${L('min', 'នាទី')}` : `${Math.floor(m / 60)} ${L('h', 'ម៉ោង')}${m % 60 ? ` ${String(m % 60).padStart(2, '0')} ${L('min', 'នាទី')}` : ''}`);
+        const mod = (ts) => { const d = new Date(ts + 7 * 3600000); return d.getUTCHours() * 60 + d.getUTCMinutes(); };
+        const nowMin = mod(Date.now());
         const required = (p) => (p.state !== 'off' && p.sched_end != null && p.sched_start != null && p.sched_end > p.sched_start ? p.sched_end - p.sched_start : null);
         const actual = (p) => (p.state === 'in' ? Math.max(0, Math.floor((Date.now() - p.in_ts) / 60000)) : p.state === 'left' && p.out_ts ? Math.max(0, Math.floor((p.out_ts - p.in_ts) / 60000)) : null);
-        const heads = [L('Staff', 'បុគ្គលិក'), L('Status', 'ស្ថានភាព'), L('Clock in', 'ចូល'), L('Clock out', 'ចេញ'), L('Required', 'ត្រូវធ្វើ'), L('Actual', 'ធ្វើបាន')];
-        return (<div className="card atb">
+        const over = (p) => p.state === 'not_in' && p.sched_end != null && nowMin >= p.sched_end;
+        const waiting = (p) => (p.state === 'not_in' && p.sched_start != null && nowMin > p.sched_start && !over(p) ? nowMin - p.sched_start : 0);
+        const arrive = (p) => { const e = p.sched_start != null ? p.sched_start - mod(p.in_ts) : 0; return e >= 5 ? e : 0; };
+        const heads = [L('Staff', 'បុគ្គលិក'), L('Clock in', 'ចូល'), L('Clock out', 'ចេញ'), L('Hours', 'ម៉ោងធ្វើការ')];
+        const pend = all.filter((p) => p.early_minutes > 0 && p.att_id && !p.leave_ok);
+        const wait = all.filter((p) => waiting(p) > 0);
+        const cov = b.shops.map((sh) => { const exp = sh.people.filter((p) => p.state !== 'off'); return { id: sh.id, name: sh.name, inn: exp.filter((p) => p.state === 'in').length, exp: exp.length }; });
+        return (<div className="atb-grid">
+        <div className="card atb">
           <div className="atb-sum">{sums.map(([k, label, c]) => <span key={k} className="atb-chip"><span className={`atb-dot ${k}`} /><b>{c}</b> {label}</span>)}</div>
           <div className="atb-head">{heads.map((h) => <span key={h}>{h}</span>)}</div>
           {b.shops.map((sh) => (
             <div key={sh.id}>
               <div className="atb-shop"><b>{sh.name}</b><span className="muted small">{L(`${sh.people.filter((p) => p.state === 'in' || p.state === 'left').length} of ${sh.people.length} in`, `ចូល ${sh.people.filter((p) => p.state === 'in' || p.state === 'left').length} / ${sh.people.length}`)}</span></div>
-              {sh.people.map((p) => { const here = p.state === 'in' || p.state === 'left'; const rq = required(p); const ac = actual(p);
+              {sh.people.map((p) => { const here = p.state === 'in' || p.state === 'left'; const rq = required(p); const ac = actual(p); const w = waiting(p); const ea = here ? arrive(p) : 0;
+                const pct = rq && ac != null ? Math.min(100, Math.round((ac / rq) * 100)) : (here ? 0 : 0);
                 return (<div key={p.id} className={`atb-row${here ? '' : ' away'}`}>
                   <span className="atb-who">
                     <span className={`att-av ${here ? (p.late ? 'late' : 'ok') : 'idle'}`}>{(b.photos || {})[p.id] ? <img src={b.photos[p.id]} alt="" /> : Array.from(p.name || '?')[0].toUpperCase()}</span>
                     <span className="atb-name"><b>{p.name}</b>{sched(p) && <span className="muted small">{sched(p)}</span>}</span>
                   </span>
-                  <span className="atb-c atb-st">{here ? tag(p) : <span className="badge">{p.state === 'off' ? L('Day off', 'ឈប់សម្រាក') : L('Not in yet', 'មិនទាន់ចូល')}</span>}</span>
-                  <span className="atb-c" data-l={L('Clock in', 'ចូល')}>{here ? clock(p.in_ts) : '—'}</span>
-                  <span className="atb-c" data-l={L('Clock out', 'ចេញ')}>{p.out_ts ? (p.early_minutes > 0 ? <b className="early">{clock(p.out_ts)}</b> : clock(p.out_ts)) : '—'}{p.early_minutes > 0 && <span className="small early">{L(`${p.early_minutes} min early`, `មុន ${p.early_minutes} នាទី`)}</span>}</span>
-                  <span className="atb-c" data-l={L('Required', 'ត្រូវធ្វើ')}>{rq != null ? dur(rq) : '—'}</span>
-                  <span className="atb-c" data-l={L('Actual', 'ធ្វើបាន')}>{ac != null ? <>{dur(ac)}{p.state === 'in' && <span className="small muted">{L('so far', 'ដល់ពេលនេះ')}</span>}</> : '—'}</span>
+                  <span className="atb-c" data-l={L('Clock in', 'ចូល')}>
+                    {here ? (p.late ? <span className="badge late">{L(`Late ${p.late_minutes} min`, `យឺត ${p.late_minutes} នាទី`)}</span> : ea ? <span className="badge early-in">{L(`Early ${ea} min`, `មុន ${ea} នាទី`)}</span> : <span className="badge ontime">{L('On time', 'ទាន់ម៉ោង')}</span>)
+                      : w ? <span className="badge low">{L(`Waiting · ${dur(w)}`, `រង់ចាំ · ${dur(w)}`)}</span> : over(p) ? <span className="badge late">{L('Absent', 'អវត្តមាន')}</span> : <span className="badge">{p.state === 'off' ? L('Day off', 'ឈប់សម្រាក') : L('Not in yet', 'មិនទាន់ចូល')}</span>}
+                    <span className="atb-t">{here ? clock(p.in_ts) : w ? <span className="muted small">{L('due', 'ត្រូវចូល')} {hhmm(p.sched_start)}</span> : <span className="muted">—</span>}</span>
+                  </span>
+                  <span className="atb-c" data-l={L('Clock out', 'ចេញ')}>
+                    {p.state === 'in' ? <span className="badge working">{L('Working', 'កំពុងធ្វើការ')}</span> : p.state === 'left' ? (p.early_minutes > 0 ? <span className="badge low">{L('Left early', 'ចេញមុន')}</span> : <span className="badge">{L('Left', 'បានចេញ')}</span>) : null}
+                    <span className="atb-t">{p.out_ts ? <>{p.early_minutes > 0 ? <b className="early">{clock(p.out_ts)}</b> : clock(p.out_ts)}{p.early_minutes > 0 && <span className="muted small"> · {p.early_minutes} {L('min', 'នាទី')}</span>}</> : <span className="muted">—</span>}</span>
+                  </span>
+                  <span className="atb-c atb-h" data-l={L('Hours', 'ម៉ោងធ្វើការ')}>
+                    {ac != null ? <><span>{dur(ac)}{rq != null && <span className="muted small"> {L('of', 'ក្នុង')} {dur(rq)}</span>}</span>{rq != null && <span className="atb-bar"><i className={p.late ? 'late' : p.early_minutes > 0 ? 'warn' : ''} style={{ width: `${pct}%` }} /></span>}</>
+                      : <span className="muted">{p.state === 'off' ? '—' : rq != null ? `0 ${L('of', 'ក្នុង')} ${dur(rq)}` : '—'}</span>}
+                  </span>
                   {p.early_minutes > 0 && p.att_id && <span className="att-leave">
                     <span className="att-why"><Ic k="warn" h={38} s={18} /><span><b>{L('Reason', 'មូលហេតុ')}:</b> {p.leave_reason || '—'}</span></span>
                     {p.leave_ok ? <span className="att-ok"><span className={`badge ${p.leave_ok === 'approved' ? 'ok' : 'out'}`}>{p.leave_ok === 'approved' ? L('Approved', 'អនុម័ត') : L('Rejected', 'បដិសេធ')}</span><span className="muted small">{L('by', 'ដោយ')} {p.leave_by_name}</span>{(p.id !== me0.id || me0.role === 'owner') && <button className="btn" onClick={() => decide(p, null)}>{L('Change', 'កែ')}</button>}</span>
@@ -83,6 +114,21 @@ function Board() {
                 </div>); })}
             </div>
           ))}
+        </div>
+        <div className="atb-side">
+          <div className="card atb">
+            <div className="atb-ph"><span><Ic k="warn" h={38} s={18} />{L('Needs your attention', 'ត្រូវការការយកចិត្តទុកដាក់')}</span>{pend.length + wait.length > 0 && <span className="badge low">{pend.length + wait.length}</span>}</div>
+            {pend.length + wait.length === 0 && <div className="atb-pr muted">{L('All clear right now.', 'គ្មានអ្វីត្រូវធ្វើទេ។')}</div>}
+            {pend.map((p) => <div key={`a${p.id}`} className="atb-pr"><span><b>{p.name}</b> {L(`left ${p.early_minutes} min early`, `ចេញមុន ${p.early_minutes} នាទី`)}<span className="muted small atb-blk">{p.leave_reason || '—'}</span></span>{(p.id !== me0.id || me0.role === 'owner') && <span className="att-ok"><button className="btn primary" onClick={() => decide(p, true)}>{L('Approve', 'អនុម័ត')}</button><button className="btn" onClick={() => decide(p, false)}>{L('Reject', 'បដិសេធ')}</button></span>}</div>)}
+            {wait.slice(0, 6).map((p) => <div key={`w${p.id}`} className="atb-pr"><span><b>{p.name}</b> {L(`not in, ${dur(waiting(p))} past start`, `មិនទាន់ចូល ${dur(waiting(p))} ហួសម៉ោង`)}<span className="muted small atb-blk">{b.shops.find((sh) => sh.people.includes(p))?.name} · {L('due', 'ត្រូវចូល')} {hhmm(p.sched_start)}</span></span></div>)}
+            {wait.length > 6 && <div className="atb-pr muted small">{L(`+ ${wait.length - 6} more not in`, `មាន ${wait.length - 6} នាក់ទៀតមិនទាន់ចូល`)}</div>}
+          </div>
+          <MonthPanel L={L} />
+          <div className="card atb">
+            <div className="atb-ph"><span>{L('Shop coverage now', 'ការចូលធ្វើការតាមហាង')}</span></div>
+            {cov.map((c) => <div key={c.id} className="atb-pr col"><span className="atb-split"><span>{c.name}</span><b>{c.inn} {L('of', 'ក្នុង')} {c.exp}</b></span><span className="atb-bar"><i className={c.exp && c.inn < c.exp / 2 ? 'warn' : ''} style={{ width: `${c.exp ? Math.round((c.inn / c.exp) * 100) : 0}%` }} /></span></div>)}
+          </div>
+        </div>
         </div>);
       })()}
     </div>
