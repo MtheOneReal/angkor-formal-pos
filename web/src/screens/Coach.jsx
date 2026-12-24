@@ -7,6 +7,8 @@ import { usd } from '../format.js';
 export default function Coach() {
   const { me, lang } = useApp(); const km = lang === 'km'; const L = (en, kmt) => (km ? kmt : en);
   const [d, setD] = useState(null); const [q, setQ] = useState(''); const [busy, setBusy] = useState(false); const [err, setErr] = useState(''); const [showTeam, setShowTeam] = useState(false);
+  const [chatOpen, setChatOpen] = useState(() => { try { return localStorage.getItem('coachChat') !== '0'; } catch { return true; } });
+  const toggleChat = () => setChatOpen((v) => { try { localStorage.setItem('coachChat', v ? '0' : '1'); } catch { /* ignore */ } return !v; });
   const load = () => api.get('/attendance/advice').then(setD).catch(() => {});
   useEffect(() => { load(); }, []);
   useEffect(() => { const id = setInterval(load, d?.waiting ? 8000 : 90000); return () => clearInterval(id); }, [d?.waiting]);
@@ -36,7 +38,11 @@ export default function Coach() {
           <div className="coach-chips">{chips(st, m.kind).map(([k, v, c]) => <span key={k} className={`coach-chip ${c}`}>{k}: <b>{v}</b></span>)}<span className="muted small">{L('last 30 days', '៣០ថ្ងៃចុងក្រោយ')}</span></div>
         </> : <p className="muted">{L('Your coach is getting to know you. Your first note arrives tomorrow morning.', 'គ្រូរបស់អ្នកកំពុងស្គាល់អ្នក។ កំណត់ត្រាដំបូងនឹងមកដល់ព្រឹកស្អែក។')}</p>}
       </div>}
-      {<div className="coach-chat">
+      <button type="button" className="coach-tog coach-chat-tog" onClick={toggleChat} aria-expanded={chatOpen}>
+        <span>{L('Chat with Claude', 'ជជែកជាមួយ Claude')}{!chatOpen && d.waiting && <span className="badge">{L('thinking…', 'កំពុងគិត…')}</span>}</span>
+        <svg className={`coach-chev${chatOpen ? ' open' : ''}`} width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+      </button>
+      {chatOpen && <div className="coach-chat">
         {d.messages.slice(-6).map((x) => <div key={x.id} className={`coach-msg ${x.role}`}>{x.text}</div>)}
         {d.waiting && <div className="coach-msg claude muted">{L('Claude is thinking…', 'Claude កំពុងគិត…')}</div>}
         <form onSubmit={send} className="coach-form">

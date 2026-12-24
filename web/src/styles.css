@@ -854,3 +854,6 @@ h1:has(> .ic), h3:has(> .ic) { display:flex; align-items:center; gap:8px; }
 .coach-form{display:flex;gap:8px;align-items:center}.coach-form input{flex:1 1 auto;min-width:0}
 .coach-send{flex:0 0 auto;padding:8px 12px;border-radius:999px;display:grid;place-items:center}
 .coach-tog{display:flex;justify-content:space-between;align-items:center;width:100%;padding:11px 18px;border:0;border-top:1px solid var(--line,#ddd);background:transparent;text-align:left;font:inherit;cursor:pointer}
+
+.coach-chat-tog{border-top:0;padding-top:4px;padding-bottom:10px;font-weight:600}.coach-chev{transition:transform .15s;transform:rotate(-90deg);flex:0 0 auto;color:var(--muted,#8a7d6b)}.coach-chev.open{transform:rotate(0)}
+.coach-tog:hover{background:rgba(140,125,105,.1)}
