@@ -784,3 +784,5 @@ h1:has(> .ic), h3:has(> .ic) { display:flex; align-items:center; gap:8px; }
 .pcard .padd svg { width:20px; height:20px; }
 .pm-head svg { vertical-align:-0.25em; width:16px; height:16px; }
 .badge:has(> .dotc) { display:inline-flex; align-items:center; }
+
+.hgreen { color:var(--ok); font-weight:700; }

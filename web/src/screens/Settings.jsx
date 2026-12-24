@@ -16,7 +16,7 @@ const SWITCHES = [
 ];
 
 export default function Settings() {
-  const { me } = useApp(); const [tab, setTab] = useState('stores'); const t = useT();
+  const { me } = useApp(); const [tab, setTab0] = useState(() => { try { return localStorage.getItem('settingsTab') || 'stores'; } catch { return 'stores'; } }); const setTab = (k) => { setTab0(k); try { localStorage.setItem('settingsTab', k); } catch { /* private mode */ } }; const t = useT();
   const owner = me.perms.includes('settings.manage'); const sup = !!me.is_super;
   return (
     <div>
@@ -180,7 +180,7 @@ function Users() {
     Promise.all(ids.map((id) => api.get(`/attendance/staff?store_id=${id}`).then((rows) => rows.forEach((r) => { m[r.id] = r; })).catch(() => {}))).then(() => setHours(m));
   });
   const hm = (n) => `${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`;
-  const hoursOf = (u) => { if (u.role === 'owner') return '—'; const r = hours[u.id]; if (!r) return '…'; const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']; const t = r.start_min != null && r.end_min != null ? `${hm(r.start_min)}–${hm(r.end_min)}${r.end_min > r.start_min ? ` · ${Math.floor((r.end_min - r.start_min) / 60)} h${(r.end_min - r.start_min) % 60 ? ` ${(r.end_min - r.start_min) % 60} min` : ''}` : ''}` : r.start_min != null ? `from ${hm(r.start_min)}` : r.end_min != null ? `until ${hm(r.end_min)}` : 'Shop time'; return r.day_off != null ? `${t} · off ${days[r.day_off]}` : t; };
+  const hoursOf = (u) => { if (u.role === 'owner') return '—'; const r = hours[u.id]; if (!r) return '…'; const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']; const t = r.start_min != null && r.end_min != null ? <>{hm(r.start_min)}–{hm(r.end_min)}{r.end_min > r.start_min && <> · <b className="hgreen">{Math.floor((r.end_min - r.start_min) / 60)} h{(r.end_min - r.start_min) % 60 ? ` ${(r.end_min - r.start_min) % 60} min` : ''}</b></>}</> : r.start_min != null ? `from ${hm(r.start_min)}` : r.end_min != null ? `until ${hm(r.end_min)}` : 'Shop time'; return r.day_off != null ? <>{t} · off {days[r.day_off]}</> : t; };
   useEffect(() => { load(); api.get('/public/stores').then(setStores); }, []);
   const [view, setView] = useState('list'); const [dragId, setDragId] = useState(null); const listRef = React.useRef(null); const orderRef = React.useRef([]);
   const startDrag = (e, id) => { e.preventDefault(); e.stopPropagation(); try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* ignore */ } orderRef.current = data.users.map((u) => u.id); setDragId(id); };
