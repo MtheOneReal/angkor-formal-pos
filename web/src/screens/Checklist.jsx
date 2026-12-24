@@ -3,7 +3,7 @@ import { api, qs } from '../api.js';
 import { useApp, useToast, Modal, Ic, NavIcon } from '../ui.jsx';
 import { todayISO } from '../format.js';
 
-const clock = (ts) => new Date(ts + 7 * 3600000).toISOString().slice(11, 16);
+const clock = (ts) => new Date(ts).toLocaleTimeString('en-US', { timeZone: 'Asia/Phnom_Penh', hour: 'numeric', minute: '2-digit', hour12: true });
 const dayBefore = (iso) => new Date(Date.parse(`${iso}T00:00:00Z`) - 86400000).toISOString().slice(0, 10);
 
 // The manager's daily list: tick each task when it is done. Late alterations show underneath so nobody has to hunt for them.

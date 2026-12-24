@@ -56,7 +56,7 @@ function Receipt({ sale, onDone }) {
           {show.nickname && sale.receipt_nickname && <b style={{ fontSize: 15 }}>{sale.receipt_nickname}</b>}
           {show.address && sale.receipt_address && <div className="small" style={{ whiteSpace: 'pre-line' }}>{sale.receipt_address}</div>}
           {sale.receipt_contact && <div className="small" style={{ whiteSpace: 'pre-line' }}>{sale.receipt_contact}</div>}
-          <div>{new Date(sale.ts).toLocaleString('en-GB', { timeZone: 'Asia/Phnom_Penh' })}</div><div>{sale.receipt_no}</div></div>
+          <div>{new Date(sale.ts).toLocaleString('en-GB', { timeZone: 'Asia/Phnom_Penh', hour12: true })}</div><div>{sale.receipt_no}</div></div>
         {sale.cashier_name && <div className="l" style={{ marginTop: 4 }}><span>Cashier / អ្នកលក់</span><b>{sale.cashier_name}</b></div>}
         <hr />
         <div className="rtbl" style={{ gridTemplateColumns: hasDisc ? 'minmax(0,1fr) auto auto auto' : 'minmax(0,1fr) auto auto' }}>

@@ -6,8 +6,8 @@ import { ClockInFlow } from './AttendanceScan.jsx';
 import PhoneDrop from './PhoneDrop.jsx';
 import { Hero, Stats, Ranking, PotRing, hueOf } from './StyleKit.jsx';
 
-const hhmm = (mins) => `${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`;
-const clock = (ts) => (ts ? new Date(ts).toLocaleTimeString('en-GB', { timeZone: 'Asia/Phnom_Penh', hour: '2-digit', minute: '2-digit' }) : '—');
+const hhmm = (mins) => `${(Math.floor(mins / 60) % 12) || 12}:${String(mins % 60).padStart(2, '0')} ${Math.floor(mins / 60) % 24 >= 12 ? 'PM' : 'AM'}`;
+const clock = (ts) => (ts ? new Date(ts).toLocaleTimeString('en-US', { timeZone: 'Asia/Phnom_Penh', hour: 'numeric', minute: '2-digit', hour12: true }) : '—');
 
 const RANKS = [
   ['late', 'Late the most', 'យឺតច្រើនជាងគេ', 'out'],

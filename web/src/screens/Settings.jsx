@@ -187,7 +187,7 @@ function Users() {
     const ids = [...new Set(d.users.flatMap((u) => (u.role !== 'owner' ? (u.store_ids || []) : u.works_in ? [u.works_in] : [])))]; const m = {};
     Promise.all(ids.map((id) => api.get(`/attendance/staff?store_id=${id}`).then((rows) => rows.forEach((r) => { m[r.id] = r; })).catch(() => {}))).then(() => setHours(m));
   });
-  const hm = (n) => `${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`;
+  const hm = (n) => `${(Math.floor(n / 60) % 12) || 12}:${String(n % 60).padStart(2, '0')} ${Math.floor(n / 60) % 24 >= 12 ? 'PM' : 'AM'}`;
   const hoursOf = (u) => { if (u.role === 'owner' && !u.works_in) return '—'; const r = hours[u.id]; if (!r) return '…'; const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']; const t = r.start_min != null && r.end_min != null ? <>{hm(r.start_min)}–{hm(r.end_min)}{r.end_min > r.start_min && <> · <b className="hgreen">{Math.floor((r.end_min - r.start_min) / 60)} h{(r.end_min - r.start_min) % 60 ? ` ${(r.end_min - r.start_min) % 60} min` : ''}</b></>}</> : r.start_min != null ? `from ${hm(r.start_min)}` : r.end_min != null ? `until ${hm(r.end_min)}` : 'Shop time'; return r.day_off != null ? <>{t} · off {days[r.day_off]}</> : t; };
   useEffect(() => { load(); api.get('/public/stores').then(setStores); }, []);
   const [view, setView] = useState('list'); const [dragId, setDragId] = useState(null); const listRef = React.useRef(null); const orderRef = React.useRef([]);
