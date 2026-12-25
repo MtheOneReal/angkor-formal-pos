@@ -387,6 +387,19 @@ service cloud.firestore {
         || (leadOf(resource.data.storeId) && resource.data.status == 'pending' && onlyChanges(['status', 'decidedBy', 'decidedByName', 'decidedAt', 'note'])));
       allow delete: if testReset();
     }
+    // Team leave plan: a copy of each request with only name, shop, dates and status (never the reason or type).
+    // Staff can read it only after they have made their own first leave request (leavePlanners/{uid}).
+    match /leavePlanners/{uid} {
+      allow read: if active() && (uid == request.auth.uid || isOwner());
+      allow create: if active() && uid == request.auth.uid && request.resource.data.userId == request.auth.uid;
+      allow delete: if testReset();
+    }
+    match /leaveBoard/{id} {
+      allow read: if active() && (leadOf(resource.data.storeId) || (inStore(resource.data.storeId) && exists(/databases/$(database)/documents/leavePlanners/$(request.auth.uid))));
+      allow create: if active() && ((request.resource.data.userId == request.auth.uid && request.resource.data.status == 'pending' && inStore(request.resource.data.storeId)) || leadOf(request.resource.data.storeId));
+      allow update: if active() && (leadOf(resource.data.storeId) || (resource.data.userId == request.auth.uid && request.resource.data.status == 'cancelled' && onlyChanges(['status'])));
+      allow delete: if testReset();
+    }
     // Asking to arrive late: the person asks before work starts; a manager of the shop decides.
     match /lateAsks/{id} {
       allow read: if active() && (resource.data.userId == request.auth.uid || leadOf(resource.data.storeId));

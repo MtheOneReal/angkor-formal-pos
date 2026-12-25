@@ -151,7 +151,8 @@ export default function Leave() {
         </div>))}</div>);
 
   const DAYS = 14; const days = Array.from({ length: DAYS }, (_, i) => addD(today, i)); const winEnd = days[DAYS - 1];
-  const items = [...d.team.plan.map((x) => ({ ...x, st: 'a' })), ...d.team.pending.map((x) => ({ ...x, st: 'p' }))];
+  const T = d.team || d.share || { plan: [], pending: [] };
+  const items = [...(T.plan || []).map((x) => ({ ...x, st: 'a' })), ...(T.pending || []).map((x) => ({ ...x, st: 'p' }))];
   const inWin = items.filter((x) => x.from <= winEnd && x.to >= today); const later = items.filter((x) => x.from > winEnd);
   const rows = []; inWin.forEach((x) => { let r = rows.find((y) => y.name === x.name); if (!r) { r = { name: x.name, shop: x.shop, list: [] }; rows.push(r); } r.list.push(x); });
   const WD1 = km ? ['អា', 'ច', 'អ', 'ព', 'ព្រ', 'សុ', 'ស'] : ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
@@ -172,7 +173,10 @@ export default function Leave() {
     {manager ? <>
       <div className="atb-grid"><div className="lv-col"><Waiting /></div><div className="lv-col"><Wall /></div></div>
       {!admin && <div className="atb-grid" style={{ marginTop: 12 }}><div className="lv-col"><Hero /></div><div className="lv-col"><Mine /></div></div>}
-    </> : <div className="atb-grid"><div className="lv-col"><Hero /></div><div className="lv-col"><Mine /></div></div>}
+    </> : <>
+      <div className="atb-grid"><div className="lv-col"><Hero /></div><div className="lv-col"><Mine /></div></div>
+      {d.share && (d.share.unlocked ? <div style={{ marginTop: 12 }}><Wall /></div> : <div className="card lv2-lock"><span className="lv2-lock-ic"><Ic k="lock" h={25} s={38} /></span><div className="lv2-lock-tx"><b>{L('See the whole team plan', 'មើលផែនការច្បាប់ទាំងអស់')}</b><span className="muted small">{L('Make your own leave plan first. Then you can see when everyone else is off.', 'សូមធ្វើផែនការច្បាប់របស់អ្នកជាមុន។ បន្ទាប់មកអ្នកអាចមើលថ្ងៃដែលអ្នកដទៃឈប់។')}</span></div><button type="button" className="btn primary small" onClick={() => setOpen(true)}>{L('New leave', 'ច្បាប់ថ្មី')}</button></div>)}
+    </>}
     {open && <Sheet d={d} me={me} admin={admin} L={L} km={km} onClose={() => setOpen(false)} onDone={(msg) => { setOpen(false); show(msg); load(); }} />}
   </div>);
 }

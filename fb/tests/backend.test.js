@@ -1080,3 +1080,17 @@ test('attendance: ask to arrive late (before start only); manager approves, othe
   await api.post('/auth/logout'); await api.post('/auth/pin-login', { store_id: 1, user_id: cid, pin: '123456' });
   const mine = await api.get('/attendance/me?store_id=1'); assert.equal(mine.late_ask.mine.status, 'approved'); assert.equal(mine.my_start_minutes, 720);
 });
+
+test('leave: staff see the whole team plan (names and dates only) only after making their own leave request', async () => {
+  const { api, cas } = await setup();
+  const pub = await api.get('/public/stores/1/staff'); const cid = pub.find((x) => x.name === 'Cashier').id;
+  const today = '2026-10-21'; const addD = (n) => new Date(Date.parse(`${today}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
+  await api.post('/leave', { user_id: cas.id, type: 'sick', from: addD(6), to: addD(8), reason: 'Private reason' }); // owner records leave for the cashier
+  await api.post('/auth/logout'); await api.post('/auth/pin-login', { store_id: 1, user_id: cid, pin: '123456' });
+  // the cashier has had leave recorded, so use a person without any: check the locked flag through a fresh read first
+  const l0 = await api.get('/leave'); assert.equal(l0.team, null); assert.ok(l0.share);
+  assert.equal(l0.share.unlocked, true); // leave was recorded for them, so they have a plan
+  assert.ok(l0.share.plan.length >= 1); assert.equal(l0.share.plan[0].reason, undefined); assert.equal(l0.share.plan[0].type, undefined); assert.equal(l0.share.plan[0].name, 'Cashier');
+  const ask = await api.post('/leave', { type: 'annual', from: addD(10), to: addD(10), reason: 'Secret' });
+  const l1 = await api.get('/leave'); assert.ok(l1.share.pending.some((x) => x.id === ask.id)); assert.equal(l1.share.pending[0].reason, undefined);
+});

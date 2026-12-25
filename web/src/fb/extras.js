@@ -554,9 +554,26 @@ export function createExtras(B) {
       const mine = new Set((S().stores || []).map(Number));
       const people = dirAll.filter((r) => r.active !== false && r.name && r.id !== S().superUid && (['manager', 'cashier'].includes(r.role) || (r.role === 'owner' && r.worksIn != null))).map((r) => { const sid = (r.storeIds || []).map(Number).find((i) => mine.has(i)) ?? (r.role === 'owner' && mine.has(Number(r.worksIn)) ? Number(r.worksIn) : null); return sid == null ? null : { id: r.id, name: r.name, day_off: Number.isInteger(r.dayOff) ? r.dayOff : null, store_id: sid, shop: shops.get(sid) || '' }; }).filter(Boolean).sort((a, b) => a.name.localeCompare(b.name));
       team = { pending, plan, people };
+      // Keep the staff-safe team plan in step (also fills in requests made before it existed).
+      const haveB = new Set((await Promise.all((S().stores || []).map((id) => list('leaveBoard', where('storeId', '==', Number(id))).catch(() => [])))).flat().map((x) => x.id));
+      for (const x of rows) if (['pending', 'approved'].includes(x.status) && x.to >= today && !haveB.has(x.id)) await setDoc(ref('leaveBoard', x.id), { userId: x.userId, userName: x.userName, storeId: x.storeId, from: x.from, to: x.to, days: x.days, ...(x.half ? { half: x.half } : {}), status: x.status }).catch(() => {});
+    }
+    // Staff: the whole team's plan (names and dates only), unlocked once they have made their own first request.
+    let share = null;
+    if (!team) {
+      let ok = mine.length > 0 ? true : !!(await read('leavePlanners', uid).catch(() => null));
+      if (ok && mine.length > 0) await setDoc(ref('leavePlanners', uid), { userId: uid, at: now() }).catch(() => {});
+      if (!ok) share = { unlocked: false };
+      else {
+        const shops = new Map((await B.loadStores()).map((x) => [x.id, x.name]));
+        const rows = (await Promise.all((S().stores || []).map((id) => list('leaveBoard', where('storeId', '==', Number(id))).catch(() => [])))).flat().filter((x) => ['approved', 'pending'].includes(x.status) && x.to >= today);
+        const v = (x) => ({ id: x.id, name: x.userName, shop: shops.get(Number(x.storeId)) || '', from: x.from, to: x.to, days: x.days, half: x.half || null, status: x.status });
+        const by = (a, b) => (a.from < b.from ? -1 : 1);
+        share = { unlocked: true, plan: rows.filter((x) => x.status === 'approved').sort(by).map(v), pending: rows.filter((x) => x.status === 'pending').sort(by).map(v) };
+      }
     }
     const meDir = await read('staffDirectory', uid).catch(() => null); const day_off = Number.isInteger(meDir?.dayOff) ? meDir.dayOff : null;
-    return { today, allowance, day_off, used: inYear.filter((x) => x.status === 'approved').reduce((n, x) => n + (x.days || 0), 0), pending_days: inYear.filter((x) => x.status === 'pending').reduce((n, x) => n + (x.days || 0), 0), mine: mine.map(leaveView), team };
+    return { today, allowance, day_off, used: inYear.filter((x) => x.status === 'approved').reduce((n, x) => n + (x.days || 0), 0), pending_days: inYear.filter((x) => x.status === 'pending').reduce((n, x) => n + (x.days || 0), 0), mine: mine.map(leaveView), team, share };
   }
   async function leaveAsk(b) {
     need('attendance.use'); const forOther = b.user_id && b.user_id !== S().uid; if (forOther) need('attendance.manage'); else if (S().isSuper) throw bad('NOT_FOR_ADMIN', 'Choose the person this leave is for.');
@@ -574,18 +591,22 @@ export function createExtras(B) {
     if (mine.some((x) => ['pending', 'approved'].includes(x.status) && x.from <= to && x.to >= from)) throw bad('OVERLAP', forOther ? `${uname} already has leave on some of those days.` : 'You already have leave on some of those days.');
     const r = doc(collection(db, 'leaveRequests'));
     await setDoc(r, { userId: uid, userName: uname, storeId, type, from, to, days, ...(half ? { half } : {}), reason, createdAt: now(), ...(forOther ? { status: 'approved', decidedBy: S().uid, decidedByName: S().user.name, decidedAt: now(), note: '' } : { status: 'pending' }) }).catch(wrap('Could not send'));
+    await setDoc(ref('leaveBoard', r.id), { userId: uid, userName: uname, storeId, from, to, days, ...(half ? { half } : {}), status: forOther ? 'approved' : 'pending' }).catch(() => {});
+    if (!forOther) await setDoc(ref('leavePlanners', uid), { userId: uid, at: now() }).catch(() => {});
     await audit(storeId, forOther ? 'leave.record' : 'leave.request', 'leave', r.id, { user: uname, from, to, days, type }).catch(() => {}); return { ok: true, id: r.id, days };
   }
   async function leaveDecide(id, b) {
     need('attendance.manage'); const x = await read('leaveRequests', id).catch(() => null); if (!x) throw notFound('Request not found.'); assertStore(x.storeId);
     if (x.status !== 'pending') throw bad('NOT_PENDING', 'This request was already decided.'); if (x.userId === S().uid && !S().isSuper) throw bad('SELF', 'Someone else must decide your own request.');
     const ok = !!b.ok; await updateDoc(ref('leaveRequests', id), { status: ok ? 'approved' : 'rejected', decidedBy: S().uid, decidedByName: S().user.name, decidedAt: now(), note: String(b.note || '').trim().slice(0, 200) }).catch(wrap('Could not save'));
+    await setDoc(ref('leaveBoard', id), { userId: x.userId, userName: x.userName, storeId: x.storeId, from: x.from, to: x.to, days: x.days, ...(x.half ? { half: x.half } : {}), status: ok ? 'approved' : 'rejected' }, { merge: true }).catch(() => {});
     await audit(Number(x.storeId), ok ? 'leave.approve' : 'leave.reject', 'leave', id, { user: x.userName, from: x.from, to: x.to }).catch(() => {}); return { ok: true };
   }
   async function leaveCancel(id) {
     need('attendance.use'); const x = await read('leaveRequests', id).catch(() => null); if (!x || x.userId !== S().uid) throw notFound('Request not found.');
     if (!(x.status === 'pending' || (x.status === 'approved' && x.from > dateOf(now())))) throw bad('LOCKED', 'This leave can no longer be cancelled here. Please ask your manager.');
-    await updateDoc(ref('leaveRequests', id), { status: 'cancelled', cancelledAt: now() }).catch(wrap('Could not save')); return { ok: true };
+    await updateDoc(ref('leaveRequests', id), { status: 'cancelled', cancelledAt: now() }).catch(wrap('Could not save'));
+    await updateDoc(ref('leaveBoard', id), { status: 'cancelled' }).catch(() => {}); return { ok: true };
   }
   // The attendance coach: Claude writes a short note for each person every morning (a Mac mini job) and answers their questions.
   // Everyone reads only their own note and chat; managers and the owner can read the notes of their shops.

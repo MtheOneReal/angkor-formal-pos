@@ -1015,3 +1015,5 @@ h1:has(> .ic), h3:has(> .ic) { display:flex; align-items:center; gap:8px; }
 
 .badge.wait{background:rgba(235,200,60,.24);color:#7d6300;border-color:rgba(200,165,20,.6)}.theme-dark .badge.wait{color:#f0d56a}
 .badge.lfe{background:rgba(208,80,142,.12);color:#a8336d;border-color:rgba(208,80,142,.5)}.theme-dark .badge.lfe{color:#ee9cc3}
+.lv2-lock{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:16px 18px;margin-top:12px}
+.lv2-lock-tx{display:grid;gap:3px;flex:1 1 220px;min-width:0}.lv2-lock-ic{flex:none;display:grid}.lv2-lock-ic .ico{margin:0;top:0}
