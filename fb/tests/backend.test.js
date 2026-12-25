@@ -1121,7 +1121,7 @@ test('leave: at most 4 annual days a month; whole-year plan; a planned day that 
   const l3 = await api.get('/leave'); assert.equal(l3.unused.length, 0); assert.equal(l3.mine.find((x) => x.id === u.id).status, 'cancelled');
 });
 
-test('leave plan: submit once (max 4 a month), team plan unlocks after, move a date, alert the day before', async () => {
+test('leave plan: sent for approval, manager approves or rejects with a reason, staff change and send again, alert the day before', async () => {
   const { api, cas } = await setup();
   const pub = await api.get('/public/stores/1/staff'); const cid = pub.find((x) => x.name === 'Cashier').id;
   await api.post('/auth/logout'); await api.post('/auth/pin-login', { store_id: 1, user_id: cid, pin: '123456' });
@@ -1130,7 +1130,7 @@ test('leave plan: submit once (max 4 a month), team plan unlocks after, move a d
   await fails(api.post('/leave/plan', { year: '2026', days: ['2026-11-02', '2026-11-03', '2026-11-04', '2026-11-05', '2026-11-06'] }), 'MONTH_LIMIT');
   await fails(api.post('/leave/plan', { year: '2026', days: ['2026-10-01'] }), 'PAST');
   const ok = await api.post('/leave/plan', { year: '2026', days: ['2026-10-22', '2026-11-02', '2026-11-03'] }); assert.equal(ok.days, 3);
-  await fails(api.post('/leave/plan', { year: '2026', days: ['2026-11-09'] }), 'ALREADY');
+  assert.equal((await api.get('/leave')).plan.status, 'pending');
   const l1 = await api.get('/leave'); assert.equal(l1.share.unlocked, true); assert.ok(l1.share.plans.some((p) => p.name === 'Cashier' && p.days.length === 3));
   // tomorrow (2026-10-22) is planned and no leave is asked for it: alert
   assert.deepEqual(l1.plan_alert, [{ date: '2026-10-22', when: 'tomorrow' }]);
@@ -1139,4 +1139,18 @@ test('leave plan: submit once (max 4 a month), team plan unlocks after, move a d
   await api.post('/leave/plan/move', { year: '2026', from: '2026-11-03', to: '2026-11-17' });
   await fails(api.post('/leave/plan/move', { year: '2026', from: '2026-11-03', to: '2026-11-18' }), 'BAD_INPUT');
   assert.deepEqual((await api.get('/leave')).plan.days, ['2026-10-22', '2026-11-02', '2026-11-17']);
+  // manager decides
+  await api.post('/auth/logout'); await api.post('/auth/login', { email: 'vibol@x.com', password: 'Strong-pass-1' });
+  const g = await api.get('/leave'); const rq = (g.team.plan_requests || []).find((x) => x.name === 'Cashier'); assert.ok(rq);
+  await fails(api.post(`/leave/plan/${rq.id}/decide`, { ok: false }), 'BAD_INPUT');
+  await api.post(`/leave/plan/${rq.id}/decide`, { ok: false, note: 'Too many days before the sale' });
+  await fails(api.post(`/leave/plan/${rq.id}/decide`, { ok: true }), 'NOT_PENDING');
+  await api.post('/auth/logout'); await api.post('/auth/pin-login', { store_id: 1, user_id: cid, pin: '123456' });
+  const r = (await api.get('/leave')).plan; assert.equal(r.status, 'rejected'); assert.equal(r.note, 'Too many days before the sale');
+  await api.post('/leave/plan', { year: '2026', days: ['2026-11-02', '2026-11-17'] });
+  assert.equal((await api.get('/leave')).plan.status, 'pending');
+  await api.post('/auth/logout'); await api.post('/auth/login', { email: 'vibol@x.com', password: 'Strong-pass-1' });
+  await api.post(`/leave/plan/${rq.id}/decide`, { ok: true });
+  await api.post('/auth/logout'); await api.post('/auth/pin-login', { store_id: 1, user_id: cid, pin: '123456' });
+  assert.equal((await api.get('/leave')).plan.status, 'approved');
 });

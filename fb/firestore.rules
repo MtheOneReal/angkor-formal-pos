@@ -397,8 +397,9 @@ service cloud.firestore {
     // Yearly leave plan: one document per person and year with the days they intend to take (at most 4 a month).
     match /leavePlans/{id} {
       allow read: if active() && (resource.data.userId == request.auth.uid || leadOf(resource.data.storeId) || (inStore(resource.data.storeId) && exists(/databases/$(database)/documents/leavePlanners/$(request.auth.uid))));
-      allow create: if active() && request.resource.data.userId == request.auth.uid && inStore(request.resource.data.storeId);
-      allow update: if active() && resource.data.userId == request.auth.uid && onlyChanges(['days', 'updatedAt']);
+      allow create: if active() && request.resource.data.userId == request.auth.uid && inStore(request.resource.data.storeId) && request.resource.data.status == 'pending';
+      allow update: if active() && ((resource.data.userId == request.auth.uid && onlyChanges(['days', 'updatedAt', 'status', 'submittedAt', 'note', 'decidedByName']) && (request.resource.data.status == 'pending' || request.resource.data.status == resource.data.status))
+        || (leadOf(resource.data.storeId) && resource.data.userId != request.auth.uid && onlyChanges(['status', 'note', 'decidedBy', 'decidedByName', 'decidedAt'])));
       allow delete: if testReset();
     }
     match /leaveBoard/{id} {

@@ -115,48 +115,40 @@ function YearPlan({ items, plans, year, today, km, L }) {
   })}<div className="lv2-key" style={{ gridColumn: '1/-1' }}><span><i className="a" />{L('Approved', 'អនុម័ត')}</span><span><i className="p" />{L('Pending', 'រង់ចាំ')}</span><span><i className="t" />{L('Planned', 'បានគ្រោង')}</span></div></div>);
 }
 
-function PlanSheet({ d, L, km, edit, startMove, onClose, onDone }) {
+function PlanSheet({ d, L, km, focus, onClose, onDone }) {
   const Y = Number(d.plan.year); const today = d.today; const maxM = d.max_per_month || 4;
-  const [sel, setSel] = useState(() => new Set(d.plan.days)); const [mv, setMv] = useState(startMove || '');
-  const firstM = startMove ? Number(startMove.slice(5, 7)) - 1 : (String(Y) === today.slice(0, 4) ? Number(today.slice(5, 7)) - 1 : 0);
+  const [sel, setSel] = useState(() => new Set(d.plan.days));
+  const firstM = focus ? Number(focus.slice(5, 7)) - 1 : (String(Y) === today.slice(0, 4) ? Number(today.slice(5, 7)) - 1 : 0);
   const [cur, setCur] = useState(firstM); const [hint, setHint] = useState(''); const [busy, setBusy] = useState(false);
   const pad = (n) => String(n).padStart(2, '0'); const iso = (m, dd) => `${Y}-${pad(m + 1)}-${pad(dd)}`;
   const inM = (m) => [...sel].filter((x) => x.startsWith(`${Y}-${pad(m + 1)}-`));
   const loc = km ? 'km-KH' : 'en-US'; const mName = (m, long) => new Date(Date.UTC(Y, m, 1)).toLocaleDateString(loc, { month: long ? 'long' : 'narrow', timeZone: 'UTC' });
   const total = sel.size; const dim = new Date(Date.UTC(Y, cur + 1, 0)).getUTCDate(); const first = new Date(Date.UTC(Y, cur, 1)).getUTCDay();
   const WD = km ? ['អា', 'ច', 'អ', 'ព', 'ព្រ', 'សុ', 'ស'] : ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
-  const tap = async (dd) => {
-    const k = iso(cur, dd);
-    if (edit) {
-      if (sel.has(k)) { setMv(mv === k ? '' : k); setHint(mv === k ? '' : L('Now tap the new day.', 'ឥឡូវចុចលើថ្ងៃថ្មី។')); return; }
-      if (!mv) { setHint(L('Tap one of your planned days first.', 'សូមចុចលើថ្ងៃដែលបានគ្រោងជាមុនសិន។')); return; }
-      if (k < today) return;
-      setBusy(true); setHint('');
-      try { await api.post('/leave/plan/move', { year: String(Y), from: mv, to: k }); const n = new Set(sel); n.delete(mv); n.add(k); setSel(n); setMv(''); setHint(L('Moved.', 'បានប្តូរហើយ។')); onDone(false); } catch (e) { setHint(e.message); }
-      setBusy(false); return;
-    }
-    if (k < today) return;
-    const n = new Set(sel);
+  const resend = d.plan.submitted;
+  const tap = (dd) => {
+    const k = iso(cur, dd); const n = new Set(sel);
     if (n.has(k)) { n.delete(k); setSel(n); setHint(''); return; }
+    if (k < today) return;
     if (inM(cur).length >= maxM) { setHint(L(`That is ${maxM} days. Tap one to remove it.`, `គ្រប់ ${maxM} ថ្ងៃហើយ។ ចុចលើមួយដើម្បីដកចេញ។`)); return; }
     n.add(k); setSel(n); setHint(L(`${inM(cur).length + 1} of ${maxM} days`, `${inM(cur).length + 1} ក្នុង ${maxM} ថ្ងៃ`));
   };
   const submit = async () => {
     if (!total) { setHint(L('Pick at least one day first.', 'សូមជ្រើសរើសយ៉ាងហោចណាស់មួយថ្ងៃ។')); return; }
-    setBusy(true); try { await api.post('/leave/plan', { year: String(Y), days: [...sel].sort() }); onDone(true); } catch (e) { setHint(e.message); setBusy(false); }
+    setBusy(true); try { await api.post('/leave/plan', { year: String(Y), days: [...sel].sort() }); onDone(); } catch (e) { setHint(e.message); setBusy(false); }
   };
-  const cta = edit ? { t: L('Done', 'រួចរាល់'), f: onClose } : cur < 11 ? { t: L('Next month', 'ខែបន្ទាប់'), f: () => { setCur(cur + 1); setHint(''); } } : { t: L('Submit plan', 'ផ្ញើផែនការ'), f: submit };
-  return (<Modal title={edit ? L(`My ${Y} plan`, `ផែនការរបស់ខ្ញុំ ${Y}`) : L(`My ${Y} leave plan`, `ផែនការឈប់ច្បាប់ ${Y}`)} onClose={onClose}>
+  const cta = cur < 11 ? { t: L('Next month', 'ខែបន្ទាប់'), f: () => { setCur(cur + 1); setHint(''); } } : { t: resend ? L('Send for approval again', 'ផ្ញើសុំអនុម័តម្តងទៀត') : L('Send for approval', 'ផ្ញើសុំអនុម័ត'), f: submit };
+  return (<Modal title={resend ? L(`Change my ${Y} plan`, `កែផែនការ ${Y}`) : L(`My ${Y} leave plan`, `ផែនការឈប់ច្បាប់ ${Y}`)} onClose={onClose}>
     <div className="pl-sheet">
-      <div className="pl-total muted small">{L(`${total} days planned`, `បានគ្រោង ${total} ថ្ងៃ`)}{edit ? ` · ${L('tap a planned day, then the new day', 'ចុចថ្ងៃដែលបានគ្រោង រួចចុចថ្ងៃថ្មី')}` : ''}</div>
+      <div className="pl-total muted small">{L(`${total} days planned`, `បានគ្រោង ${total} ថ្ងៃ`)}</div>
       <div className="pl-strip">{Array.from({ length: 12 }, (_, m) => { const c = inM(m).length; return <button key={m} type="button" className={`pl-mc${m === cur ? ' cur' : ''}${c ? ' some' : ''}`} onClick={() => { setCur(m); setHint(''); }} aria-label={`${mName(m, true)} ${c}`}><b>{mName(m)}</b><span>{c || ''}</span><i /></button>; })}</div>
       <div className="pl-nav"><button type="button" className="pl-ar" aria-label="Previous month" disabled={cur === 0} onClick={() => setCur(cur - 1)}>‹</button><b>{mName(cur, true)} {Y}</b><button type="button" className="pl-ar" aria-label="Next month" disabled={cur === 11} onClick={() => setCur(cur + 1)}>›</button></div>
       <div className="pl-cal">{WD.map((w, i) => <span key={i} className="pl-wd">{w}</span>)}{Array.from({ length: first }, (_, i) => <span key={`e${i}`} />)}
-        {Array.from({ length: dim }, (_, i) => { const dd = i + 1; const k = iso(cur, dd); const wk = [0, 6].includes((first + i) % 7); const past = k < today && !sel.has(k); return <button key={dd} type="button" disabled={busy || past} className={`pl-d${wk ? ' we' : ''}${sel.has(k) ? ' on' : ''}${mv === k ? ' mv' : ''}${k === today ? ' td' : ''}`} aria-pressed={sel.has(k)} onClick={() => tap(dd)}>{dd}</button>; })}</div>
+        {Array.from({ length: dim }, (_, i) => { const dd = i + 1; const k = iso(cur, dd); const wk = [0, 6].includes((first + i) % 7); const past = k < today && !sel.has(k); return <button key={dd} type="button" disabled={busy || past} className={`pl-d${wk ? ' we' : ''}${sel.has(k) ? ' on' : ''}${k === today ? ' td' : ''}`} aria-pressed={sel.has(k)} onClick={() => tap(dd)}>{dd}</button>; })}</div>
       <div className="pl-dots" aria-hidden="true">{Array.from({ length: maxM }, (_, i) => <span key={i} className={i < inM(cur).length ? 'f' : ''} />)}</div>
-      <div className="pl-hint" aria-live="polite">{hint || (edit ? '' : L(`Tap up to ${maxM} days`, `ចុចរហូតដល់ ${maxM} ថ្ងៃ`))}</div>
+      <div className="pl-hint" aria-live="polite">{hint || L(`Tap up to ${maxM} days`, `ចុចរហូតដល់ ${maxM} ថ្ងៃ`)}</div>
       <button type="button" className="btn primary pl-cta" disabled={busy} onClick={cta.f}>{cta.t}</button>
-      {!edit && cur < 11 && total > 0 && <button type="button" className="pl-skip" onClick={submit}>{L('Submit now', 'ផ្ញើឥឡូវនេះ')}</button>}
+      {cur < 11 && total > 0 && <button type="button" className="pl-skip" onClick={submit}>{resend ? L('Send for approval now', 'ផ្ញើសុំអនុម័តឥឡូវនេះ') : L('Send for approval now', 'ផ្ញើសុំអនុម័តឥឡូវនេះ')}</button>}
     </div></Modal>);
 }
 
@@ -220,7 +212,7 @@ export default function Leave() {
   const DAYS = 14; const days = Array.from({ length: DAYS }, (_, i) => addD(today, i)); const winEnd = days[DAYS - 1];
   const T = d.team || d.share || { plan: [], pending: [] };
   const items = [...(T.plan || []).map((x) => ({ ...x, st: 'a' })), ...(T.pending || []).map((x) => ({ ...x, st: 'p' }))];
-  const plansAll = T.plans || [];
+  const plansAll = (T.plans || []).filter((p) => p.status === 'approved');
   const planItems = plansAll.flatMap((p) => p.days.map((dd) => ({ id: `${p.id}${dd}`, name: p.name, shop: p.shop, from: dd, to: dd, st: 't', days: 1 })));
   const inWin = [...items, ...planItems].filter((x) => x.from <= winEnd && x.to >= today); const later = items.filter((x) => x.from > winEnd);
   const rows = []; inWin.forEach((x) => { let r = rows.find((y) => y.name === x.name); if (!r) { r = { name: x.name, shop: x.shop, list: [] }; rows.push(r); } r.list.push(x); });
@@ -238,9 +230,23 @@ export default function Leave() {
   const PlanCard = () => {
     const P = d.plan; const byM = {}; P.days.forEach((x) => { (byM[x.slice(5, 7)] = byM[x.slice(5, 7)] || []).push(Number(x.slice(8))); });
     const mn = (m) => new Date(Date.UTC(Number(P.year), Number(m) - 1, 1)).toLocaleDateString(km ? 'km-KH' : 'en-US', { month: 'short', timeZone: 'UTC' });
-    if (!P.submitted) return (<div className="card lv2-plan"><span className="lv2-lock-ic"><Ic k="leave" h={175} s={40} /></span><div className="lv2-lock-tx"><b>{L(`Make your ${P.year} leave plan`, `ធ្វើផែនការឈប់ច្បាប់ឆ្នាំ ${P.year}`)}</b><span className="muted small">{L('Pick the days you plan to take off, up to 4 a month. Send it once.', 'ជ្រើសរើសថ្ងៃដែលអ្នកគ្រោងឈប់ រហូតដល់ ៤ ថ្ងៃក្នុងមួយខែ។ ផ្ញើតែមួយដង។')}</span></div><button type="button" className="btn primary" onClick={() => setPlanOpen(true)}>{L('Start plan', 'ចាប់ផ្តើមផែនការ')}</button></div>);
-    return (<div className="card lv2-plan col"><div className="lv2-plan-h"><span className="lv2-lock-ic"><Ic k="check" h={175} s={34} /></span><div className="lv2-lock-tx"><b>{L(`My ${P.year} plan`, `ផែនការរបស់ខ្ញុំ ${P.year}`)} · {P.days.length} {L('days', 'ថ្ងៃ')}</b><span className="muted small">{L('Sent. You can move a date.', 'បានផ្ញើ។ អ្នកអាចប្តូរថ្ងៃបាន។')}</span></div><button type="button" className="btn small" onClick={() => setPlanOpen(true)}>{L('Move a date', 'ប្តូរថ្ងៃ')}</button></div>
+    if (!P.submitted) return (<div className="card lv2-plan"><span className="lv2-lock-ic"><Ic k="leave" h={175} s={40} /></span><div className="lv2-lock-tx"><b>{L(`Make your ${P.year} leave plan`, `ធ្វើផែនការឈប់ច្បាប់ឆ្នាំ ${P.year}`)}</b><span className="muted small">{L('Pick the days you plan to take off, up to 4 a month. Your manager approves it.', 'ជ្រើសរើសថ្ងៃដែលអ្នកគ្រោងឈប់ រហូតដល់ ៤ ថ្ងៃក្នុងមួយខែ។ អ្នកគ្រប់គ្រងនឹងអនុម័ត។')}</span></div><button type="button" className="btn primary" onClick={() => setPlanOpen(true)}>{L('Start plan', 'ចាប់ផ្តើមផែនការ')}</button></div>);
+    const st = P.status; const badge = st === 'approved' ? <span className="badge off-lv">{L('Approved', 'អនុម័ត')}</span> : st === 'rejected' ? <span className="badge late">{L('Not approved', 'មិនអនុម័ត')}</span> : <span className="badge wait">{L('Waiting for approval', 'រង់ចាំការអនុម័ត')}</span>;
+    const sub = st === 'approved' ? L(`Approved${P.decided_by ? ` by ${P.decided_by}` : ''}. You can change it and send again.`, `បានអនុម័ត${P.decided_by ? ` ដោយ ${P.decided_by}` : ''}។ អ្នកអាចកែ ហើយផ្ញើម្តងទៀត។`) : st === 'rejected' ? L(`${P.decided_by || 'Your manager'}: ${P.note}`, `${P.decided_by || 'អ្នកគ្រប់គ្រង'}៖ ${P.note}`) : L('Your manager will reply here.', 'អ្នកគ្រប់គ្រងនឹងឆ្លើយតបនៅទីនេះ។');
+    return (<div className="card lv2-plan col"><div className="lv2-plan-h"><span className="lv2-lock-ic"><Ic k={st === 'rejected' ? 'warn' : 'check'} h={st === 'rejected' ? 8 : 175} s={34} /></span><div className="lv2-lock-tx"><b>{L(`My ${P.year} plan`, `ផែនការរបស់ខ្ញុំ ${P.year}`)} · {P.days.length} {L('days', 'ថ្ងៃ')} {badge}</b><span className="muted small">{sub}</span></div><button type="button" className="btn small" onClick={() => setPlanOpen(true)}>{L('Change plan', 'កែផែនការ')}</button></div>
       <div className="lv2-chips">{Object.keys(byM).sort().map((m) => <span key={m} className="lv2-chip"><b>{mn(m)}</b> {byM[m].join(' · ')}</span>)}</div></div>);
+  };
+  const PlanReqs = () => {
+    const [no, setNo] = useState(''); const [why, setWhy] = useState(''); const rq = d.team.plan_requests || []; if (!rq.length) return null;
+    const mn = (y, m) => new Date(Date.UTC(Number(y), Number(m) - 1, 1)).toLocaleDateString(km ? 'km-KH' : 'en-US', { month: 'short', timeZone: 'UTC' });
+    return (<div className="card atb"><div className="atb-ph"><span><Ic k="leave" h={210} s={20} /> {L('Leave plans to approve', 'ផែនការច្បាប់រង់ចាំអនុម័ត')}</span><span className="badge">{rq.length}</span></div>
+      {rq.map((x) => { const byM = {}; x.days.forEach((dd) => { (byM[dd.slice(5, 7)] = byM[dd.slice(5, 7)] || []).push(Number(dd.slice(8))); });
+        return (<div key={x.id} className="lv2-req"><div className="lv2-who"><Av name={x.name} /><div><b>{x.name}</b><div className="muted small">{x.shop} · {x.year} · {x.days.length} {L('days', 'ថ្ងៃ')}</div></div></div>
+          <div className="lv2-chips">{Object.keys(byM).sort().map((m) => <span key={m} className="lv2-chip"><b>{mn(x.year, m)}</b> {byM[m].join(' · ')}</span>)}</div>
+          {no === x.id ? <div style={{ display: 'grid', gap: 8 }}><input value={why} maxLength={200} placeholder={L('Reason (the staff will see it)', 'មូលហេតុ (បុគ្គលិកនឹងឃើញ)')} onChange={(e) => setWhy(e.target.value)} />
+            <div className="lv-act"><button type="button" className="btn primary small" disabled={busy === x.id || !why.trim()} onClick={() => act(x.id, () => api.post(`/leave/plan/${x.id}/decide`, { ok: false, note: why }), L('Not approved', 'មិនអនុម័ត')).then(() => { setNo(''); setWhy(''); })}>{L('Send reason', 'ផ្ញើមូលហេតុ')}</button><button type="button" className="btn small" onClick={() => { setNo(''); setWhy(''); }}>{L('Cancel', 'បោះបង់')}</button></div></div>
+            : <div className="lv-act"><button type="button" className="btn primary small" disabled={busy === x.id} onClick={() => act(x.id, () => api.post(`/leave/plan/${x.id}/decide`, { ok: true }), L('Approved', 'បានអនុម័ត'))}>{L('Approve', 'អនុម័ត')}</button><button type="button" className="btn small" onClick={() => setNo(x.id)}>{L('Reject', 'បដិសេធ')}</button></div>}
+        </div>); })}</div>);
   };
   const offNow = manager ? d.team.plan.filter((x) => x.from <= today && x.to >= today).length : 0;
   return (<div className="lv lv2">{toast}{err && <div className="error small" style={{ marginBottom: 8 }}>{err}</div>}
@@ -248,13 +254,13 @@ export default function Leave() {
       <button type="button" className="btn primary" onClick={() => setOpen(true)}><Ic k="plus" h={150} s={18} /> {admin ? L('Record leave', 'កត់ត្រាច្បាប់') : L('New leave', 'ច្បាប់ថ្មី')}</button></div>
     {!admin && <PlanCard />}
     {manager ? <>
-      <div className="atb-grid"><div className="lv-col"><Waiting /></div><div className="lv-col"><Wall /></div></div>
+      <div className="atb-grid"><div className="lv-col"><PlanReqs /><Waiting /></div><div className="lv-col"><Wall /></div></div>
       {!admin && <div className="atb-grid" style={{ marginTop: 12 }}><div className="lv-col"><Hero /></div><div className="lv-col"><Mine /></div></div>}
     </> : <>
       <div className="atb-grid"><div className="lv-col"><Hero /></div><div className="lv-col"><Mine /></div></div>
       {d.share && (d.share.unlocked ? <div style={{ marginTop: 12 }}><Wall /></div> : <div className="card lv2-lock"><span className="lv2-lock-ic"><Ic k="lock" h={25} s={38} /></span><div className="lv2-lock-tx"><b>{L('See the whole team plan', 'មើលផែនការច្បាប់ទាំងអស់')}</b><span className="muted small">{L('Send your own leave plan first. Then you can see when everyone else plans to be off.', 'សូមផ្ញើផែនការឈប់ច្បាប់របស់អ្នកជាមុន។ បន្ទាប់មកអ្នកអាចមើលថ្ងៃដែលអ្នកដទៃគ្រោងឈប់។')}</span></div></div>)}
     </>}
-    {planOpen && <PlanSheet d={d} L={L} km={km} edit={d.plan.submitted} startMove={pm?.from || ''} onClose={() => { setPlanOpen(false); load(); }} onDone={(close) => { if (close) { setPlanOpen(false); show(L('Plan sent', 'បានផ្ញើផែនការ')); } load(); }} />}
+    {planOpen && <PlanSheet d={d} L={L} km={km} focus={pm?.from || ''} onClose={() => setPlanOpen(false)} onDone={() => { setPlanOpen(false); show(L('Plan sent to your manager', 'បានផ្ញើផែនការទៅអ្នកគ្រប់គ្រង')); load(); }} />}
     {open && <Sheet d={d} me={me} admin={admin} L={L} km={km} moveFrom={mv} prefill={pf} onClose={() => setOpen(false)} onDone={(msg) => { setOpen(false); show(msg); load(); }} />}
   </div>);
 }

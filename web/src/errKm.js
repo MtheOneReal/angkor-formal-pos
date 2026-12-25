@@ -45,6 +45,8 @@ const M = {
   'Make your plan first.': 'សូមធ្វើផែនការរបស់អ្នកជាមុន។',
   'That day is not in your plan.': 'ថ្ងៃនោះមិនមានក្នុងផែនការរបស់អ្នកទេ។',
   'That day is already in your plan.': 'ថ្ងៃនោះមានក្នុងផែនការរបស់អ្នករួចហើយ។',
+  'Please write the reason.': 'សូមសរសេរមូលហេតុ។',
+  'This plan was already decided.': 'ផែនការនេះត្រូវបានសម្រេចរួចហើយ។',
   'Staff make their own plan.': 'បុគ្គលិកធ្វើផែនការរបស់ខ្លួនឯង។',
 };
 export function kmError(msg) {
