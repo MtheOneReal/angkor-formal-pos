@@ -996,3 +996,7 @@ h1:has(> .ic), h3:has(> .ic) { display:flex; align-items:center; gap:8px; }
   .atb-board .atb-row .atb-c{align-self:start}
   .atb-board .atb-c.pen.none::after{content:'—';color:var(--muted,#8a7d6b);font-size:12px}
 }
+@container (max-width:430px){
+  .atb-board .atb-row{grid-template-columns:minmax(0,.95fr) minmax(0,1.6fr) minmax(0,.65fr)}
+  .atb-board .fine-w{display:none}
+}
