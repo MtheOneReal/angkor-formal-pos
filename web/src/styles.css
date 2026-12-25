@@ -958,3 +958,5 @@ h1:has(> .ic), h3:has(> .ic) { display:flex; align-items:center; gap:8px; }
 .att-ask.approved{background:color-mix(in srgb,var(--ok) 12%,var(--surface))}.att-ask.rejected{background:color-mix(in srgb,var(--bad) 10%,var(--surface))}
 .att-hero .att-btn+.att-btn,.att-hero .att-ask+.att-btn{margin-top:8px}
 @media (max-width:899px){.atb-c.pen.none{display:none}.atb-c.pen[data-l]{grid-column:1/-1}}
+.atb-row .atb-c{align-self:start}
+@media (max-width:899px){.atb-row .atb-c{align-self:auto}}
