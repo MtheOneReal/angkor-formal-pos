@@ -536,6 +536,7 @@ export function createExtras(B) {
   // ---- Leave: staff ask for days off, managers decide, approved leave shows on the board and in the plan ----
   const LEAVE_TYPES = ['annual', 'sick', 'other'];
   const isoOk = (x) => /^\d{4}-\d{2}-\d{2}$/.test(String(x || '')) && !Number.isNaN(Date.parse(`${x}T00:00:00Z`));
+  const addDays = (iso, n) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
   const leaveDays = (from, to, dayOff) => { let n = 0; for (let t = Date.parse(`${from}T00:00:00Z`); t <= Date.parse(`${to}T00:00:00Z`); t += 864e5) { if (!(Number.isInteger(dayOff) && new Date(t).getUTCDay() === dayOff)) n++; } return n; };
   const leaveView = (x) => ({ id: x.id, user_id: x.userId, name: x.userName, store_id: x.storeId, type: x.type, from: x.from, to: x.to, days: x.days, half: x.half || null, reason: x.reason || '', status: x.status, decided_by: x.decidedByName || '', note: x.note || '', at: x.createdAt || 0 });
   async function leaveGet() {
@@ -549,7 +550,7 @@ export function createExtras(B) {
       const shops = new Map((await B.loadStores()).map((x) => [x.id, x.name]));
       const view = (x) => ({ ...leaveView(x), shop: shops.get(Number(x.storeId)) || '' });
       const pending = rows.filter((x) => x.status === 'pending' && (x.userId !== uid || S().isSuper)).sort((a, b) => (a.from < b.from ? -1 : 1)).map((x) => ({ ...view(x), clash: rows.filter((y) => y.id !== x.id && y.status === 'approved' && Number(y.storeId) === Number(x.storeId) && y.from <= x.to && y.to >= x.from).map((y) => y.userName) }));
-      const plan = rows.filter((x) => x.status === 'approved' && x.to >= today).sort((a, b) => (a.from < b.from ? -1 : 1)).map(view);
+      const plan = rows.filter((x) => x.status === 'approved' && x.to >= `${year}-01-01`).sort((a, b) => (a.from < b.from ? -1 : 1)).map(view);
       const dirAll = await list('staffDirectory').catch(() => []);
       const mine = new Set((S().stores || []).map(Number));
       const people = dirAll.filter((r) => r.active !== false && r.name && r.id !== S().superUid && (['manager', 'cashier'].includes(r.role) || (r.role === 'owner' && r.worksIn != null))).map((r) => { const sid = (r.storeIds || []).map(Number).find((i) => mine.has(i)) ?? (r.role === 'owner' && mine.has(Number(r.worksIn)) ? Number(r.worksIn) : null); return sid == null ? null : { id: r.id, name: r.name, day_off: Number.isInteger(r.dayOff) ? r.dayOff : null, store_id: sid, shop: shops.get(sid) || '' }; }).filter(Boolean).sort((a, b) => a.name.localeCompare(b.name));
@@ -557,6 +558,14 @@ export function createExtras(B) {
       // Keep the staff-safe team plan in step (also fills in requests made before it existed).
       const haveB = new Set((await Promise.all((S().stores || []).map((id) => list('leaveBoard', where('storeId', '==', Number(id))).catch(() => [])))).flat().map((x) => x.id));
       for (const x of rows) if (['pending', 'approved'].includes(x.status) && x.to >= today && !haveB.has(x.id)) await setDoc(ref('leaveBoard', x.id), { userId: x.userId, userName: x.userName, storeId: x.storeId, from: x.from, to: x.to, days: x.days, ...(x.half ? { half: x.half } : {}), status: x.status }).catch(() => {});
+    }
+    // Planned leave days that have already passed but the person worked (clocked in): ask them to move the date.
+    const dayOffMe = (await read('staffDirectory', uid).catch(() => null))?.dayOff; const unused = [];
+    for (const x of mine) {
+      if (x.status !== 'approved' || x.type !== 'annual' || x.half || x.from > today || x.to < addDays(today, -31)) continue;
+      const worked = []; const lastD = x.to < today ? x.to : today;
+      for (let t = Date.parse(`${x.from}T00:00:00Z`); t <= Date.parse(`${lastD}T00:00:00Z`); t += 864e5) { const ds = new Date(t).toISOString().slice(0, 10); if (Number.isInteger(dayOffMe) && new Date(t).getUTCDay() === dayOffMe) continue; const a = await read('attendance', `${x.storeId}_${uid}_${ds}`).catch(() => null); if (a && a.inTs) worked.push(ds); }
+      if (worked.length) unused.push({ id: x.id, from: x.from, to: x.to, worked, can_move: x.to <= today });
     }
     // Staff: the whole team's plan (names and dates only), unlocked once they have made their own first request.
     let share = null;
@@ -566,14 +575,14 @@ export function createExtras(B) {
       if (!ok) share = { unlocked: false };
       else {
         const shops = new Map((await B.loadStores()).map((x) => [x.id, x.name]));
-        const rows = (await Promise.all((S().stores || []).map((id) => list('leaveBoard', where('storeId', '==', Number(id))).catch(() => [])))).flat().filter((x) => ['approved', 'pending'].includes(x.status) && x.to >= today);
+        const rows = (await Promise.all((S().stores || []).map((id) => list('leaveBoard', where('storeId', '==', Number(id))).catch(() => [])))).flat().filter((x) => ['approved', 'pending'].includes(x.status) && x.to >= `${year}-01-01`);
         const v = (x) => ({ id: x.id, name: x.userName, shop: shops.get(Number(x.storeId)) || '', from: x.from, to: x.to, days: x.days, half: x.half || null, status: x.status });
         const by = (a, b) => (a.from < b.from ? -1 : 1);
         share = { unlocked: true, plan: rows.filter((x) => x.status === 'approved').sort(by).map(v), pending: rows.filter((x) => x.status === 'pending').sort(by).map(v) };
       }
     }
     const meDir = await read('staffDirectory', uid).catch(() => null); const day_off = Number.isInteger(meDir?.dayOff) ? meDir.dayOff : null;
-    return { today, allowance, day_off, used: inYear.filter((x) => x.status === 'approved').reduce((n, x) => n + (x.days || 0), 0), pending_days: inYear.filter((x) => x.status === 'pending').reduce((n, x) => n + (x.days || 0), 0), mine: mine.map(leaveView), team, share };
+    return { today, allowance, day_off, used: inYear.filter((x) => x.status === 'approved').reduce((n, x) => n + (x.days || 0), 0), pending_days: inYear.filter((x) => x.status === 'pending').reduce((n, x) => n + (x.days || 0), 0), mine: mine.map(leaveView), team, share, unused, max_per_month: Number(sw.leave_days_per_month ?? 4) };
   }
   async function leaveAsk(b) {
     need('attendance.use'); const forOther = b.user_id && b.user_id !== S().uid; if (forOther) need('attendance.manage'); else if (S().isSuper) throw bad('NOT_FOR_ADMIN', 'Choose the person this leave is for.');
@@ -587,10 +596,33 @@ export function createExtras(B) {
     let storeId = Number(S().storeId); if (forOther) { const sids = [...(who.storeIds || []).map(Number), ...(who.role === 'owner' && who.worksIn != null ? [Number(who.worksIn)] : [])]; storeId = sids.find((i) => (S().stores || []).map(Number).includes(i)); if (storeId == null) throw forbidden('You do not manage this person.'); }
     const dir = forOther ? who : await read('staffDirectory', S().uid).catch(() => null); const days = half ? (leaveDays(from, to, Number.isInteger(dir?.dayOff) ? dir.dayOff : null) >= 1 ? 0.5 : 0) : leaveDays(from, to, Number.isInteger(dir?.dayOff) ? dir.dayOff : null);
     if (days <= 0) throw bad('BAD_INPUT', 'Those dates are only your day off.');
-    const mine = await list('leaveRequests', where('userId', '==', uid)).catch(() => []);
+    // Moving a planned leave that passed without being taken: the old request is cancelled once the new one is saved.
+    let movedId = null;
+    if (!forOther && b.moved_from) {
+      const old = await read('leaveRequests', String(b.moved_from)).catch(() => null);
+      if (old && old.userId === uid && old.status === 'approved' && old.to <= today && !old.half) {
+        let all = true; for (let t = Date.parse(`${old.from}T00:00:00Z`); t <= Date.parse(`${old.to}T00:00:00Z`); t += 864e5) { if (Number.isInteger(dir?.dayOff) && new Date(t).getUTCDay() === dir.dayOff) continue; const ds = new Date(t).toISOString().slice(0, 10); const a0 = await read('attendance', `${old.storeId}_${uid}_${ds}`).catch(() => null); if (!(a0 && a0.inTs)) { all = false; break; } }
+        if (all) movedId = old.id;
+      }
+    }
+    const mine = (await list('leaveRequests', where('userId', '==', uid)).catch(() => [])).filter((x) => x.id !== movedId);
+    // At most N annual days in any one month (default 4); managers and the owner recording for someone are not limited.
+    if (!forOther && type === 'annual') {
+      const maxM = Number((await swOf(storeId))?.leave_days_per_month ?? 4);
+      if (maxM > 0) {
+        const clip = (f, t, m) => { const a1 = f > `${m}-01` ? f : `${m}-01`; const e = `${m}-31`; const b1 = t < e ? t : e; return a1 <= b1 ? [a1, b1] : null; };
+        const dOff = Number.isInteger(dir?.dayOff) ? dir.dayOff : null;
+        for (let m = from.slice(0, 7); m <= to.slice(0, 7); m = addDays(`${m}-28`, 5).slice(0, 7)) {
+          const c = clip(from, to, m); if (!c) continue; const add = half ? 0.5 : leaveDays(c[0], c[1], dOff);
+          let used = 0; for (const x of mine) { if (x.type !== 'annual' || !['pending', 'approved'].includes(x.status)) continue; const cc = clip(x.from, x.to, m); if (cc) used += x.half ? 0.5 : leaveDays(cc[0], cc[1], dOff); }
+          if (used + add > maxM) throw bad('MONTH_LIMIT', `You can take only ${maxM} days of leave in one month. You already have ${used} in ${m}. Please choose other dates.`);
+        }
+      }
+    }
     if (mine.some((x) => ['pending', 'approved'].includes(x.status) && x.from <= to && x.to >= from)) throw bad('OVERLAP', forOther ? `${uname} already has leave on some of those days.` : 'You already have leave on some of those days.');
     const r = doc(collection(db, 'leaveRequests'));
     await setDoc(r, { userId: uid, userName: uname, storeId, type, from, to, days, ...(half ? { half } : {}), reason, createdAt: now(), ...(forOther ? { status: 'approved', decidedBy: S().uid, decidedByName: S().user.name, decidedAt: now(), note: '' } : { status: 'pending' }) }).catch(wrap('Could not send'));
+    if (movedId) { await updateDoc(ref('leaveRequests', movedId), { status: 'cancelled', cancelledAt: now() }).catch(() => {}); await updateDoc(ref('leaveBoard', movedId), { status: 'cancelled' }).catch(() => {}); }
     await setDoc(ref('leaveBoard', r.id), { userId: uid, userName: uname, storeId, from, to, days, ...(half ? { half } : {}), status: forOther ? 'approved' : 'pending' }).catch(() => {});
     if (!forOther) await setDoc(ref('leavePlanners', uid), { userId: uid, at: now() }).catch(() => {});
     await audit(storeId, forOther ? 'leave.record' : 'leave.request', 'leave', r.id, { user: uname, from, to, days, type }).catch(() => {}); return { ok: true, id: r.id, days };

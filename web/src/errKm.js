@@ -44,6 +44,7 @@ export function kmError(msg) {
   if (M[msg]) return M[msg];
   let m = /^You are about (\d+) m from the shop\. Clock (in|out) when you are at the shop\.$/.exec(msg);
   if (m) return `អ្នកនៅឆ្ងាយពីហាងប្រហែល ${m[1]} ម៉ែត្រ។ សូម${m[2] === 'in' ? 'ចូលធ្វើការ' : 'ចេញពីការងារ'}នៅពេលអ្នកនៅហាង។`;
+  m = /^You can take only (\d+) days of leave in one month\. You already have ([\d.]+) in (\d{4}-\d{2})\. Please choose other dates\.$/.exec(msg); if (m) return `អ្នកអាចឈប់ច្បាប់បានតែ ${m[1]} ថ្ងៃក្នុងមួយខែប៉ុណ្ណោះ។ អ្នកមាន ${m[2]} ថ្ងៃរួចហើយក្នុងខែ ${m[3]}។ សូមជ្រើសរើសថ្ងៃផ្សេង។`;
   m = /^Choose a date and a valid arrival time/.exec(msg); if (m) return 'សូមជ្រើសរើសថ្ងៃ និងម៉ោងមកដល់ត្រឹមត្រូវ (ដូច 08:45)។';
   return msg;
 }

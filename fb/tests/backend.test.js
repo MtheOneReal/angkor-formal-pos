@@ -1094,3 +1094,27 @@ test('leave: staff see the whole team plan (names and dates only) only after mak
   const ask = await api.post('/leave', { type: 'annual', from: addD(10), to: addD(10), reason: 'Secret' });
   const l1 = await api.get('/leave'); assert.ok(l1.share.pending.some((x) => x.id === ask.id)); assert.equal(l1.share.pending[0].reason, undefined);
 });
+
+test('leave: at most 4 annual days a month; whole-year plan; a planned day that was worked can be moved', async () => {
+  const { api, cas } = await setup();
+  const today = '2026-10-21'; const addD = (n) => new Date(Date.parse(`${today}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
+  const pub = await api.get('/public/stores/1/staff'); const cid = pub.find((x) => x.name === 'Cashier').id;
+  await api.post('/auth/logout'); await api.post('/auth/pin-login', { store_id: 1, user_id: cid, pin: '123456' });
+  // 4 days in November is fine, a 5th is refused; sick leave is never limited
+  await api.post('/leave', { type: 'annual', from: '2026-11-02', to: '2026-11-05' });
+  await fails(api.post('/leave', { type: 'annual', from: '2026-11-10', to: '2026-11-10' }), 'MONTH_LIMIT');
+  await api.post('/leave', { type: 'sick', from: '2026-11-10', to: '2026-11-11' });
+  await api.post('/leave', { type: 'annual', from: '2026-12-01', to: '2026-12-02' }); // another month is its own count
+  // a range crossing two months counts in each month
+  await fails(api.post('/leave', { type: 'annual', from: '2026-11-30', to: '2026-12-03' }), 'MONTH_LIMIT');
+  // the plan of the whole year includes earlier months of the year too
+  const l = await api.get('/leave'); assert.ok(l.share.unlocked); assert.ok(Array.isArray(l.unused)); assert.equal(l.max_per_month, 4);
+  // today's planned leave, approved, but the person worked: they are asked to move it
+  await api.post('/auth/logout'); await api.post('/auth/login', { email: 'vibol@x.com', password: 'Strong-pass-1' });
+  await api.post('/leave', { user_id: cas.id, type: 'annual', from: today, to: today, reason: 'planned' });
+  await api.post('/auth/logout'); await api.post('/auth/pin-login', { store_id: 1, user_id: cid, pin: '123456' });
+  await api.post('/attendance/clock-in', { store_id: 1, selfie: 'data:image/jpeg;base64,AAAA' }).catch(() => {});
+  const l2 = await api.get('/leave'); const u = l2.unused[0]; assert.ok(u, 'untaken planned leave is reported'); assert.deepEqual(u.worked, [today]); assert.equal(u.can_move, true);
+  const mv = await api.post('/leave', { type: 'annual', from: '2026-12-10', to: '2026-12-10', moved_from: u.id }); assert.equal(mv.days, 1);
+  const l3 = await api.get('/leave'); assert.equal(l3.unused.length, 0); assert.equal(l3.mine.find((x) => x.id === u.id).status, 'cancelled');
+});

@@ -34,7 +34,7 @@ function Ring({ allowance, used, pending, L }) {
     </div>);
 }
 
-function Sheet({ d, me, admin, L, km, onClose, onDone }) {
+function Sheet({ d, me, admin, L, km, moveFrom, onClose, onDone }) {
   const people = d.team?.people || [];
   const [who, setWho] = useState(admin ? '' : 'me');
   const [type, setType] = useState('annual');
@@ -63,13 +63,14 @@ function Sheet({ d, me, admin, L, km, onClose, onDone }) {
     if (!from) { setErr(L('Tap the first day.', 'ចុចថ្ងៃដំបូង។')); return; }
     if (type === 'other' && note.trim().length < 3) { setErr(L('Add a short reason.', 'សូមបញ្ចូលមូលហេតុខ្លី។')); return; }
     setBusy(true); setErr('');
-    try { await api.post('/leave', { ...(other ? { user_id: who } : {}), type, from, to: to || from, ...(halfOn ? { half: halfOn } : {}), reason: note.trim() }); onDone(other ? L('Leave recorded', 'បានកត់ត្រាច្បាប់') : L('Request sent to your manager', 'បានផ្ញើសំណើទៅអ្នកគ្រប់គ្រង')); }
+    try { await api.post('/leave', { ...(other ? { user_id: who } : {}), type, from, to: to || from, ...(halfOn ? { half: halfOn } : {}), reason: note.trim(), ...(moveFrom ? { moved_from: moveFrom.id } : {}) }); onDone(other ? L('Leave recorded', 'បានកត់ត្រាច្បាប់') : L('Request sent to your manager', 'បានផ្ញើសំណើទៅអ្នកគ្រប់គ្រង')); }
     catch (e) { setErr(e.message); setBusy(false); }
   };
 
   return (
     <Modal title={other || admin ? L('Record leave', 'កត់ត្រាច្បាប់') : L('New leave', 'ច្បាប់ថ្មី')} onClose={onClose}>
       <div className="lv2-sheet">
+        {moveFrom && <div className="lv2-mvnote">{moveFrom.id ? L('Choose a new date for your leave. Your old leave day will be cancelled when you send this.', 'ជ្រើសរើសថ្ងៃថ្មីសម្រាប់ច្បាប់របស់អ្នក។ ថ្ងៃច្បាប់ចាស់នឹងត្រូវបានលុបនៅពេលអ្នកផ្ញើ។') : L('Choose a new date for your leave.', 'ជ្រើសរើសថ្ងៃថ្មីសម្រាប់ច្បាប់របស់អ្នក។')}</div>}
         {(people.length > 0 || admin) && (
           <div className="lv2-sec"><div className="lv2-lab">{L('For', 'សម្រាប់')}</div>
             <Choice value={who} onChange={(v) => { setWho(v); setFrom(''); setTo(''); setErr(''); }} label={L('Person', 'បុគ្គលិក')} options={[...(admin ? [] : [{ value: 'me', label: L('Me', 'ខ្ញុំ') }]), ...people.map((x) => ({ value: x.id, label: x.name }))]} />
@@ -98,11 +99,27 @@ function Sheet({ d, me, admin, L, km, onClose, onDone }) {
     </Modal>);
 }
 
+
+function YearPlan({ items, year, today, km, L }) {
+  const MS = Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, '0')}`);
+  const mname = (m) => new Date(Date.UTC(Number(year), Number(m.slice(5)) - 1, 1)).toLocaleDateString(km ? 'km-KH' : 'en-US', { month: 'long', timeZone: 'UTC' });
+  const dm = (iso) => new Date(`${iso}T00:00:00Z`).toLocaleDateString(km ? 'km-KH' : 'en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+  return (<div className="lv2-yr">{MS.map((m) => {
+    const list = items.filter((x) => x.from <= `${m}-31` && x.to >= `${m}-01`).sort((a, b) => (a.from < b.from ? -1 : 1));
+    return (<div key={m} className={`lv2-ym${today.startsWith(m) ? ' now' : ''}`}>
+      <div className="lv2-yh"><b>{mname(m)}</b><span className="muted small">{list.length ? `${list.length}` : ''}</span></div>
+      {list.length === 0 ? <span className="muted small">{L('No one is off', 'គ្មានអ្នកឈប់')}</span> : list.map((x) => (<div key={x.id + m} className="lv2-yi"><i className={x.st === 'a' ? 'a' : 'p'} /><span><b>{x.name}</b> <span className="muted small">{x.from === x.to ? dm(x.from) : `${dm(x.from)} – ${dm(x.to)}`}{x.half ? ` · ${x.half === 'am' ? L('morning', 'ព្រឹក') : L('afternoon', 'រសៀល')}` : ''}</span></span></div>))}
+    </div>);
+  })}<div className="lv2-key" style={{ gridColumn: '1/-1' }}><span><i className="a" />{L('Approved', 'អនុម័ត')}</span><span><i className="p" />{L('Pending', 'រង់ចាំ')}</span></div></div>);
+}
+
 export default function Leave() {
   const { me, lang } = useApp(); const km = lang === 'km'; const L = (en, kmt) => (km ? kmt : en);
   const [toast, show] = useToast();
   const admin = !!me.is_super && !me.preview; const mgrPerm = me.perms.includes('attendance.manage');
-  const [d, setD] = useState(null); const [err, setErr] = useState(''); const [busy, setBusy] = useState(''); const [open, setOpen] = useState(false); const [older, setOlder] = useState(false);
+  const [d, setD] = useState(null); const [err, setErr] = useState(''); const [busy, setBusy] = useState(''); const [older, setOlder] = useState(false); const [yr, setYr] = useState(false);
+  const [mv] = useState(() => { try { const v = JSON.parse(localStorage.getItem('leaveMove') || 'null'); localStorage.removeItem('leaveMove'); return v; } catch { return null; } });
+  const [open, setOpen] = useState(!!mv);
   const load = () => api.get('/leave').then(setD).catch((e) => setErr(e.message));
   useEffect(() => { load(); }, []);
   if (!d) return <div className="muted" style={{ padding: 16 }}>{err || '…'}</div>;
@@ -157,13 +174,13 @@ export default function Leave() {
   const rows = []; inWin.forEach((x) => { let r = rows.find((y) => y.name === x.name); if (!r) { r = { name: x.name, shop: x.shop, list: [] }; rows.push(r); } r.list.push(x); });
   const WD1 = km ? ['អា', 'ច', 'អ', 'ព', 'ព្រ', 'សុ', 'ស'] : ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
   const Wall = () => (
-    <div className="card atb"><div className="atb-ph"><span><Ic k="leave" h={25} s={20} /> {L('Who is off', 'អ្នកឈប់ច្បាប់')}</span><span className="muted small">{L('next 2 weeks', '២សប្តាហ៍ខាងមុខ')}</span></div>
-      {rows.length === 0 ? <div className="lv2-empty"><Ic k="check" h={150} s={40} /><span>{L('Everyone is in', 'មកធ្វើការគ្រប់គ្នា')}</span><span className="muted small">{L('No one is booked off for 2 weeks.', 'គ្មានអ្នកឈប់ក្នុងរយៈពេល២សប្តាហ៍។')}</span></div> :
+    <div className="card atb"><div className="atb-ph"><span><Ic k="leave" h={25} s={20} /> {L('Who is off', 'អ្នកឈប់ច្បាប់')}</span><span className="lv2-tg"><button type="button" className={yr ? '' : 'on'} onClick={() => setYr(false)}>{L('2 weeks', '២សប្តាហ៍')}</button><button type="button" className={yr ? 'on' : ''} onClick={() => setYr(true)}>{L('Year', 'ឆ្នាំ')}</button></span></div>
+      {yr ? <YearPlan items={items} year={today.slice(0, 4)} today={today} km={km} L={L} /> : rows.length === 0 ? <div className="lv2-empty"><Ic k="check" h={150} s={40} /><span>{L('Everyone is in', 'មកធ្វើការគ្រប់គ្នា')}</span><span className="muted small">{L('No one is booked off for 2 weeks.', 'គ្មានអ្នកឈប់ក្នុងរយៈពេល២សប្តាហ៍។')}</span></div> :
         <div className="lv2-wall"><div className="lv2-wr lv2-wh"><span /><div className="lv2-wc">{days.map((s) => <span key={s} className={(s === today ? 'today ' : '') + ([0, 6].includes(dowOf(s)) ? 'we' : '')}><small>{WD1[dowOf(s)]}</small>{Number(s.slice(8))}</span>)}</div></div>
           {rows.map((r) => (<div key={r.name} className="lv2-wr"><span className="lv2-nm"><b>{r.name}</b><small className="muted">{r.shop}</small></span>
             <div className="lv2-wc">{days.map((s) => { const hit = r.list.find((x) => x.from <= s && x.to >= s); return <i key={s} className={(hit ? (hit.st === 'a' ? 'a' : 'p') + (hit.half ? ` h ${hit.half}` : '') : '') + (s === today ? ' today' : '') + ([0, 6].includes(dowOf(s)) ? ' we' : '')} title={hit ? `${r.name}: ${range(hit.from, hit.to)}${hit.st === 'p' ? ' (' + L('pending', 'រង់ចាំ') + ')' : ''}` : ''} />; })}</div></div>))}
           <div className="lv2-key"><span><i className="a" />{L('Approved', 'អនុម័ត')}</span><span><i className="p" />{L('Pending', 'រង់ចាំ')}</span></div></div>}
-      {later.length > 0 && <div className="lv2-later"><div className="muted small">{L('Later', 'ពេលក្រោយ')}</div>{later.map((x) => <div key={x.id} className="atb-pr"><span><b>{x.name}</b> <span className="muted small">· {x.shop}</span></span><span>{range(x.from, x.to)} <span className="muted small">· {dn(x.days, x.half)}{x.st === 'p' ? ` · ${L('pending', 'រង់ចាំ')}` : ''}</span></span></div>)}</div>}
+      {!yr && later.length > 0 && <div className="lv2-later"><div className="muted small">{L('Later', 'ពេលក្រោយ')}</div>{later.map((x) => <div key={x.id} className="atb-pr"><span><b>{x.name}</b> <span className="muted small">· {x.shop}</span></span><span>{range(x.from, x.to)} <span className="muted small">· {dn(x.days, x.half)}{x.st === 'p' ? ` · ${L('pending', 'រង់ចាំ')}` : ''}</span></span></div>)}</div>}
     </div>);
 
   const offNow = manager ? d.team.plan.filter((x) => x.from <= today && x.to >= today).length : 0;
@@ -177,6 +194,6 @@ export default function Leave() {
       <div className="atb-grid"><div className="lv-col"><Hero /></div><div className="lv-col"><Mine /></div></div>
       {d.share && (d.share.unlocked ? <div style={{ marginTop: 12 }}><Wall /></div> : <div className="card lv2-lock"><span className="lv2-lock-ic"><Ic k="lock" h={25} s={38} /></span><div className="lv2-lock-tx"><b>{L('See the whole team plan', 'មើលផែនការច្បាប់ទាំងអស់')}</b><span className="muted small">{L('Make your own leave plan first. Then you can see when everyone else is off.', 'សូមធ្វើផែនការច្បាប់របស់អ្នកជាមុន។ បន្ទាប់មកអ្នកអាចមើលថ្ងៃដែលអ្នកដទៃឈប់។')}</span></div><button type="button" className="btn primary small" onClick={() => setOpen(true)}>{L('New leave', 'ច្បាប់ថ្មី')}</button></div>)}
     </>}
-    {open && <Sheet d={d} me={me} admin={admin} L={L} km={km} onClose={() => setOpen(false)} onDone={(msg) => { setOpen(false); show(msg); load(); }} />}
+    {open && <Sheet d={d} me={me} admin={admin} L={L} km={km} moveFrom={mv} onClose={() => setOpen(false)} onDone={(msg) => { setOpen(false); show(msg); load(); }} />}
   </div>);
 }

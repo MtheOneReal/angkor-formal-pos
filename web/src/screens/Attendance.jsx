@@ -295,6 +295,22 @@ function Reports({ manager }) {
 }
 
 
+function MovePopup({ go }) {
+  const { lang, me } = useApp(); const L = (en, k) => (lang === 'km' ? k : en); const [u, setU] = useState(null);
+  const today = todayISO();
+  useEffect(() => { if (me.is_super) return; api.get('/leave').then((x) => { const k = (x.unused || [])[0]; if (!k) return; let seen = ''; try { seen = localStorage.getItem('moveSeen') || ''; } catch { /* ignore */ } if (seen !== `${k.id}:${today}`) setU(k); }).catch(() => {}); }, []);
+  if (!u) return null;
+  const dm = (iso) => new Date(`${iso}T00:00:00Z`).toLocaleDateString(lang === 'km' ? 'km-KH' : 'en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+  const days = u.worked.map(dm).join(', ');
+  const later = () => { try { localStorage.setItem('moveSeen', `${u.id}:${today}`); } catch { /* ignore */ } setU(null); };
+  const move = () => { try { localStorage.setItem('leaveMove', JSON.stringify({ id: u.can_move ? u.id : null })); } catch { /* ignore */ } later(); go('leave'); };
+  return (<Modal title={L('Move your leave date', 'ប្តូរថ្ងៃឈប់ច្បាប់របស់អ្នក')} onClose={later}>
+    <div className="mv-pop"><span className="ci-pastel"><Ic k="leave" h={25} s={46} /></span>
+      <p><b>{L(`You planned leave on ${days}, but you came to work.`, `អ្នកបានគ្រោងឈប់ថ្ងៃ ${days} ប៉ុន្តែអ្នកបានមកធ្វើការ។`)}</b></p>
+      <p className="muted">{L('Please move your leave to another date so the plan stays correct.', 'សូមប្តូរថ្ងៃឈប់ទៅថ្ងៃផ្សេង ដើម្បីឱ្យផែនការត្រឹមត្រូវ។')}</p>
+      <div className="row" style={{ gap: 8, justifyContent: 'center' }}><button type="button" className="btn primary" onClick={move}>{L('Move the date', 'ប្តូរថ្ងៃ')}</button><button type="button" className="btn" onClick={later}>{L('Later', 'ពេលក្រោយ')}</button></div></div></Modal>);
+}
+
 function Rules() {
   const { lang } = useApp(); const L = (en, k) => (lang === 'km' ? k : en); const [m, setM] = useState(null);
   useEffect(() => { api.get('/attendance/mine').then(setM).catch(() => {}); }, []);
@@ -322,6 +338,7 @@ export default function Attendance() {
   const eff = tabs.some((x) => x[0] === page) ? page : 'today';
   return (<div><h1>{t('attendance')}</h1>
     <div className="row att-tabs" style={{ gap: 8, margin: '10px 0 4px' }}>{tabs.map(([k, label, ic, h]) => <button key={k} type="button" className={`chip${eff === k ? ' on' : ''}`} onClick={() => go(k)}><Ic k={ic} h={h} s={16} /> {label}</button>)}</div>
+    <MovePopup go={go} />
     {manager && <div style={{ marginTop: 12 }}><LateAsks /></div>}
     <div className="att" style={{ marginTop: 12 }}>
       <div hidden={eff !== 'today'}><Mine onIn={setClockedIn} />{!admin && clockedIn === false && <Coach />}</div>
