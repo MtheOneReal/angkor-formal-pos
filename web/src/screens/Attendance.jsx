@@ -8,6 +8,7 @@ import Coach from './Coach.jsx';
 import Leave from './Leave.jsx';
 import { Hero, Stats, Ranking, PotRing, hueOf } from './StyleKit.jsx';
 
+const tillD = (iso) => { const d = new Date(`${iso}T00:00:00Z`); return d.toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric' }); };
 const hhmm = (mins) => `${(Math.floor(mins / 60) % 12) || 12}:${String(mins % 60).padStart(2, '0')} ${Math.floor(mins / 60) % 24 >= 12 ? 'PM' : 'AM'}`;
 const clock = (ts) => (ts ? new Date(ts).toLocaleTimeString('en-US', { timeZone: 'Asia/Phnom_Penh', hour: 'numeric', minute: '2-digit', hour12: true }) : '—');
 
@@ -94,7 +95,7 @@ function Board() {
                   </span>
                   <span className="atb-c ci" data-l={L('Clock in', 'ចូល')}>
                     {here ? (p.late ? <span className="badge late">{L(`Late ${p.late_minutes} min`, `យឺត ${p.late_minutes} នាទី`)}</span> : ea ? <span className="badge early-in">{L(`Early ${ea} min`, `មុន ${ea} នាទី`)}</span> : <span className="badge ontime">{L('On time', 'ទាន់ម៉ោង')}</span>)
-                      : w ? <span className="badge low">{L(`Waiting · ${dur(w)}`, `រង់ចាំ · ${dur(w)}`)}</span> : over(p) ? <span className="badge late">{L('Absent', 'អវត្តមាន')}</span> : <span className="badge off-lv">{p.on_leave ? L('On leave', 'ឈប់ច្បាប់') : p.half_leave === 'am' ? L('Morning off', 'ព្រឹកឈប់') : p.state === 'off' ? L('Day off', 'ឈប់សម្រាក') : L('Not in yet', 'មិនទាន់ចូល')}</span>}
+                      : w ? <span className="badge low">{L(`Waiting · ${dur(w)}`, `រង់ចាំ · ${dur(w)}`)}</span> : over(p) ? <span className="badge late">{L('Absent', 'អវត្តមាន')}</span> : <span className={`badge${p.on_leave || p.half_leave || p.state === 'off' ? ' off-lv' : ''}`}>{p.on_leave ? <>{L('On leave', 'ឈប់ច្បាប់')}{p.leave_to && <> · {L('till', 'ដល់')} {tillD(p.leave_to)}</>}</> : p.half_leave === 'am' ? L('Morning off', 'ព្រឹកឈប់') : p.state === 'off' ? L('Day off', 'ឈប់សម្រាក') : L('Not in yet', 'មិនទាន់ចូល')}</span>}
                     {here ? <span className="atb-t small">{clock(p.in_ts)}</span> : p.on_leave ? <span className="atb-t muted small leave-why">{p.leave_why || (p.leave_type === 'sick' ? L('Sick leave', 'ច្បាប់ឈឺ') : '')}</span> : p.state === 'not_in' && p.sched_start != null ? <span className="atb-t muted small">{L('Due', 'ត្រូវចូល')} {hhmm(p.sched_start)}</span> : p.state === 'not_in' || p.state === 'off' ? null : <span className="atb-t muted">—</span>}
                   </span>
                   <span className="atb-c" data-l={L('Clock out', 'ចេញ')}>
