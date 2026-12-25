@@ -978,3 +978,21 @@ h1:has(> .ic), h3:has(> .ic) { display:flex; align-items:center; gap:8px; }
   .atb-board .att-av{width:40px;height:40px;font-size:15px}.atb-board .atb-who{gap:12px}
   .atb-board .atb-name b{white-space:normal;overflow-wrap:anywhere}
 }
+@container (max-width:430px){
+  .atb-board .atb-row{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 8px}
+  .atb-board .atb-c.pen.none{display:flex}.atb-board .atb-c.pen[data-l]{grid-column:auto}
+  .atb-board .atb-c .badge{font-size:11px;padding:2px 6px;white-space:nowrap}
+  .atb-board .atb-t{font-size:12px}
+  .atb-board .atb-c[data-l]::before{font-size:10px}
+  .atb-board .atb-row.away .atb-c.pen{display:none}
+}
+@container (max-width:430px){
+  .atb-board .atb-c{min-width:0;max-width:100%}
+  .atb-board .atb-c .badge{white-space:normal;max-width:100%;line-height:1.25;border-radius:10px;padding:3px 7px;overflow-wrap:anywhere}
+  .atb-board .atb-row{gap:6px 6px}
+}
+@container (max-width:430px){
+  .atb-board .atb-row{align-items:start}
+  .atb-board .atb-row .atb-c{align-self:start}
+  .atb-board .atb-c.pen.none::after{content:'—';color:var(--muted,#8a7d6b);font-size:12px}
+}
