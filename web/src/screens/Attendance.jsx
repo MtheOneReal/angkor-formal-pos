@@ -72,8 +72,8 @@ function Board() {
         const nowMin = mod(Date.now());
         const required = (p) => (p.state !== 'off' && p.sched_end != null && p.sched_start != null && p.sched_end > p.sched_start ? p.sched_end - p.sched_start : null);
         const actual = (p) => (p.state === 'in' ? Math.max(0, Math.floor((Date.now() - p.in_ts) / 60000)) : p.state === 'left' && p.out_ts ? Math.max(0, Math.floor((p.out_ts - p.in_ts) / 60000)) : null);
-        const over = (p) => p.state === 'not_in' && p.sched_end != null && nowMin >= p.sched_end;
-        const waiting = (p) => (p.state === 'not_in' && p.sched_start != null && nowMin > p.sched_start && !over(p) ? nowMin - p.sched_start : 0);
+        const over = (p) => p.state === 'not_in' && !p.on_leave && p.sched_end != null && nowMin >= p.sched_end;
+        const waiting = (p) => (p.state === 'not_in' && !p.on_leave && p.sched_start != null && nowMin > p.sched_start && !over(p) ? nowMin - p.sched_start : 0);
         const arrive = (p) => { const e = p.sched_start != null ? p.sched_start - mod(p.in_ts) : 0; return e >= 5 ? e : 0; };
         const heads = [L('Staff', 'បុគ្គលិក'), L('Clock in', 'ចូល'), L('Clock out', 'ចេញ'), L('Penalty', 'ពិន័យ')];
         const pend = all.filter((p) => p.early_minutes > 0 && p.att_id && !p.leave_ok);
@@ -87,15 +87,15 @@ function Board() {
             <div key={sh.id}>
               <div className="atb-shop"><b>{sh.name}</b><span className="muted small">{L(`${sh.people.filter((p) => p.state === 'in' || p.state === 'left').length} of ${sh.people.length} in`, `ចូល ${sh.people.filter((p) => p.state === 'in' || p.state === 'left').length} / ${sh.people.length}`)}</span></div>
               {sh.people.map((p) => { const here = p.state === 'in' || p.state === 'left'; const rq = required(p); const ac = actual(p); const w = waiting(p); const ea = here ? arrive(p) : 0;
-                return (<div key={p.id} className={`atb-row${here ? '' : ' away'}`}>
+                return (<div key={p.id} className={`atb-row${here ? '' : ' away'}${p.on_leave ? ' onlv' : ''}`}>
                   <span className="atb-who">
                     <span className={`att-av ${here ? (p.late ? 'late' : 'ok') : 'idle'}`}>{(b.photos || {})[p.id] ? <img src={b.photos[p.id]} alt="" /> : Array.from(p.name || '?')[0].toUpperCase()}</span>
                     <span className="atb-name"><b>{p.name}</b>{sched(p) && <span className="muted small">{sched(p)}</span>}{p.half_leave && <span className="badge half-off">{p.half_leave === 'am' ? L('Morning off', 'ព្រឹកឈប់') : L('Afternoon off', 'ល្ងាចឈប់')}</span>}</span>
                   </span>
-                  <span className="atb-c" data-l={L('Clock in', 'ចូល')}>
+                  <span className="atb-c ci" data-l={L('Clock in', 'ចូល')}>
                     {here ? (p.late ? <span className="badge late">{L(`Late ${p.late_minutes} min`, `យឺត ${p.late_minutes} នាទី`)}</span> : ea ? <span className="badge early-in">{L(`Early ${ea} min`, `មុន ${ea} នាទី`)}</span> : <span className="badge ontime">{L('On time', 'ទាន់ម៉ោង')}</span>)
                       : w ? <span className="badge low">{L(`Waiting · ${dur(w)}`, `រង់ចាំ · ${dur(w)}`)}</span> : over(p) ? <span className="badge late">{L('Absent', 'អវត្តមាន')}</span> : <span className="badge">{p.on_leave ? L('On leave', 'ឈប់ច្បាប់') : p.half_leave === 'am' ? L('Morning off', 'ព្រឹកឈប់') : p.state === 'off' ? L('Day off', 'ឈប់សម្រាក') : L('Not in yet', 'មិនទាន់ចូល')}</span>}
-                    {here ? <span className="atb-t small">{clock(p.in_ts)}</span> : p.state === 'not_in' && p.sched_start != null ? <span className="atb-t muted small">{L('Due', 'ត្រូវចូល')} {hhmm(p.sched_start)}</span> : p.state === 'not_in' || p.state === 'off' ? null : <span className="atb-t muted">—</span>}
+                    {here ? <span className="atb-t small">{clock(p.in_ts)}</span> : p.on_leave ? <span className="atb-t muted small leave-why">{p.leave_why || (p.leave_type === 'sick' ? L('Sick leave', 'ច្បាប់ឈឺ') : '')}</span> : p.state === 'not_in' && p.sched_start != null ? <span className="atb-t muted small">{L('Due', 'ត្រូវចូល')} {hhmm(p.sched_start)}</span> : p.state === 'not_in' || p.state === 'off' ? null : <span className="atb-t muted">—</span>}
                   </span>
                   <span className="atb-c" data-l={L('Clock out', 'ចេញ')}>
                     {p.state === 'in' ? <span className="badge working" title={rq != null ? `${dur(ac)} ${L('of', 'ក្នុង')} ${dur(rq)}` : undefined}>{L('Working', 'កំពុងធ្វើការ')}{ac != null && <> · {dur(ac)}</>}</span> : p.state === 'left' ? (p.early_minutes > 0 ? <span className="badge low">{L('Left early', 'ចេញមុន')}{ac != null && <> · {dur(ac)}</>}</span> : <span className="badge">{L('Left', 'បានចេញ')}{ac != null && <> · {dur(ac)}</>}</span>) : null}
