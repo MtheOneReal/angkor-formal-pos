@@ -111,7 +111,7 @@ export default function Leave() {
   const tname = (t) => { const x = TYPES.find((y) => y[0] === t) || TYPES[2]; return km ? x[2] : x[1]; };
   const ticon = (t) => { const x = TYPES.find((y) => y[0] === t) || TYPES[2]; return <Ic k={x[3]} h={x[4]} s={34} />; };
   const dn = (n, h) => `${dayWord(n, L)}${h ? ` · ${halfTag(h, L)}` : ''}`;
-  const statusBadge = (x) => ({ pending: <span className="badge low">{L('Pending', 'រង់ចាំ')}</span>, approved: <span className="badge ok">{L('Approved', 'អនុម័ត')}</span>, rejected: <span className="badge late">{L('Not approved', 'មិនអនុម័ត')}</span>, cancelled: <span className="badge">{L('Cancelled', 'បានលុប')}</span> }[x.status]);
+  const statusBadge = (x) => ({ pending: <span className="badge wait">{L('Pending', 'រង់ចាំ')}</span>, approved: <span className="badge off-lv">{L('Approved', 'អនុម័ត')}</span>, rejected: <span className="badge late">{L('Not approved', 'មិនអនុម័ត')}</span>, cancelled: <span className="badge">{L('Cancelled', 'បានលុប')}</span> }[x.status]);
   const act = async (key, fn, okMsg) => { setBusy(key); setErr(''); try { await fn(); show(okMsg); await load(); } catch (e) { setErr(e.message); } finally { setBusy(''); } };
 
   const Hero = () => (
