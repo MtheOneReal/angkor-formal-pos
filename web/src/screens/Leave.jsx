@@ -101,11 +101,12 @@ function Sheet({ d, me, admin, L, km, onClose, onDone }) {
 export default function Leave() {
   const { me, lang } = useApp(); const km = lang === 'km'; const L = (en, kmt) => (km ? kmt : en);
   const [toast, show] = useToast();
-  const admin = !!me.is_super && !me.preview; const manager = me.perms.includes('attendance.manage');
+  const admin = !!me.is_super && !me.preview; const mgrPerm = me.perms.includes('attendance.manage');
   const [d, setD] = useState(null); const [err, setErr] = useState(''); const [busy, setBusy] = useState(''); const [open, setOpen] = useState(false); const [older, setOlder] = useState(false);
   const load = () => api.get('/leave').then(setD).catch((e) => setErr(e.message));
   useEffect(() => { load(); }, []);
   if (!d) return <div className="muted" style={{ padding: 16 }}>{err || '…'}</div>;
+  const manager = mgrPerm && !!d.team;
   const today = d.today;
   const tname = (t) => { const x = TYPES.find((y) => y[0] === t) || TYPES[2]; return km ? x[2] : x[1]; };
   const ticon = (t) => { const x = TYPES.find((y) => y[0] === t) || TYPES[2]; return <Ic k={x[3]} h={x[4]} s={34} />; };
