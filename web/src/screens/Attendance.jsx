@@ -298,11 +298,27 @@ function Reports({ manager }) {
 function MovePopup({ go }) {
   const { lang, me } = useApp(); const L = (en, k) => (lang === 'km' ? k : en); const [u, setU] = useState(null);
   const today = todayISO();
-  useEffect(() => { if (me.is_super) return; api.get('/leave').then((x) => { const k = (x.unused || [])[0]; if (!k) return; let seen = ''; try { seen = localStorage.getItem('moveSeen') || ''; } catch { /* ignore */ } if (seen !== `${k.id}:${today}`) setU(k); }).catch(() => {}); }, []);
+  useEffect(() => { if (me.is_super) return; api.get('/leave').then((x) => {
+    let seen = ''; try { seen = localStorage.getItem('moveSeen') || ''; } catch { /* ignore */ }
+    const a = (x.plan_alert || []).find((p) => seen !== `plan${p.date}:${today}`);
+    if (a) { setU({ kind: 'plan', key: `plan${a.date}:${today}`, date: a.date, when: a.when }); return; }
+    const k = (x.unused || [])[0]; if (k && seen !== `${k.id}:${today}`) setU({ kind: 'unused', key: `${k.id}:${today}`, ...k });
+  }).catch(() => {}); }, []);
   if (!u) return null;
   const dm = (iso) => new Date(`${iso}T00:00:00Z`).toLocaleDateString(lang === 'km' ? 'km-KH' : 'en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+  const later = () => { try { localStorage.setItem('moveSeen', u.key); } catch { /* ignore */ } setU(null); };
+  if (u.kind === 'plan') {
+    const d = dm(u.date);
+    const head = u.when === 'tomorrow' ? L(`Your planned leave is tomorrow (${d}).`, `ថ្ងៃឈប់ដែលអ្នកគ្រោងគឺថ្ងៃស្អែក (${d})។`) : u.when === 'today' ? L(`Your planned leave is today (${d}).`, `ថ្ងៃឈប់ដែលអ្នកគ្រោងគឺថ្ងៃនេះ (${d})។`) : L(`Your planned leave on ${d} has passed.`, `ថ្ងៃឈប់ដែលអ្នកគ្រោងនៅ ${d} បានកន្លងផុតទៅហើយ។`);
+    const ask = () => { try { localStorage.setItem('leavePrefill', JSON.stringify({ date: u.date })); } catch { /* ignore */ } later(); go('leave'); };
+    const mv = () => { try { localStorage.setItem('planMove', JSON.stringify({ from: u.date })); } catch { /* ignore */ } later(); go('leave'); };
+    return (<Modal title={L('Your planned leave', 'ថ្ងៃឈប់ដែលអ្នកគ្រោង')} onClose={later}>
+      <div className="mv-pop"><span className="ci-pastel"><Ic k="leave" h={25} s={46} /></span>
+        <p><b>{head}</b></p>
+        <p className="muted">{L('You have not asked for this leave yet. Please ask for leave, or move the date.', 'អ្នកមិនទាន់បានសុំច្បាប់នេះទេ។ សូមសុំច្បាប់ ឬប្តូរថ្ងៃ។')}</p>
+        <div className="row" style={{ gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}><button type="button" className="btn primary" onClick={ask}>{L('Ask for leave', 'សុំច្បាប់')}</button><button type="button" className="btn" onClick={mv}>{L('Move the date', 'ប្តូរថ្ងៃ')}</button><button type="button" className="btn" onClick={later}>{L('Later', 'ពេលក្រោយ')}</button></div></div></Modal>);
+  }
   const days = u.worked.map(dm).join(', ');
-  const later = () => { try { localStorage.setItem('moveSeen', `${u.id}:${today}`); } catch { /* ignore */ } setU(null); };
   const move = () => { try { localStorage.setItem('leaveMove', JSON.stringify({ id: u.can_move ? u.id : null })); } catch { /* ignore */ } later(); go('leave'); };
   return (<Modal title={L('Move your leave date', 'ប្តូរថ្ងៃឈប់ច្បាប់របស់អ្នក')} onClose={later}>
     <div className="mv-pop"><span className="ci-pastel"><Ic k="leave" h={25} s={46} /></span>

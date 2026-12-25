@@ -38,12 +38,21 @@ const M = {
   'That location is not valid.': 'ទីតាំងនោះមិនត្រឹមត្រូវទេ។',
   'Choose a distance between 30 and 2000 metres.': 'សូមជ្រើសចម្ងាយចន្លោះ ៣០ ដល់ ២០០០ ម៉ែត្រ។',
   'Enter a deduction between $0 and $1000.': 'សូមបញ្ចូលការកាត់ប្រាក់ចន្លោះ $0 ដល់ $1000។',
+  'Choose days in the plan year.': 'សូមជ្រើសរើសថ្ងៃក្នុងឆ្នាំនៃផែនការ។',
+  'Choose days from today onwards.': 'សូមជ្រើសរើសថ្ងៃចាប់ពីថ្ងៃនេះទៅ។',
+  'Pick at least one day.': 'សូមជ្រើសរើសយ៉ាងហោចណាស់មួយថ្ងៃ។',
+  'You already sent your plan for this year. You can move a date.': 'អ្នកបានផ្ញើផែនការឆ្នាំនេះរួចហើយ។ អ្នកអាចប្តូរថ្ងៃបាន។',
+  'Make your plan first.': 'សូមធ្វើផែនការរបស់អ្នកជាមុន។',
+  'That day is not in your plan.': 'ថ្ងៃនោះមិនមានក្នុងផែនការរបស់អ្នកទេ។',
+  'That day is already in your plan.': 'ថ្ងៃនោះមានក្នុងផែនការរបស់អ្នករួចហើយ។',
+  'Staff make their own plan.': 'បុគ្គលិកធ្វើផែនការរបស់ខ្លួនឯង។',
 };
 export function kmError(msg) {
   try { if (localStorage.getItem('af_lang') !== 'km') return msg; } catch { return msg; }
   if (M[msg]) return M[msg];
   let m = /^You are about (\d+) m from the shop\. Clock (in|out) when you are at the shop\.$/.exec(msg);
   if (m) return `អ្នកនៅឆ្ងាយពីហាងប្រហែល ${m[1]} ម៉ែត្រ។ សូម${m[2] === 'in' ? 'ចូលធ្វើការ' : 'ចេញពីការងារ'}នៅពេលអ្នកនៅហាង។`;
+  m = /^You can plan only (\d+) days in one month/.exec(msg); if (m) return `អ្នកអាចគ្រោងបានត្រឹម ${m[1]} ថ្ងៃក្នុងមួយខែ។`;
   m = /^You can take only (\d+) days of leave in one month\. You already have ([\d.]+) in (\d{4}-\d{2})\. Please choose other dates\.$/.exec(msg); if (m) return `អ្នកអាចឈប់ច្បាប់បានតែ ${m[1]} ថ្ងៃក្នុងមួយខែប៉ុណ្ណោះ។ អ្នកមាន ${m[2]} ថ្ងៃរួចហើយក្នុងខែ ${m[3]}។ សូមជ្រើសរើសថ្ងៃផ្សេង។`;
   m = /^Choose a date and a valid arrival time/.exec(msg); if (m) return 'សូមជ្រើសរើសថ្ងៃ និងម៉ោងមកដល់ត្រឹមត្រូវ (ដូច 08:45)។';
   return msg;

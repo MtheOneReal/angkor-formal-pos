@@ -394,6 +394,13 @@ service cloud.firestore {
       allow create: if active() && uid == request.auth.uid && request.resource.data.userId == request.auth.uid;
       allow delete: if testReset();
     }
+    // Yearly leave plan: one document per person and year with the days they intend to take (at most 4 a month).
+    match /leavePlans/{id} {
+      allow read: if active() && (resource.data.userId == request.auth.uid || leadOf(resource.data.storeId) || (inStore(resource.data.storeId) && exists(/databases/$(database)/documents/leavePlanners/$(request.auth.uid))));
+      allow create: if active() && request.resource.data.userId == request.auth.uid && inStore(request.resource.data.storeId);
+      allow update: if active() && resource.data.userId == request.auth.uid && onlyChanges(['days', 'updatedAt']);
+      allow delete: if testReset();
+    }
     match /leaveBoard/{id} {
       allow read: if active() && (leadOf(resource.data.storeId) || (inStore(resource.data.storeId) && exists(/databases/$(database)/documents/leavePlanners/$(request.auth.uid))));
       allow create: if active() && ((request.resource.data.userId == request.auth.uid && request.resource.data.status == 'pending' && inStore(request.resource.data.storeId)) || leadOf(request.resource.data.storeId));

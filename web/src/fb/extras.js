@@ -539,6 +539,31 @@ export function createExtras(B) {
   const addDays = (iso, n) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
   const leaveDays = (from, to, dayOff) => { let n = 0; for (let t = Date.parse(`${from}T00:00:00Z`); t <= Date.parse(`${to}T00:00:00Z`); t += 864e5) { if (!(Number.isInteger(dayOff) && new Date(t).getUTCDay() === dayOff)) n++; } return n; };
   const leaveView = (x) => ({ id: x.id, user_id: x.userId, name: x.userName, store_id: x.storeId, type: x.type, from: x.from, to: x.to, days: x.days, half: x.half || null, reason: x.reason || '', status: x.status, decided_by: x.decidedByName || '', note: x.note || '', at: x.createdAt || 0 });
+  // Yearly leave plan: the days each person intends to take. Staff see everyone's plan once they have submitted their own.
+  const planYearNow = () => { const t = dateOf(now()); return t.slice(5, 7) === '12' ? String(Number(t.slice(0, 4)) + 1) : t.slice(0, 4); };
+  async function plansOf(shops) {
+    const rows = (await Promise.all((S().stores || []).map((id) => list('leavePlans', where('storeId', '==', Number(id))).catch(() => [])))).flat();
+    return rows.filter((x) => x.userId !== S().uid || true).map((x) => ({ id: x.id, user_id: x.userId, name: x.userName, shop: shops.get(Number(x.storeId)) || '', year: x.year, days: x.days || [] })).sort((a, b) => (a.name < b.name ? -1 : 1));
+  }
+  const planCheck = (days, year, today, maxM) => {
+    const ds = [...new Set((Array.isArray(days) ? days : []).map(String))].sort();
+    for (const d of ds) { if (!isoOk(d) || !d.startsWith(`${year}-`)) throw bad('BAD_INPUT', 'Choose days in the plan year.'); if (d < today) throw bad('PAST', 'Choose days from today onwards.'); }
+    const per = {}; for (const d of ds) { per[d.slice(0, 7)] = (per[d.slice(0, 7)] || 0) + 1; if (maxM > 0 && per[d.slice(0, 7)] > maxM) throw bad('MONTH_LIMIT', `You can plan only ${maxM} days in one month.`); }
+    return ds;
+  };
+  async function planSubmit(b) {
+    need('attendance.use'); if (S().isSuper) throw bad('NOT_FOR_ADMIN', 'Staff make their own plan.'); const uid = S().uid; const today = dateOf(now()); const year = String(b.year || planYearNow());
+    const maxM = Number((await swOf(S().storeId))?.leave_days_per_month ?? 4); const days = planCheck(b.days, year, today, maxM); if (!days.length) throw bad('BAD_INPUT', 'Pick at least one day.');
+    const id = `${uid}_${year}`; if (await read('leavePlans', id).catch(() => null)) throw bad('ALREADY', 'You already sent your plan for this year. You can move a date.');
+    await setDoc(ref('leavePlans', id), { userId: uid, userName: S().user.name, storeId: Number(S().storeId), year, days, submittedAt: now(), updatedAt: now() }).catch(wrap('Could not send'));
+    await setDoc(ref('leavePlanners', uid), { userId: uid, at: now() }).catch(() => {}); return { ok: true, days: days.length };
+  }
+  async function planMove(b) {
+    need('attendance.use'); const uid = S().uid; const today = dateOf(now()); const year = String(b.year || planYearNow()); const id = `${uid}_${year}`; const p = await read('leavePlans', id).catch(() => null); if (!p) throw notFound('Make your plan first.');
+    const from = String(b.from || ''); const to = String(b.to || ''); if (!p.days.includes(from)) throw bad('BAD_INPUT', 'That day is not in your plan.'); if (p.days.includes(to)) throw bad('BAD_INPUT', 'That day is already in your plan.');
+    const maxM = Number((await swOf(S().storeId))?.leave_days_per_month ?? 4); const days = planCheck(p.days.filter((d) => d !== from).concat(to), year, today, maxM);
+    await updateDoc(ref('leavePlans', id), { days, updatedAt: now() }).catch(wrap('Could not save')); return { ok: true };
+  }
   async function leaveGet() {
     need('attendance.use'); const uid = S().uid; const today = dateOf(now()); const year = today.slice(0, 4);
     const mine = (await list('leaveRequests', where('userId', '==', uid)).catch(() => [])).sort((a, b) => (b.from < a.from ? -1 : 1));
@@ -554,7 +579,7 @@ export function createExtras(B) {
       const dirAll = await list('staffDirectory').catch(() => []);
       const mine = new Set((S().stores || []).map(Number));
       const people = dirAll.filter((r) => r.active !== false && r.name && r.id !== S().superUid && (['manager', 'cashier'].includes(r.role) || (r.role === 'owner' && r.worksIn != null))).map((r) => { const sid = (r.storeIds || []).map(Number).find((i) => mine.has(i)) ?? (r.role === 'owner' && mine.has(Number(r.worksIn)) ? Number(r.worksIn) : null); return sid == null ? null : { id: r.id, name: r.name, day_off: Number.isInteger(r.dayOff) ? r.dayOff : null, store_id: sid, shop: shops.get(sid) || '' }; }).filter(Boolean).sort((a, b) => a.name.localeCompare(b.name));
-      team = { pending, plan, people };
+      team = { pending, plan, people, plans: await plansOf(shops) };
       // Keep the staff-safe team plan in step (also fills in requests made before it existed).
       const haveB = new Set((await Promise.all((S().stores || []).map((id) => list('leaveBoard', where('storeId', '==', Number(id))).catch(() => [])))).flat().map((x) => x.id));
       for (const x of rows) if (['pending', 'approved'].includes(x.status) && x.to >= today && !haveB.has(x.id)) await setDoc(ref('leaveBoard', x.id), { userId: x.userId, userName: x.userName, storeId: x.storeId, from: x.from, to: x.to, days: x.days, ...(x.half ? { half: x.half } : {}), status: x.status }).catch(() => {});
@@ -567,22 +592,24 @@ export function createExtras(B) {
       for (let t = Date.parse(`${x.from}T00:00:00Z`); t <= Date.parse(`${lastD}T00:00:00Z`); t += 864e5) { const ds = new Date(t).toISOString().slice(0, 10); if (Number.isInteger(dayOffMe) && new Date(t).getUTCDay() === dayOffMe) continue; const a = await read('attendance', `${x.storeId}_${uid}_${ds}`).catch(() => null); if (a && a.inTs) worked.push(ds); }
       if (worked.length) unused.push({ id: x.id, from: x.from, to: x.to, worked, can_move: x.to <= today });
     }
+    const py = planYearNow(); const myPlan = await read('leavePlans', `${uid}_${py}`).catch(() => null);
+    const covered = (d) => mine.some((x) => ['pending', 'approved'].includes(x.status) && x.from <= d && x.to >= d);
+    const plan_alert = []; if (myPlan) for (const dd of myPlan.days) { const diff = (Date.parse(`${dd}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 864e5; if (diff > 1 || diff < -30 || covered(dd)) continue; plan_alert.push({ date: dd, when: diff === 1 ? 'tomorrow' : diff === 0 ? 'today' : 'missed' }); }
     // Staff: the whole team's plan (names and dates only), unlocked once they have made their own first request.
     let share = null;
     if (!team) {
-      let ok = mine.length > 0 ? true : !!(await read('leavePlanners', uid).catch(() => null));
-      if (ok && mine.length > 0) await setDoc(ref('leavePlanners', uid), { userId: uid, at: now() }).catch(() => {});
+      const ok = !!(await read('leavePlanners', uid).catch(() => null));
       if (!ok) share = { unlocked: false };
       else {
         const shops = new Map((await B.loadStores()).map((x) => [x.id, x.name]));
         const rows = (await Promise.all((S().stores || []).map((id) => list('leaveBoard', where('storeId', '==', Number(id))).catch(() => [])))).flat().filter((x) => ['approved', 'pending'].includes(x.status) && x.to >= `${year}-01-01`);
         const v = (x) => ({ id: x.id, name: x.userName, shop: shops.get(Number(x.storeId)) || '', from: x.from, to: x.to, days: x.days, half: x.half || null, status: x.status });
         const by = (a, b) => (a.from < b.from ? -1 : 1);
-        share = { unlocked: true, plan: rows.filter((x) => x.status === 'approved').sort(by).map(v), pending: rows.filter((x) => x.status === 'pending').sort(by).map(v) };
+        share = { unlocked: true, plan: rows.filter((x) => x.status === 'approved').sort(by).map(v), pending: rows.filter((x) => x.status === 'pending').sort(by).map(v), plans: await plansOf(shops) };
       }
     }
     const meDir = await read('staffDirectory', uid).catch(() => null); const day_off = Number.isInteger(meDir?.dayOff) ? meDir.dayOff : null;
-    return { today, allowance, day_off, used: inYear.filter((x) => x.status === 'approved').reduce((n, x) => n + (x.days || 0), 0), pending_days: inYear.filter((x) => x.status === 'pending').reduce((n, x) => n + (x.days || 0), 0), mine: mine.map(leaveView), team, share, unused, max_per_month: Number(sw.leave_days_per_month ?? 4) };
+    return { today, allowance, day_off, used: inYear.filter((x) => x.status === 'approved').reduce((n, x) => n + (x.days || 0), 0), pending_days: inYear.filter((x) => x.status === 'pending').reduce((n, x) => n + (x.days || 0), 0), mine: mine.map(leaveView), team, share, unused, plan: { year: py, days: myPlan ? myPlan.days : [], submitted: !!myPlan }, plan_alert, max_per_month: Number(sw.leave_days_per_month ?? 4) };
   }
   async function leaveAsk(b) {
     need('attendance.use'); const forOther = b.user_id && b.user_id !== S().uid; if (forOther) need('attendance.manage'); else if (S().isSuper) throw bad('NOT_FOR_ADMIN', 'Choose the person this leave is for.');
@@ -624,7 +651,6 @@ export function createExtras(B) {
     await setDoc(r, { userId: uid, userName: uname, storeId, type, from, to, days, ...(half ? { half } : {}), reason, createdAt: now(), ...(forOther ? { status: 'approved', decidedBy: S().uid, decidedByName: S().user.name, decidedAt: now(), note: '' } : { status: 'pending' }) }).catch(wrap('Could not send'));
     if (movedId) { await updateDoc(ref('leaveRequests', movedId), { status: 'cancelled', cancelledAt: now() }).catch(() => {}); await updateDoc(ref('leaveBoard', movedId), { status: 'cancelled' }).catch(() => {}); }
     await setDoc(ref('leaveBoard', r.id), { userId: uid, userName: uname, storeId, from, to, days, ...(half ? { half } : {}), status: forOther ? 'approved' : 'pending' }).catch(() => {});
-    if (!forOther) await setDoc(ref('leavePlanners', uid), { userId: uid, at: now() }).catch(() => {});
     await audit(storeId, forOther ? 'leave.record' : 'leave.request', 'leave', r.id, { user: uname, from, to, days, type }).catch(() => {}); return { ok: true, id: r.id, days };
   }
   async function leaveDecide(id, b) {
@@ -961,6 +987,8 @@ export function createExtras(B) {
     if (method === 'GET' && path === '/attendance/board') return attBoard();
     if (method === 'GET' && path === '/attendance/ranks') return attRanks(q);
     if (method === 'GET' && path === '/leave') return leaveGet();
+    if (method === 'POST' && path === '/leave/plan') return planSubmit(b);
+    if (method === 'POST' && path === '/leave/plan/move') return planMove(b);
     if (method === 'POST' && path === '/leave') return leaveAsk(b);
     if (method === 'POST' && (m = path.match(/^\/leave\/([^/]+)\/decide$/))) return leaveDecide(m[1], b);
     if (method === 'POST' && (m = path.match(/^\/leave\/([^/]+)\/cancel$/))) return leaveCancel(m[1]);

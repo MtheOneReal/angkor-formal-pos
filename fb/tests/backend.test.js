@@ -1089,7 +1089,9 @@ test('leave: staff see the whole team plan (names and dates only) only after mak
   await api.post('/auth/logout'); await api.post('/auth/pin-login', { store_id: 1, user_id: cid, pin: '123456' });
   // the cashier has had leave recorded, so use a person without any: check the locked flag through a fresh read first
   const l0 = await api.get('/leave'); assert.equal(l0.team, null); assert.ok(l0.share);
-  assert.equal(l0.share.unlocked, true); // leave was recorded for them, so they have a plan
+  assert.equal(l0.share.unlocked, false); // a leave request alone does not unlock the team plan
+  await api.post('/leave/plan', { year: '2026', days: ['2026-12-15'] });
+  const l0b = await api.get('/leave'); assert.equal(l0b.share.unlocked, true); l0.share = l0b.share;
   assert.ok(l0.share.plan.length >= 1); assert.equal(l0.share.plan[0].reason, undefined); assert.equal(l0.share.plan[0].type, undefined); assert.equal(l0.share.plan[0].name, 'Cashier');
   const ask = await api.post('/leave', { type: 'annual', from: addD(10), to: addD(10), reason: 'Secret' });
   const l1 = await api.get('/leave'); assert.ok(l1.share.pending.some((x) => x.id === ask.id)); assert.equal(l1.share.pending[0].reason, undefined);
@@ -1108,7 +1110,7 @@ test('leave: at most 4 annual days a month; whole-year plan; a planned day that 
   // a range crossing two months counts in each month
   await fails(api.post('/leave', { type: 'annual', from: '2026-11-30', to: '2026-12-03' }), 'MONTH_LIMIT');
   // the plan of the whole year includes earlier months of the year too
-  const l = await api.get('/leave'); assert.ok(l.share.unlocked); assert.ok(Array.isArray(l.unused)); assert.equal(l.max_per_month, 4);
+  const l = await api.get('/leave'); assert.ok(l.share); assert.ok(Array.isArray(l.unused)); assert.equal(l.max_per_month, 4);
   // today's planned leave, approved, but the person worked: they are asked to move it
   await api.post('/auth/logout'); await api.post('/auth/login', { email: 'vibol@x.com', password: 'Strong-pass-1' });
   await api.post('/leave', { user_id: cas.id, type: 'annual', from: today, to: today, reason: 'planned' });
@@ -1117,4 +1119,24 @@ test('leave: at most 4 annual days a month; whole-year plan; a planned day that 
   const l2 = await api.get('/leave'); const u = l2.unused[0]; assert.ok(u, 'untaken planned leave is reported'); assert.deepEqual(u.worked, [today]); assert.equal(u.can_move, true);
   const mv = await api.post('/leave', { type: 'annual', from: '2026-12-10', to: '2026-12-10', moved_from: u.id }); assert.equal(mv.days, 1);
   const l3 = await api.get('/leave'); assert.equal(l3.unused.length, 0); assert.equal(l3.mine.find((x) => x.id === u.id).status, 'cancelled');
+});
+
+test('leave plan: submit once (max 4 a month), team plan unlocks after, move a date, alert the day before', async () => {
+  const { api, cas } = await setup();
+  const pub = await api.get('/public/stores/1/staff'); const cid = pub.find((x) => x.name === 'Cashier').id;
+  await api.post('/auth/logout'); await api.post('/auth/pin-login', { store_id: 1, user_id: cid, pin: '123456' });
+  const l0 = await api.get('/leave'); assert.equal(l0.plan.submitted, false); assert.equal(l0.share.unlocked, false);
+  await fails(api.post('/leave/plan', { year: '2026', days: [] }), 'BAD_INPUT');
+  await fails(api.post('/leave/plan', { year: '2026', days: ['2026-11-02', '2026-11-03', '2026-11-04', '2026-11-05', '2026-11-06'] }), 'MONTH_LIMIT');
+  await fails(api.post('/leave/plan', { year: '2026', days: ['2026-10-01'] }), 'PAST');
+  const ok = await api.post('/leave/plan', { year: '2026', days: ['2026-10-22', '2026-11-02', '2026-11-03'] }); assert.equal(ok.days, 3);
+  await fails(api.post('/leave/plan', { year: '2026', days: ['2026-11-09'] }), 'ALREADY');
+  const l1 = await api.get('/leave'); assert.equal(l1.share.unlocked, true); assert.ok(l1.share.plans.some((p) => p.name === 'Cashier' && p.days.length === 3));
+  // tomorrow (2026-10-22) is planned and no leave is asked for it: alert
+  assert.deepEqual(l1.plan_alert, [{ date: '2026-10-22', when: 'tomorrow' }]);
+  await api.post('/leave', { type: 'annual', from: '2026-10-22', to: '2026-10-22' });
+  assert.equal((await api.get('/leave')).plan_alert.length, 0);
+  await api.post('/leave/plan/move', { year: '2026', from: '2026-11-03', to: '2026-11-17' });
+  await fails(api.post('/leave/plan/move', { year: '2026', from: '2026-11-03', to: '2026-11-18' }), 'BAD_INPUT');
+  assert.deepEqual((await api.get('/leave')).plan.days, ['2026-10-22', '2026-11-02', '2026-11-17']);
 });
