@@ -1,5 +1,5 @@
 import { onSchedule } from 'firebase-functions/v2/scheduler';
-import { onDocumentWrittenWithAuthContext } from 'firebase-functions/v2/firestore';
+import { onDocumentWrittenWithAuthContext, onDocumentCreated } from 'firebase-functions/v2/firestore';
 import { onCall, onRequest, HttpsError } from 'firebase-functions/v2/https';
 import { defineSecret } from 'firebase-functions/params';
 import { initializeApp } from 'firebase-admin/app';
@@ -290,4 +290,16 @@ export const attendanceAutoOut = onSchedule({ schedule: '0 23 * * *', timeZone: 
     await db.doc(`users/${a.userId}`).update({ signOutAfter: run }).catch((e) => console.error('signOutAfter failed', a.userId, String(e.message || e)));
   }
   console.log('attendanceAutoOut', date, open.length);
+});
+
+
+// Someone asks to arrive late: tell the owners' Telegram chat, with a link that opens the approval card in the app.
+const APP_URL = 'https://mtheonereal.github.io/angkor-formal-pos/#/attendance';
+const hm12 = (m) => `${(Math.floor(m / 60) % 12) || 12}:${String(m % 60).padStart(2, '0')} ${Math.floor(m / 60) % 24 >= 12 ? 'PM' : 'AM'}`;
+export const lateAskNotify = onDocumentCreated({ document: 'lateAsks/{id}', region: REGION, secrets: [TELEGRAM_BOT_TOKEN] }, async (event) => {
+  const x = event.data?.data(); if (!x || x.status !== 'pending') return;
+  const cfg = (await db.doc('settings/telegram').get()).data() || {}; if (!cfg.chatId) return;
+  const shop = (await db.doc(`stores/${x.storeId}`).get()).data()?.name || '';
+  const text = `⏰ សុំមកយឺត / Asking to be late\n\n${x.userName}${shop ? ` · ${shop}` : ''}\nមកដល់ / Arrive: ${hm12(x.arriveMin)}\nមូលហេតុ / Reason: ${x.reason}\n\nអនុម័ត ឬបដិសេធនៅទីនេះ / Approve or reject here:\n${APP_URL}`;
+  try { await sendTelegram(TELEGRAM_BOT_TOKEN.value(), cfg.chatId, text); } catch (e) { console.error('lateAskNotify', String(e.message || e)); }
 });

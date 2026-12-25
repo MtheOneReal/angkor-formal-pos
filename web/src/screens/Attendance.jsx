@@ -302,8 +302,9 @@ export default function Attendance() {
   const eff = tabs.some((x) => x[0] === page) ? page : 'today';
   return (<div><h1>{t('attendance')}</h1>
     <div className="row att-tabs" style={{ gap: 8, margin: '10px 0 4px' }}>{tabs.map(([k, label, ic, h]) => <button key={k} type="button" className={`chip${eff === k ? ' on' : ''}`} onClick={() => go(k)}><Ic k={ic} h={h} s={16} /> {label}</button>)}</div>
+    {manager && <div style={{ marginTop: 12 }}><LateAsks /></div>}
     <div className="att" style={{ marginTop: 12 }}>
-      <div hidden={eff !== 'today'}>{manager && <LateAsks />}<Mine onIn={setClockedIn} />{!admin && clockedIn === false && <Coach />}</div>
+      <div hidden={eff !== 'today'}><Mine onIn={setClockedIn} />{!admin && clockedIn === false && <Coach />}</div>
       {eff === 'leave' && <Leave />}
       {eff === 'reports' && <Reports manager={team} />}
       {eff === 'records' && team && <Team part="records" />}
