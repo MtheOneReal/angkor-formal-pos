@@ -79,7 +79,7 @@ function Board() {
         const wait = all.filter((p) => waiting(p) > 0);
         const cov = b.shops.map((sh) => { const exp = sh.people.filter((p) => p.state !== 'off'); return { id: sh.id, name: sh.name, inn: exp.filter((p) => p.state === 'in').length, exp: exp.length }; });
         return (<div className="atb-grid">
-        <div className="card atb">
+        <div className="card atb atb-board">
           <div className="atb-sum">{sums.map(([k, label, c]) => <span key={k} className="atb-chip"><span className={`atb-dot ${k}`} /><b>{c}</b> {label}</span>)}</div>
           <div className="atb-head">{heads.map((h) => <span key={h}>{h}</span>)}</div>
           {b.shops.map((sh) => (
