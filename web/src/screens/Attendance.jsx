@@ -58,7 +58,8 @@ function Board() {
   if (!b || b.locked || !b.shops) return null;
   const tag = (p) => (p.state === 'in' || p.state === 'left' ? (p.late ? <span className="badge late">{L(`Late ${p.late_minutes} min`, `យឺត ${p.late_minutes} នាទី`)}</span> : <span className="badge ontime">{L('On time', 'ទាន់ម៉ោង')}</span>) : null);
   // Each person's default hours (their own, or the shop's start time when none is set).
-  const sched = (p) => (p.state === 'off' ? '' : p.sched_end != null ? `${hhmm(p.sched_start)} – ${hhmm(p.sched_end)}` : p.sched_start != null ? `${L('From', 'ចាប់ពី')} ${hhmm(p.sched_start)}` : '');
+  const hs = (m) => hhmm(m).replace(':00 ', ' ');
+  const sched = (p) => (p.state === 'off' ? '' : p.sched_end != null ? <><span className="sch-full">{hhmm(p.sched_start)} – {hhmm(p.sched_end)}</span><span className="sch-short">{hs(p.sched_start)} – {hs(p.sched_end)}</span></> : p.sched_start != null ? `${L('From', 'ចាប់ពី')} ${hhmm(p.sched_start)}` : '');
   const decide = async (p, ok) => { setLeaveErr(''); try { await api.post(`/attendance/${p.att_id}/leave-ok`, { ok }); setB(await api.get('/attendance/board')); } catch (e) { setLeaveErr(e.message); } };
   return (
     <div style={{ marginTop: 14 }}>
