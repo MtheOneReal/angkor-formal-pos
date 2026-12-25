@@ -954,3 +954,6 @@ h1:has(> .ic), h3:has(> .ic) { display:flex; align-items:center; gap:8px; }
 .badge.half-off{display:inline-block;width:max-content;font-size:11px;padding:1px 7px;color:var(--accent);border-color:var(--accent)}
 .att-forgot{display:flex;align-items:center;gap:12px;padding:12px 16px;margin-bottom:10px;flex-wrap:wrap;border-color:#d98c3a;background:color-mix(in srgb,#d98c3a 10%,var(--surface))}
 .att-forgot .grow{display:grid;gap:2px;flex:1 1 200px;min-width:0}.att-forgot .ci-pastel{display:grid;flex:none}.att-forgot .ico{margin-right:0;top:0}
+.att-ask{display:flex;align-items:center;gap:8px;margin:10px 0 0;padding:8px 12px;border-radius:12px;background:color-mix(in srgb,var(--warn) 12%,var(--surface));width:100%}
+.att-ask.approved{background:color-mix(in srgb,var(--ok) 12%,var(--surface))}.att-ask.rejected{background:color-mix(in srgb,var(--bad) 10%,var(--surface))}
+.att-hero .att-btn+.att-btn,.att-hero .att-ask+.att-btn{margin-top:8px}

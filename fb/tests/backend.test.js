@@ -1056,3 +1056,27 @@ test('attendance: owner "start fresh" deletes records before today only', async 
   const c = await api.post('/attendance/reset-late', { count_only: true }); assert.equal(typeof c.count, 'number');
   const r = await api.post('/attendance/reset-late', {}); assert.equal(typeof r.deleted, 'number');
 });
+
+test('attendance: ask to arrive late (before start only); manager approves, otherwise it stays late', async () => {
+  const { api } = await setup();
+  const staff = await api.get('/attendance/staff?store_id=1'); const me = staff.find((x) => x.name === 'Cashier');
+  await api.post('/attendance/hours', { store_id: 1, user_id: me.id, start: '09:00', end: '19:00', day_off: 0 });
+  const pub = await api.get('/public/stores/1/staff'); const cid = pub.find((x) => x.name === 'Cashier').id; await api.post('/auth/logout');
+  await api.post('/auth/pin-login', { store_id: 1, user_id: cid, pin: '123456' });
+  assert.equal((await api.get('/attendance/me?store_id=1')).late_ask.can_ask, false); // test clock is 10:00, work started at 9:00
+  await fails(api.post('/attendance/late-ask', { store_id: 1, arrive: '11:00', reason: 'Bank' }), 'TOO_LATE_TO_ASK');
+  await api.post('/auth/logout'); await api.post('/auth/login', { email: 'vibol@x.com', password: 'Strong-pass-1' });
+  await api.post('/attendance/hours', { store_id: 1, user_id: me.id, start: '11:00', end: '19:00', day_off: 0 });
+  await api.post('/auth/logout'); await api.post('/auth/pin-login', { store_id: 1, user_id: cid, pin: '123456' });
+  assert.equal((await api.get('/attendance/me?store_id=1')).late_ask.can_ask, true);
+  await fails(api.post('/attendance/late-ask', { store_id: 1, arrive: '10:30', reason: 'Bank' }), 'BAD_INPUT');
+  await fails(api.post('/attendance/late-ask', { store_id: 1, arrive: '12:00', reason: '' }), 'REASON');
+  const m1 = await api.post('/attendance/late-ask', { store_id: 1, arrive: '12:00', reason: 'Bank' }); assert.equal(m1.late_ask.mine.status, 'pending'); assert.equal(m1.late_ask.can_ask, false);
+  await fails(api.post('/attendance/late-ask', { store_id: 1, arrive: '12:00', reason: 'Bank' }), 'ALREADY');
+  await api.post('/auth/logout'); await api.post('/auth/login', { email: 'vibol@x.com', password: 'Strong-pass-1' });
+  const l = await api.get('/attendance/late-asks'); assert.equal(l.items.length, 1); assert.equal(l.items[0].arrive_minutes, 720);
+  await api.post(`/attendance/late-ask/${l.items[0].id}/decide`, { approve: true });
+  await fails(api.post(`/attendance/late-ask/${l.items[0].id}/decide`, { approve: false }), 'NOT_PENDING');
+  await api.post('/auth/logout'); await api.post('/auth/pin-login', { store_id: 1, user_id: cid, pin: '123456' });
+  const mine = await api.get('/attendance/me?store_id=1'); assert.equal(mine.late_ask.mine.status, 'approved'); assert.equal(mine.my_start_minutes, 720);
+});

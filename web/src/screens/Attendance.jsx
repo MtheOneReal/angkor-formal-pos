@@ -29,7 +29,7 @@ function Ranks({ period, L }) {
     <>
       {top && <Hero tag={L('Late the most', 'យឺតច្រើនជាងគេ')} big={top.days} unit={L(top.days === 1 ? 'day' : 'days', 'ថ្ងៃ')} name={top.name} sub={`${top.minutes} ${L('min late in total', 'នាទីយឺតសរុប')} · ${top.shop}`} hue={hueOf(top.name)} />}
       <Stats items={[
-        { icon: 'clock', hue: 265, label: L('Late days', 'ថ្ងៃយឺត'), value: sum('late', (p) => p.days) },
+        { icon: 'attendance', hue: 265, label: L('Late days', 'ថ្ងៃយឺត'), value: sum('late', (p) => p.days) },
         { icon: 'hourglass', hue: 25, label: L('Late minutes', 'នាទីយឺត'), value: sum('late', (p) => p.minutes) },
         { icon: 'cash', hue: 150, label: L('Late fees', 'ថ្លៃយឺត'), value: usd(sum('fines', (p) => p.cents)) },
       ]} />
@@ -129,6 +129,38 @@ function Board() {
   );
 }
 
+// Staff: ask the manager for permission to arrive late (only before their work starts). Managers: decide on today's requests.
+const toMin = (t) => { const m = /^(\d{1,2}):(\d{2})$/.exec(t || ''); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
+function AskLate({ m, sid, onDone, L }) {
+  const la = m.late_ask; const [open, setOpen] = useState(false); const [t, setT] = useState(''); const [why, setWhy] = useState(''); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
+  const send = async () => { setBusy(true); setErr(''); try { await api.post('/attendance/late-ask', { store_id: sid, arrive: t, reason: why.trim() }); setOpen(false); onDone(); } catch (e) { setErr(e.message); } finally { setBusy(false); } };
+  const mine = la.mine;
+  return (<>
+    {mine && <div className={`att-ask ${mine.status}`}><Ic k={mine.status === 'approved' ? 'check' : mine.status === 'rejected' ? 'warn' : 'attendance'} h={mine.status === 'approved' ? 140 : mine.status === 'rejected' ? 20 : 265} s={22} />
+      <span className="small">{mine.status === 'pending' ? `${L('Waiting for your manager: arrive at', 'កំពុងរង់ចាំអ្នកគ្រប់គ្រង៖ មកដល់នៅម៉ោង')} ${hhmm(mine.arrive_minutes)}` : mine.status === 'approved' ? `${L('Approved: you can arrive at', 'បានអនុម័ត៖ អ្នកអាចមកដល់នៅម៉ោង')} ${hhmm(mine.arrive_minutes)}` : L('Not approved. Arriving after your start time counts as late.', 'មិនបានអនុម័ត។ ការមកក្រោយម៉ោងចូលធ្វើការនឹងរាប់ជាយឺត។')}</span></div>}
+    {la.can_ask && <button type="button" className="btn att-btn" onClick={() => { setOpen(true); setT(''); setWhy(''); setErr(''); }}><Ic k="attendance" h={265} s={20} /> {L('Ask to be late', 'សុំមកយឺត')}</button>}
+    {open && <Modal title={L('Ask to be late', 'សុំមកយឺត')} onClose={() => setOpen(false)}>
+      <p className="muted small" style={{ margin: '0 0 8px' }}>{L('Your work starts at', 'ម៉ោងចូលធ្វើការរបស់អ្នកគឺ')} <b>{hhmm(la.start_minutes)}</b>. {L('If your manager does not approve, you will be counted late.', 'ប្រសិនបើអ្នកគ្រប់គ្រងមិនអនុម័ត អ្នកនឹងត្រូវរាប់ជាយឺត។')}</p>
+      <label>{L('I will arrive at', 'ខ្ញុំនឹងមកដល់នៅម៉ោង')}</label><input type="time" value={t} onChange={(e) => setT(e.target.value)} style={{ width: 'auto' }} />
+      <label>{L('Reason', 'មូលហេតុ')}</label><textarea rows={3} value={why} onChange={(e) => setWhy(e.target.value)} style={{ width: '100%' }} />
+      {err && <div className="error">{err}</div>}
+      <div className="row" style={{ gap: 8, marginTop: 10 }}><button className="btn primary" disabled={busy || toMin(t) == null || why.trim().length < 2} onClick={send}>{L('Send to manager', 'ផ្ញើទៅអ្នកគ្រប់គ្រង')}</button><button className="btn" onClick={() => setOpen(false)}>{L('Cancel', 'បោះបង់')}</button></div>
+    </Modal>}
+  </>);
+}
+function LateAsks() {
+  const { lang } = useApp(); const L = (en, k) => (lang === 'km' ? k : en); const [d, setD] = useState(null); const [err, setErr] = useState('');
+  const load = () => api.get('/attendance/late-asks').then(setD).catch(() => setD({ items: [] }));
+  useEffect(() => { load(); }, []);
+  const decide = async (x, approve) => { setErr(''); try { await api.post(`/attendance/late-ask/${x.id}/decide`, { approve }); load(); } catch (e) { setErr(e.message); } };
+  const items = (d?.items || []).filter((x) => x.status === 'pending');
+  if (!items.length) return null;
+  return (<div className="card atb" style={{ marginBottom: 12 }}><div className="atb-ph"><span><Ic k="attendance" h={265} s={20} /> {L('Asking to be late today', 'សុំមកយឺតថ្ងៃនេះ')}</span><span className="badge low">{items.length}</span></div>
+    {items.map((x) => <div key={x.id} className="atb-pr"><span><b>{x.user_name}</b> <span className="small muted">{x.store_name} · {L('arrive at', 'មកដល់ម៉ោង')} {hhmm(x.arrive_minutes)}</span><div className="small">{x.reason}</div></span>
+      {!x.mine && <span className="row" style={{ gap: 6 }}><button className="btn primary" onClick={() => decide(x, true)}>{L('Approve', 'អនុម័ត')}</button><button className="btn" onClick={() => decide(x, false)}>{L('Reject', 'បដិសេធ')}</button></span>}</div>)}
+    {err && <div className="error" style={{ margin: '0 18px 10px' }}>{err}</div>}</div>);
+}
+
 function Mine({ onIn }) {
   const { me, lang } = useApp(); const L = (en, k) => (lang === 'km' ? k : en); const admin = !!me.is_super && !me.preview; const sid = me.works_in || me.store_id; const [m, setM] = useState(null); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false); const [scan, setScan] = useState(false); const [why, setWhy] = useState(null);
   const load = () => api.get(`/attendance/me${qs({ store_id: sid })}`).then(setM).catch((e) => setErr(e.message));
@@ -171,6 +203,7 @@ function Mine({ onIn }) {
         {!r && <button className="btn primary big att-btn" disabled={busy} onClick={() => (admin ? act('clock-in') : setScan(true))}><BI k="camera" h={150} /> {L('Clock in', 'ចូលធ្វើការ')}</button>}
         {r && !r.out_ts && <button className="btn primary big att-btn" disabled={busy} onClick={() => { if (admin) { act('clock-out'); return; } const nowMin = (() => { const x = new Date().toLocaleTimeString('en-GB', { timeZone: 'Asia/Phnom_Penh', hour: '2-digit', minute: '2-digit' }).split(':'); return Number(x[0]) * 60 + Number(x[1]); })(); if (m.my_end_minutes != null && nowMin < m.my_end_minutes) setWhy(''); else act('clock-out'); }}>{L('Clock out', 'ចេញពីការងារ')}</button>}
         {r && r.out_ts && admin && <button className="btn big att-btn" disabled={busy} onClick={() => act('clock-in')}>{L('Clock in again', 'ចូលធ្វើការម្តងទៀត')}</button>}
+        {!r && m.late_ask && <AskLate m={m} sid={sid} onDone={load} L={L} />}
         {admin && <p className="muted small" style={{ margin: '8px 0 0' }}>{L('Admin: no photo, location or time limits. Your clock-ins are never counted in the rankings.', 'អ្នកគ្រប់គ្រង៖ គ្មានដែនកំណត់រូបថត ទីតាំង ឬម៉ោងទេ។ ការចូលធ្វើការរបស់អ្នកមិនត្រូវបានរាប់ក្នុងចំណាត់ថ្នាក់ទេ។', )}</p>}
         {why !== null && <div style={{ marginTop: 10 }}>
           <p className="small" style={{ margin: '0 0 6px' }}><b>{L('Leaving before', 'ចេញមុនម៉ោង')} {hhmm(m.my_end_minutes)}។</b> {L('Why are you leaving early?', 'ហេតុអ្វីបានជាអ្នកចេញមុនម៉ោង?')}</p>
@@ -270,7 +303,7 @@ export default function Attendance() {
   return (<div><h1>{t('attendance')}</h1>
     <div className="row att-tabs" style={{ gap: 8, margin: '10px 0 4px' }}>{tabs.map(([k, label, ic, h]) => <button key={k} type="button" className={`chip${eff === k ? ' on' : ''}`} onClick={() => go(k)}><Ic k={ic} h={h} s={16} /> {label}</button>)}</div>
     <div className="att" style={{ marginTop: 12 }}>
-      <div hidden={eff !== 'today'}><Mine onIn={setClockedIn} />{!admin && clockedIn === false && <Coach />}</div>
+      <div hidden={eff !== 'today'}>{manager && <LateAsks />}<Mine onIn={setClockedIn} />{!admin && clockedIn === false && <Coach />}</div>
       {eff === 'leave' && <Leave />}
       {eff === 'reports' && <Reports manager={team} />}
       {eff === 'records' && team && <Team part="records" />}

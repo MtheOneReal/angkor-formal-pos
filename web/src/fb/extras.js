@@ -419,6 +419,9 @@ export function createExtras(B) {
     if (storeId != null) {
       const today = dateOf(now()); const h = (await list('leaveRequests', where('userId', '==', uid)).catch(() => [])).find((x) => x.status === 'approved' && x.half && x.from === today);
       if (h) { const sw = await swOf(storeId); const mid = halfMid(out.schedStart ?? sw?.work_start_minutes ?? 540, out.schedEnd); if (h.half === 'am') out.schedStart = mid; else if (out.schedEnd != null) out.schedEnd = mid; }
+      out.baseStart = out.schedStart;
+      const ask = await read('lateAsks', `${today}_${uid}`).catch(() => null);
+      if (ask && ask.status === 'approved' && Number.isInteger(ask.arriveMin) && ask.arriveMin > (out.schedStart ?? (await swOf(storeId))?.work_start_minutes ?? 540)) out.schedStart = ask.arriveMin;
     }
     return out;
   };
@@ -447,9 +450,11 @@ export function createExtras(B) {
     need('attendance.use'); const storeId = assertStore(q.store_id || S().storeId); const date = dateOf(now());
     const a = await read('attendance', attId(storeId, S().uid, date)); const sw = await swOf(storeId);
     const mySched = await schedOf(S().uid, storeId);
+    const lAsk = await read('lateAsks', `${date}_${S().uid}`).catch(() => null); const baseStart = mySched.baseStart ?? mySched.schedStart ?? sw.work_start_minutes;
+    const late_ask = { can_ask: !a && !S().isSuper && !lAsk && localMinutes(now()) < baseStart, start_minutes: baseStart, end_minutes: mySched.schedEnd ?? null, mine: lAsk ? { status: lAsk.status, arrive_minutes: lAsk.arriveMin, reason: lAsk.reason, by: lAsk.decidedByName || null } : null };
     const yday = dateOf(now() - 864e5); const ya = S().isSuper ? null : await read('attendance', attId(storeId, S().uid, yday)).catch(() => null);
     if (a && !(await read('attendancePresence', `${date}_${S().uid}`).catch(() => null))) { const li = lateInfo(a, sw); await setDoc(ref('attendancePresence', `${date}_${S().uid}`), { date, userId: S().uid, userName: a.userName || S().user.name, storeId, inTs: a.inTs, outTs: a.outTs ?? null, late: li.late, lateMin: li.late_minutes, earlyMin: Math.max(0, (a.schedStart ?? sw?.work_start_minutes ?? 540) - localMinutes(a.inTs)), feeCents: li.late ? await deductionCents().catch(() => 0) : 0, leftEarlyMin: earlyInfo(a) }).catch(() => {}); }
-    return { date, my_start_minutes: mySched.schedStart ?? sw.work_start_minutes, my_end_minutes: mySched.schedEnd, checks: await checksOf(storeId), record: a ? attView(a, sw) : null, forgot: ya && ya.autoOut ? { date: yday, out_ts: ya.outTs ?? null } : null, work_start_minutes: sw.work_start_minutes, late_grace_minutes: sw.late_grace_minutes };
+    return { date, my_start_minutes: mySched.schedStart ?? sw.work_start_minutes, my_end_minutes: mySched.schedEnd, checks: await checksOf(storeId), record: a ? attView(a, sw) : null, late_ask, forgot: ya && ya.autoOut ? { date: yday, out_ts: ya.outTs ?? null } : null, work_start_minutes: sw.work_start_minutes, late_grace_minutes: sw.late_grace_minutes };
   }
   async function clockIn(b) {
     need('attendance.use'); const storeId = assertStore(b.store_id); const t = now(); const date = dateOf(t); const id = attId(storeId, S().uid, date);
@@ -514,7 +519,8 @@ export function createExtras(B) {
     // Late and early are judged against the person's hours as they are set now, so a record made before the hours were set is not called on time by mistake.
     const onLeave = new Set(); const halfOf = new Map(); for (const sh of shops) for (const x of await list('leaveRequests', where('storeId', '==', Number(sh.id))).catch(() => [])) if (x.status === 'approved' && x.from <= date && x.to >= date) { if (x.half) halfOf.set(x.userId, x.half); else onLeave.add(x.userId); }
     // The person's hours today: a half day of leave moves the start (morning off) or the end (afternoon off) to the middle of the shift.
-    const eff = (r, shopId) => { let start = Number.isInteger(r.workStartMin) ? r.workStartMin : null; let end = Number.isInteger(r.workEndMin) ? r.workEndMin : null; const h = halfOf.get(r.id); if (h) { const mid = halfMid(start ?? shopStart.get(Number(shopId)) ?? 540, end); if (h === 'am') start = mid; else if (end != null) end = mid; } return { start, end }; };
+    const askOf = new Map(); for (const sh of shops) for (const x of await list('lateAsks', where('storeId', '==', Number(sh.id))).catch(() => [])) if (x.date === date && x.status === 'approved' && Number.isInteger(x.arriveMin)) askOf.set(x.userId, x.arriveMin);
+    const eff = (r, shopId) => { let start = Number.isInteger(r.workStartMin) ? r.workStartMin : null; let end = Number.isInteger(r.workEndMin) ? r.workEndMin : null; const h = halfOf.get(r.id); if (h) { const mid = halfMid(start ?? shopStart.get(Number(shopId)) ?? 540, end); if (h === 'am') start = mid; else if (end != null) end = mid; } const ak = askOf.get(r.id); if (ak != null && ak > (start ?? shopStart.get(Number(shopId)) ?? 540)) start = ak; return { start, end }; };
     const judge = (r, p, shopId) => { const e = eff(r, shopId); const start = e.start ?? shopStart.get(Number(shopId)); const mins = localMinutes(p.inTs) - start; const late = mins > (shopGrace.get(Number(shopId)) ?? 0); const em = e.end != null && p.outTs != null ? e.end - localMinutes(p.outTs) : null; return { late, lateMin: late ? mins : 0, early: p.outTs == null ? 0 : em != null ? (em > 0 && em < 720 ? em : 0) : (p.leftEarlyMin || 0) }; };
     // Best effort: when a manager opens the board, fix today's saved late and early flags that were made before the person's hours were set.
     if (can('attendance.manage')) for (const r of staff) { const p = present.get(r.id); if (!p || isAdminRec(p)) continue; const j = judge(r, p, p.storeId);
@@ -663,6 +669,30 @@ export function createExtras(B) {
     const id = attId(storeId, b.user_id, date); const old = await read('attendance', id); const sch2 = await schedOf(b.user_id);
     await setDoc(ref('attendance', id), { storeId, userId: b.user_id, userName: dir.name, date, month: date.slice(0, 7), inTs: atLocal(date, inM), outTs: outM == null ? null : atLocal(date, outM), manual: true, excused: old?.excused || false, ...(sch2.schedStart != null ? { schedStart: sch2.schedStart } : {}), ...(sch2.schedEnd != null ? { schedEnd: sch2.schedEnd } : {}) }).catch(wrap('Could not save'));
     await audit(storeId, 'attendance.manual', 'attendance', id, { by: S().uid, in: b.in_time, out: b.out_time || null }); return { id };
+  }
+  // Ask permission to arrive late: only before the person's own start time. If the manager approves, lateness is judged from the agreed time; otherwise it counts as late.
+  async function lateAskCreate(b) {
+    need('attendance.use'); if (S().isSuper) throw bad('NOT_FOR_ADMIN', 'The admin does not need to ask.'); const storeId = assertStore(b.store_id); const date = dateOf(now()); const id = `${date}_${S().uid}`;
+    if (await read('lateAsks', id).catch(() => null)) throw bad('ALREADY', 'You already asked today.');
+    if (await read('attendance', attId(storeId, S().uid, date))) throw bad('ALREADY_IN', 'You have already clocked in today.');
+    const sch = await schedOf(S().uid, storeId); const sw = await swOf(storeId); const start = sch.baseStart ?? sch.schedStart ?? sw.work_start_minutes ?? 540;
+    if (localMinutes(now()) >= start) throw bad('TOO_LATE_TO_ASK', 'It is too late to ask. You must ask before your working hours start.');
+    const m = /^(\d{1,2}):(\d{2})$/.exec(String(b.arrive || '')); const arr = m ? Number(m[1]) * 60 + Number(m[2]) : NaN;
+    if (!Number.isFinite(arr) || arr > 1439 || arr <= start || (sch.schedEnd != null && arr >= sch.schedEnd)) throw bad('BAD_INPUT', 'Choose the time you will arrive. It must be after your start time.');
+    const reason = String(b.reason || '').trim().slice(0, 200); if (reason.length < 2) throw bad('REASON', 'Please write a short reason.');
+    await setDoc(ref('lateAsks', id), { date, userId: S().uid, userName: S().user.name, storeId, arriveMin: arr, reason, status: 'pending', createdAt: now() }).catch(wrap('Could not send'));
+    return attMine({ store_id: storeId });
+  }
+  async function lateAskList() {
+    need('attendance.manage'); const date = dateOf(now()); const out = [];
+    for (const st of (await B.loadStores()).filter((x) => x.active !== false && x.kind !== 'warehouse' && S().stores.includes(x.id))) for (const x of await list('lateAsks', where('storeId', '==', st.id)).catch(() => [])) if (x.date === date) out.push({ id: x.id || `${x.date}_${x.userId}`, user_id: x.userId, user_name: x.userName, store_name: st.name, arrive_minutes: x.arriveMin, reason: x.reason, status: x.status, mine: x.userId === S().uid, by: x.decidedByName || null });
+    return { items: out.sort((a, b) => a.arrive_minutes - b.arrive_minutes) };
+  }
+  async function lateAskDecide(id, b) {
+    need('attendance.manage'); const x = await read('lateAsks', id); if (!x) throw notFound('Request not found.'); assertStore(x.storeId);
+    if (x.status !== 'pending') throw bad('NOT_PENDING', 'This request was already decided.'); if (x.userId === S().uid && S().user.role !== 'owner') throw bad('SELF', 'Someone else must decide your own request.');
+    await updateDoc(ref('lateAsks', id), { status: b.approve ? 'approved' : 'rejected', decidedBy: S().uid, decidedByName: S().user.name, decidedAt: now() }).catch(wrap('Could not save'));
+    await audit(x.storeId, 'attendance.late_ask', 'lateAsks', id, { approve: !!b.approve }); return { ok: true };
   }
   // Owner only: start fresh. Deletes every attendance record and late/fee entry BEFORE today, for every shop and every person. Today is kept.
   async function attResetLate(b) {
@@ -887,6 +917,9 @@ export function createExtras(B) {
     if (method === 'GET' && path === '/attendance') return attList(q);
     if (method === 'POST' && path === '/attendance/manual') return attManual(b);
     if (method === 'POST' && path === '/attendance/hours') return attHours(b);
+    if (method === 'POST' && path === '/attendance/late-ask') return lateAskCreate(b);
+    if (method === 'GET' && path === '/attendance/late-asks') return lateAskList();
+    if (method === 'POST' && (m = path.match(/^\/attendance\/late-ask\/([^/]+)\/decide$/))) return lateAskDecide(m[1], b);
     if (method === 'POST' && path === '/attendance/reset-late') return attResetLate(b);
     if (method === 'POST' && (m = path.match(/^\/attendance\/([^/]+)\/excuse$/))) return attExcuse(m[1], b);
     if (method === 'POST' && (m = path.match(/^\/attendance\/([^/]+)\/leave-ok$/))) return attLeaveOk(m[1], b);
