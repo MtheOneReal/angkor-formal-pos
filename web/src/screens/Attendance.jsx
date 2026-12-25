@@ -74,7 +74,7 @@ function Board() {
         const over = (p) => p.state === 'not_in' && p.sched_end != null && nowMin >= p.sched_end;
         const waiting = (p) => (p.state === 'not_in' && p.sched_start != null && nowMin > p.sched_start && !over(p) ? nowMin - p.sched_start : 0);
         const arrive = (p) => { const e = p.sched_start != null ? p.sched_start - mod(p.in_ts) : 0; return e >= 5 ? e : 0; };
-        const heads = [L('Staff', 'បុគ្គលិក'), L('Clock in', 'ចូល'), L('Clock out', 'ចេញ')];
+        const heads = [L('Staff', 'បុគ្គលិក'), L('Clock in', 'ចូល'), L('Clock out', 'ចេញ'), L('Penalty', 'ពិន័យ')];
         const pend = all.filter((p) => p.early_minutes > 0 && p.att_id && !p.leave_ok);
         const wait = all.filter((p) => waiting(p) > 0);
         const cov = b.shops.map((sh) => { const exp = sh.people.filter((p) => p.state !== 'off'); return { id: sh.id, name: sh.name, inn: exp.filter((p) => p.state === 'in').length, exp: exp.length }; });
@@ -100,6 +100,7 @@ function Board() {
                     {p.state === 'in' ? <span className="badge working" title={rq != null ? `${dur(ac)} ${L('of', 'ក្នុង')} ${dur(rq)}` : undefined}>{L('Working', 'កំពុងធ្វើការ')}{ac != null && <> · {dur(ac)}</>}</span> : p.state === 'left' ? (p.early_minutes > 0 ? <span className="badge low">{L('Left early', 'ចេញមុន')}{ac != null && <> · {dur(ac)}</>}</span> : <span className="badge">{L('Left', 'បានចេញ')}{ac != null && <> · {dur(ac)}</>}</span>) : null}
                     <span className="atb-t">{p.out_ts ? <>{p.early_minutes > 0 ? <b className="early">{clock(p.out_ts)}</b> : clock(p.out_ts)}{p.early_minutes > 0 && <span className="muted small"> · {p.early_minutes} {L('min', 'នាទី')}</span>}</> : <span className="muted">—</span>}</span>
                   </span>
+                  <span className={`atb-c pen${p.fee_cents > 0 ? '' : ' none'}`} data-l={L('Penalty', 'ពិន័យ')}>{p.fee_cents > 0 ? <span className="badge late">{L('Fined', 'ពិន័យ')} {usd(p.fee_cents)}</span> : p.excused && p.late ? <span className="badge ok">{L('Excused', 'លើកលែង')}</span> : <span className="muted">—</span>}</span>
                   {p.early_minutes > 0 && p.att_id && <span className="att-leave">
                     <span className="att-why"><Ic k="warn" h={38} s={18} /><span><b>{L('Reason', 'មូលហេតុ')}:</b> {p.leave_reason || '—'}</span></span>
                     {p.leave_ok ? <span className="att-ok"><span className={`badge ${p.leave_ok === 'approved' ? 'ok' : 'out'}`}>{p.leave_ok === 'approved' ? L('Approved', 'អនុម័ត') : L('Rejected', 'បដិសេធ')}</span><span className="muted small">{L('by', 'ដោយ')} {p.leave_by_name}</span>{(p.id !== me0.id || me0.role === 'owner') && <button className="btn" onClick={() => decide(p, null)}>{L('Change', 'កែ')}</button>}</span>
