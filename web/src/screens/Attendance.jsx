@@ -293,13 +293,30 @@ function Reports({ manager }) {
   </div>);
 }
 
+
+function Rules() {
+  const { lang } = useApp(); const L = (en, k) => (lang === 'km' ? k : en); const [m, setM] = useState(null);
+  useEffect(() => { api.get('/attendance/mine').then(setM).catch(() => {}); }, []);
+  const fee = m && m.late_fee_cents != null ? usd(m.late_fee_cents) : '';
+  const g = m && m.late_grace_minutes > 0 ? m.late_grace_minutes : 0;
+  const rows = [
+    ['pin', 8, L('Clock in at the shop', 'ចុចចូលការងារនៅហាង'), L('Press Clock in when you arrive. Your phone must be at the shop.', 'ចុច ចូលការងារ ពេលអ្នកមកដល់។ ទូរស័ព្ទរបស់អ្នកត្រូវនៅក្នុងហាង។')],
+    ['attendance', 30, L('On time means before your start time', 'ទាន់ម៉ោង គឺមុនម៉ោងចូលការងារ'), g ? L(`You have ${g} minutes of grace. After that you are late.`, `អ្នកមានពេលអនុគ្រោះ ${g} នាទី។ បន្ទាប់ពីនោះគឺយឺត។`) : L('Clocking in after your start time counts as late.', 'ចូលការងារក្រោយម៉ោងចូល ត្រូវរាប់ថាយឺត។')],
+    ['warn', 8, L(`Late fee ${fee}`.trim(), `ប្រាក់ពិន័យយឺត ${fee}`.trim()), L('Each late day has a fee, paid daily. Not asking, or not being approved, counts as late.', 'រាល់ថ្ងៃយឺតមានប្រាក់ពិន័យ បង់ជារៀងរាល់ថ្ងៃ។ មិនបានសុំ ឬមិនត្រូវបានអនុម័ត ត្រូវរាប់ថាយឺត។')],
+    ['send', 45, L('Need to be late? Ask before you start', 'ត្រូវការមកយឺត? សុំមុនម៉ោងចូល'), L('Press Ask to be late on the Today tab before your working hours start. After that the button is gone. If your manager approves, you are judged from the time agreed.', 'ចុច សុំមកយឺត នៅផ្ទាំង ថ្ងៃនេះ មុនម៉ោងចូលការងារ។ បន្ទាប់ពីនោះប៉ូតុងនឹងបាត់។ បើអ្នកគ្រប់គ្រងអនុម័ត នឹងរាប់ពីម៉ោងដែលបានយល់ព្រម។')],
+    ['leave', 210, L('Day off? Ask in Leave', 'ឈប់សម្រាក? សុំនៅផ្ទាំង ច្បាប់'), L('Ask your manager in the Leave tab before the day. Sick leave is not counted.', 'សុំអ្នកគ្រប់គ្រងនៅផ្ទាំង ច្បាប់ មុនថ្ងៃនោះ។ ច្បាប់ឈឺមិនរាប់ទេ។')],
+    ['history', 200, L('Clock out when you finish', 'ចុចចេញពេលចប់ការងារ'), L('Press Clock out at your finishing time. If you forget and leave the shop, the app clocks you out and reminds you the next morning.', 'ចុច ចេញពីការងារ ពេលចប់ម៉ោង។ បើភ្លេច ហើយចាកចេញពីហាង កម្មវិធីនឹងចេញឱ្យ ហើយរំលឹកអ្នកនៅព្រឹកស្អែក។')],
+  ];
+  return (<div className="card rl"><div className="atb-ph"><span><Ic k="checklist" h={140} s={20} /> {L('Rules', 'គោលការណ៍')}</span></div>
+    <ol className="rl-list">{rows.map(([ic, h, t, d], i) => <li key={i}><span className="rl-ic"><Ic k={ic} h={h} s={38} /></span><div><b>{t}</b><span className="muted small">{d}</span></div></li>)}</ol></div>);
+}
 export default function Attendance() {
   const { me } = useApp(); const t = useT(); const [clockedIn, setClockedIn] = useState(null); const admin = !!me.is_super && !me.preview;
   // Everyone except the admin (you) must clock in first: until then they see only Clock in (and Leave).
   const locked = clockedIn === false && !admin; const manager = me.perms.includes('attendance.manage'); const team = manager && !locked;
   const lg = useApp().lang; const L = (en, km) => (lg === 'km' ? km : en);
-  const tabs = [['today', L('Today', 'ថ្ងៃនេះ'), 'attendance', 30], ['leave', L('Leave', 'ច្បាប់'), 'leave', 210], ...(locked ? [] : [['reports', L('Reports', 'របាយការណ៍'), 'report', 265]]), ...(team ? [['records', L('Records', 'កំណត់ត្រា'), 'history', 200]] : [])];
-  const [page, setPage] = useState(() => { try { const v = localStorage.getItem('attPage'); return v === 'leave' || v === 'reports' || v === 'records' ? v : 'today'; } catch { return 'today'; } });
+  const tabs = [['today', L('Today', 'ថ្ងៃនេះ'), 'attendance', 30], ['leave', L('Leave', 'ច្បាប់'), 'leave', 210], ...(locked ? [] : [['reports', L('Reports', 'របាយការណ៍'), 'report', 265]]), ...(team ? [['records', L('Records', 'កំណត់ត្រា'), 'history', 200]] : []), ['rules', L('Rules', 'គោលការណ៍'), 'checklist', 140]];
+  const [page, setPage] = useState(() => { try { const v = localStorage.getItem('attPage'); return v === 'leave' || v === 'reports' || v === 'records' || v === 'rules' ? v : 'today'; } catch { return 'today'; } });
   const go = (v) => { setPage(v); try { localStorage.setItem('attPage', v); } catch { /* ignore */ } };
   const eff = tabs.some((x) => x[0] === page) ? page : 'today';
   return (<div><h1>{t('attendance')}</h1>
@@ -308,6 +325,7 @@ export default function Attendance() {
     <div className="att" style={{ marginTop: 12 }}>
       <div hidden={eff !== 'today'}><Mine onIn={setClockedIn} />{!admin && clockedIn === false && <Coach />}</div>
       {eff === 'leave' && <Leave />}
+      {eff === 'rules' && <Rules />}
       {eff === 'reports' && <Reports manager={team} />}
       {eff === 'records' && team && <Team part="records" />}
     </div></div>);

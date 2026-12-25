@@ -1000,3 +1000,9 @@ h1:has(> .ic), h3:has(> .ic) { display:flex; align-items:center; gap:8px; }
   .atb-board .atb-row{grid-template-columns:minmax(0,.95fr) minmax(0,1.6fr) minmax(0,.65fr)}
   .atb-board .fine-w{display:none}
 }
+.rl-list{list-style:none;margin:0;padding:4px 16px 12px;display:grid;gap:0}
+.rl-list li{display:flex;gap:14px;align-items:flex-start;padding:14px 0;border-top:1px solid var(--line,#e6dccb)}.rl-list li:first-child{border-top:0}
+.rl-list li>div{display:grid;gap:3px;min-width:0}.rl-list b{font-size:15px}
+.rl-ic{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:hsl(var(--h) 70% 90%)}.rl-ic .ico{margin:0;top:0}
+.rl-ic{background:none!important;width:auto;height:auto;border-radius:0;display:block;flex:none}
+.att-tabs{flex-wrap:wrap}
