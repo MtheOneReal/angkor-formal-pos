@@ -1034,3 +1034,4 @@ h1:has(> .ic), h3:has(> .ic) { display:flex; align-items:center; gap:8px; }
 .pl-d.on{background:#20968c;color:#fff;font-weight:600}.pl-d.mv{box-shadow:0 0 0 3px rgba(32,150,140,.35)}
 .pl-dots{display:flex;gap:6px;justify-content:center}.pl-dots span{width:10px;height:10px;border-radius:50%;border:1.5px solid #20968c}.pl-dots span.f{background:#20968c}
 .pl-hint{text-align:center;font-size:13px;min-height:18px;color:var(--muted,#8a7d6b)}.pl-total{text-align:center}.pl-cta{width:100%;height:46px;font-size:16px}.pl-skip{border:0;background:none;color:var(--muted,#8a7d6b);cursor:pointer;font-size:13px}
+.atb-name.tap{cursor:pointer}.atb-name.tap>b{text-decoration:underline;text-decoration-color:rgba(140,125,105,.45);text-underline-offset:3px}.atb-name.tap:hover>b{text-decoration-color:currentColor}

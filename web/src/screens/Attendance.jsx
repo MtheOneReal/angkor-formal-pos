@@ -52,8 +52,24 @@ function MonthPanel({ L }) {
   </div>);
 }
 
+function ExcuseSheet({ w, onClose, onSaved }) {
+  const { lang } = useApp(); const L = (en, k) => (lang === 'km' ? k : en); const [why, setWhy] = useState(''); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
+  const go = async (excused) => { if (excused && !why.trim()) { setErr(L('Please write the reason.', 'សូមសរសេរមូលហេតុ។')); return; } setBusy(true); setErr(''); try { await api.post(`/attendance/${w.rec}/excuse`, { excused, reason: why }); onSaved(); } catch (e) { setErr(e.message); setBusy(false); } };
+  return (<Modal title={w.name} onClose={onClose}>
+    <div className="mv-pop">
+      <span className="ci-pastel"><Ic k={w.excused ? 'check' : 'warn'} h={w.excused ? 175 : 25} s={46} /></span>
+      {w.late > 0 ? <p><b>{L(`Late ${w.late} min today`, `យឺត ${w.late} នាទីថ្ងៃនេះ`)}</b>{w.fee > 0 && !w.excused ? <span className="muted"> · {L('fine', 'ពិន័យ')} {usd(w.fee)}</span> : null}</p> : <p><b>{L('Not late today', 'មិនយឺតថ្ងៃនេះ')}</b></p>}
+      {w.excused ? <><p className="muted">{L('Excused', 'បានលើកលែង')}{w.by ? ` · ${w.by}` : ''}{w.reason ? ` — ${w.reason}` : ''}</p>
+        {w.can && <button type="button" className="btn" disabled={busy} onClick={() => go(false)}>{L('Remove excuse', 'ដកការលើកលែង')}</button>}</>
+        : w.late > 0 && w.can ? <div style={{ display: 'grid', gap: 8, width: '100%' }}><input value={why} maxLength={200} autoFocus placeholder={L('Reason for the excuse', 'មូលហេតុនៃការលើកលែង')} onChange={(e) => setWhy(e.target.value)} />
+          <button type="button" className="btn primary" disabled={busy || !why.trim()} onClick={() => go(true)}>{L('Excuse, no fine', 'លើកលែង មិនពិន័យ')}</button></div>
+        : <p className="muted">{w.late > 0 ? L('You cannot excuse your own late arrival.', 'អ្នកមិនអាចលើកលែងការយឺតរបស់ខ្លួនឯងបានទេ។') : L('Nothing to excuse.', 'គ្មានអ្វីត្រូវលើកលែងទេ។')}</p>}
+      {err && <div className="error small">{err}</div>}
+    </div></Modal>);
+}
+
 function Board() {
-  const me0 = useApp().me; const [leaveErr, setLeaveErr] = useState('');
+  const me0 = useApp().me; const [leaveErr, setLeaveErr] = useState(''); const [ex, setEx] = useState(null); const canEx = me0.perms.includes('attendance.manage');
   const [b, setB] = useState(null); const tab = 'today'; const km = useApp().lang === 'km'; const L = (en, kmt) => (km ? kmt : en);
   useEffect(() => { api.get('/attendance/board').then(setB).catch(() => {}); const id = setInterval(() => api.get('/attendance/board').then(setB).catch(() => {}), 60000); return () => clearInterval(id); }, []);
   if (!b || b.locked || !b.shops) return null;
@@ -64,6 +80,7 @@ function Board() {
   const decide = async (p, ok) => { setLeaveErr(''); try { await api.post(`/attendance/${p.att_id}/leave-ok`, { ok }); setB(await api.get('/attendance/board')); } catch (e) { setLeaveErr(e.message); } };
   return (
     <div style={{ marginTop: 14 }}>
+      {ex && <ExcuseSheet w={ex} onClose={() => setEx(null)} onSaved={async () => { setEx(null); setB(await api.get('/attendance/board')); }} />}
       {leaveErr && <div className="error">{leaveErr}</div>}
       {tab === 'today' && (() => {
         const all = b.shops.flatMap((sh) => sh.people); const n = (f) => all.filter(f).length;
@@ -91,7 +108,7 @@ function Board() {
                 return (<div key={p.id} className={`atb-row${here ? '' : ' away'}${p.on_leave ? ' onlv' : ''}`}>
                   <span className="atb-who">
                     <span className={`att-av ${here ? (p.late ? 'late' : 'ok') : 'idle'}`}>{(b.photos || {})[p.id] ? <img src={b.photos[p.id]} alt="" /> : Array.from(p.name || '?')[0].toUpperCase()}</span>
-                    <span className="atb-name"><b>{p.name}</b>{sched(p) && <span className="muted small">{sched(p)}</span>}{p.half_leave && <span className="badge half-off">{p.half_leave === 'am' ? L('Morning off', 'ព្រឹកឈប់') : L('Afternoon off', 'ល្ងាចឈប់')}</span>}</span>
+                    <span className={`atb-name${canEx && p.rec_id ? ' tap' : ''}`} {...(canEx && p.rec_id ? { role: 'button', tabIndex: 0, onClick: () => setEx({ rec: p.rec_id, name: p.name, late: p.late_minutes, fee: p.fee_cents, excused: p.excused && p.late_minutes > 0, reason: p.excuse_reason, by: p.excused_by, can: p.id !== me0.id || me0.role === 'owner' }), onKeyDown: (e) => { if (e.key === 'Enter') e.currentTarget.click(); } } : {})}><b>{p.name}</b>{sched(p) && <span className="muted small">{sched(p)}</span>}{p.half_leave && <span className="badge half-off">{p.half_leave === 'am' ? L('Morning off', 'ព្រឹកឈប់') : L('Afternoon off', 'ល្ងាចឈប់')}</span>}</span>
                   </span>
                   <span className="atb-c ci" data-l={L('Clock in', 'ចូល')}>
                     {here ? (p.late ? <span className="badge late">{L(`Late ${p.late_minutes} min`, `យឺត ${p.late_minutes} នាទី`)}</span> : ea ? <span className="badge early-in">{L(`Early ${ea} min`, `មុន ${ea} នាទី`)}</span> : <span className="badge ontime">{L('On time', 'ទាន់ម៉ោង')}</span>)
@@ -223,7 +240,7 @@ function Mine({ onIn }) {
 
 const mm = (n) => (n == null ? '' : hhmm(n));
 function Team({ part }) {
-  const { me, lang } = useApp(); const L2 = (en, k) => (lang === 'km' ? k : en); const [toast, show] = useToast();
+  const { me, lang } = useApp(); const L2 = (en, k) => (lang === 'km' ? k : en); const [toast, show] = useToast(); const [exR, setExR] = useState(null);
   const [store, setStore] = useState(me.store_id); const [month, setMonth] = useState(todayISO().slice(0, 7));
   const [d, setD] = useState(null); const [staff, setStaff] = useState([]); const [err, setErr] = useState('');
   const [f, setF] = useState({ user_id: '', date: todayISO(), in_time: '09:00', out_time: '' }); const [photo, setPhoto] = useState(null);
@@ -235,6 +252,7 @@ function Team({ part }) {
   const run = async (fn) => { setErr(''); try { await fn(); load(); } catch (e) { setErr(e.message); } };
   return (
     <div>
+      {exR && <ExcuseSheet w={exR} onClose={() => setExR(null)} onSaved={() => { setExR(null); load(); }} />}
       <div className="row wrap" style={{ margin: '12px 0' }}>
         <Choice value={store} onChange={(v) => setStore(v === 'all' ? 'all' : Number(v))} label={L2('Shop', 'ហាង')} options={[...(me.perms.includes('dashboard.all_stores') ? [{ value: 'all', label: L2('All shops', 'ហាងទាំងអស់') }] : []), ...me.stores.filter((s) => s.kind !== 'warehouse').map((s) => ({ value: s.id, label: s.name }))]} />
         <input type="month" value={month} onChange={(e) => setMonth(e.target.value)} style={{ width: 'auto' }} />
@@ -272,7 +290,7 @@ function Team({ part }) {
         <div className="card atb" style={{ marginTop: 12 }}><div className="atb-ph"><span><Ic k="history" h={200} s={20} /> {L2('Records', 'កំណត់ត្រា')}</span></div><div style={{ overflow: 'auto', padding: '4px 18px 12px' }}><table><thead><tr><th>{L2('Date', 'កាលបរិច្ឆេទ')}</th><th>{L2('Name', 'ឈ្មោះ')}</th>{all && <th>{L2('Shop', 'ហាង')}</th>}<th>{L2('In', 'ចូល')}</th><th>{L2('Out', 'ចេញ')}</th><th>{L2('Late', 'យឺត')}</th><th></th></tr></thead>
           <tbody>{d.rows.map((r) => <tr key={r.id}><td>{r.date}</td><td>{r.user_name}{r.manual && <span className="badge low" style={{ marginLeft: 6 }}>{L2('manual', 'ដោយដៃ')}</span>}</td>{all && <td>{r.store_name}</td>}<td>{clock(r.in_ts)}{r.has_selfie && <button className="btn" style={{ marginLeft: 6 }} onClick={() => showPhoto(r)}><Ic k="camera" h={200} s={18} /></button>}</td><td>{clock(r.out_ts)}{r.left_early_minutes > 0 && <span className="badge low" style={{ marginLeft: 6 }}>{L2('early', 'មុន')} {r.left_early_minutes}{L2('m', 'ន')}</span>}{r.leave_reason && <div className="muted small">{r.leave_reason}</div>}{r.left_early_minutes > 0 && <div className="small">{r.leave_ok ? <span className={`badge ${r.leave_ok === 'approved' ? 'ok' : 'out'}`}>{r.leave_ok === 'approved' ? L2('Approved', 'បានអនុម័ត') : L2('Rejected', 'បានបដិសេធ')} {L2('by', 'ដោយ')} {r.leave_by_name}</span> : <><span className="badge low">{L2('Waiting', 'កំពុងរង់ចាំ')}</span> <button className="btn" onClick={() => run(() => api.post(`/attendance/${r.id}/leave-ok`, { ok: true }))}>{L2('Approve', 'អនុម័ត')}</button> <button className="btn" onClick={() => run(() => api.post(`/attendance/${r.id}/leave-ok`, { ok: false }))}>{L2('Reject', 'បដិសេធ')}</button></>}</div>}</td>
             <td>{r.late_minutes > 0 ? <span className={`badge ${r.excused ? 'ok' : 'out'}`}>{r.excused ? `${r.late_minutes} ${L2('min', 'នាទី')} (${L2('excused', 'លើកលែង')})` : `${r.late_minutes} ${L2('min', 'នាទី')}`}</span> : '—'}</td>
-            <td className="row">{r.late_minutes > 0 && <button className="btn" onClick={() => run(() => api.post(`/attendance/${r.id}/excuse`, { excused: !r.excused }))}>{r.excused ? L2('Un-excuse', 'ដកការលើកលែង') : L2('Excuse', 'លើកលែង')}</button>}
+            <td className="row">{r.late_minutes > 0 && <button className="btn" onClick={() => setExR({ rec: r.id, name: r.user_name, late: r.late_minutes, fee: 0, excused: r.excused, reason: r.excuse_reason, by: '', can: r.user_id !== me.id || me.role === 'owner' })}>{r.excused ? L2('Un-excuse', 'ដកការលើកលែង') : L2('Excuse', 'លើកលែង')}</button>}
               <button className="btn" onClick={() => window.confirm(L2('Delete this record?', 'លុបកំណត់ត្រានេះ?')) && run(() => api.post(`/attendance/${r.id}/delete`))}>{L2('Delete', 'លុប')}</button></td></tr>)}</tbody></table></div></div>
       </>}
       </>}

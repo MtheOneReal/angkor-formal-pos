@@ -314,7 +314,7 @@ test('attendance and payroll: late clock-ins are counted and fees shown, but nev
   let c = p.rows.find((r) => r.name === 'Cashier');
   assert.equal(c.base_cents, 30000); assert.equal(c.late_days, 1); assert.equal(c.deduction_cents, 0); assert.equal(c.net_cents, 30000);
   const m = p.rows.find((r) => r.name === 'Mgr'); assert.equal(m.late_days, 1);
-  await api.post(`/attendance/${mine.id}/excuse`, { excused: true });
+  await api.post(`/attendance/${mine.id}/excuse`, { excused: true, reason: 'Hospital' });
   p = await api.get('/payroll?month=2026-10'); c = p.rows.find((r) => r.name === 'Cashier'); assert.equal(c.late_days, 0); assert.equal(c.net_cents, 30000); assert.equal(c.excused_days, 1);
   await api.post('/payroll/settings', { late_deduction_usd: 10 });
   assert.equal((await api.get('/payroll?month=2026-10')).late_deduction_cents, 1000);
