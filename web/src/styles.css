@@ -1040,3 +1040,5 @@ h1:has(> .ic), h3:has(> .ic) { display:flex; align-items:center; gap:8px; }
 .att-more-menu button{display:flex;align-items:center;justify-content:flex-start;gap:12px;border:0;background:none;padding:6px 14px 6px 8px;border-radius:999px;font:inherit;font-size:16px;color:inherit;cursor:pointer;text-align:left}.att-more-menu button:hover,.att-more-menu button.on{background:rgba(140,125,105,.16)}
 .att-more-menu .ico{margin:0;flex:none}
 @media (max-width:480px){.att-tabs{gap:4px !important}.att-tabs .chip{padding:8px 7px;font-size:14px;min-width:0}.att-tabs .chip .ico{margin-right:4px;width:14px !important;height:14px !important}}
+
+.half-off{display:flex;flex-direction:column;align-items:flex-start;gap:0;margin-top:3px;padding:3px 10px;border-radius:12px;background:rgba(240,179,106,.22);border:1px solid rgba(240,179,106,.7);color:#8a5a14;line-height:1.25;max-width:100%}.half-off b{font-size:12px;font-weight:600}.half-off span{font-size:11px;opacity:.85}.theme-dark .half-off{color:#f0c98f}
