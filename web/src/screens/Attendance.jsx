@@ -362,7 +362,7 @@ function Rules() {
     <ol className="rl-list">{rows.map(([ic, h, t, d], i) => <li key={i}><span className="rl-ic"><Ic k={ic} h={h} s={38} /></span><div><b>{t}</b><span className="muted small">{d}</span></div></li>)}</ol></div>);
 }
 export default function Attendance() {
-  const { me } = useApp(); const t = useT(); const [clockedIn, setClockedIn] = useState(null); const admin = !!me.is_super && !me.preview;
+  const { me } = useApp(); const t = useT(); const [clockedIn, setClockedIn] = useState(null); const [moreOpen, setMoreOpen] = useState(false); const admin = !!me.is_super && !me.preview;
   // Everyone except the admin (you) must clock in first: until then they see only Clock in (and Leave).
   const locked = clockedIn === false && !admin; const manager = me.perms.includes('attendance.manage'); const team = manager && !locked;
   const lg = useApp().lang; const L = (en, km) => (lg === 'km' ? km : en);
@@ -371,7 +371,9 @@ export default function Attendance() {
   const go = (v) => { setPage(v); try { localStorage.setItem('attPage', v); } catch { /* ignore */ } };
   const eff = tabs.some((x) => x[0] === page) ? page : 'today';
   return (<div><h1>{t('attendance')}</h1>
-    <div className="row att-tabs" style={{ gap: 8, margin: '10px 0 4px' }}>{tabs.map(([k, label, ic, h]) => <button key={k} type="button" className={`chip${eff === k ? ' on' : ''}`} onClick={() => go(k)}><Ic k={ic} h={h} s={16} /> {label}</button>)}</div>
+    <div className="row att-tabs" style={{ gap: 8, margin: '10px 0 4px' }}>{tabs.slice(0, 3).map(([k, label, ic, h]) => <button key={k} type="button" className={`chip${eff === k ? ' on' : ''}`} onClick={() => go(k)}><Ic k={ic} h={h} s={16} /> {label}</button>)}
+      {tabs.length > 3 && <div className="att-more"><button type="button" className={`chip${tabs.slice(3).some((x) => x[0] === eff) ? ' on' : ''}`} aria-haspopup="menu" aria-expanded={moreOpen} onClick={() => setMoreOpen(!moreOpen)}><Ic k="dots" h={30} s={16} /> {L('More', 'ផ្សេងៗ')}</button>
+        {moreOpen && <><div className="att-more-bg" onClick={() => setMoreOpen(false)} /><div className="att-more-menu" role="menu">{tabs.slice(3).map(([k, label, ic, h]) => <button key={k} type="button" role="menuitem" className={eff === k ? 'on' : ''} onClick={() => { go(k); setMoreOpen(false); }}><Ic k={ic} h={h} s={30} />{label}</button>)}</div></>}</div>}</div>
     <MovePopup go={go} />
     {manager && <div style={{ marginTop: 12 }}><LateAsks /></div>}
     <div className="att" style={{ marginTop: 12 }}>

@@ -1035,3 +1035,8 @@ h1:has(> .ic), h3:has(> .ic) { display:flex; align-items:center; gap:8px; }
 .pl-dots{display:flex;gap:6px;justify-content:center}.pl-dots span{width:10px;height:10px;border-radius:50%;border:1.5px solid #20968c}.pl-dots span.f{background:#20968c}
 .pl-hint{text-align:center;font-size:13px;min-height:18px;color:var(--muted,#8a7d6b)}.pl-total{text-align:center}.pl-cta{width:100%;height:46px;font-size:16px}.pl-skip{border:0;background:none;color:var(--muted,#8a7d6b);cursor:pointer;font-size:13px}
 .atb-name.tap{cursor:pointer}.atb-name.tap>b{text-decoration:underline;text-decoration-color:rgba(140,125,105,.45);text-underline-offset:3px}.atb-name.tap:hover>b{text-decoration-color:currentColor}
+.att-tabs{flex-wrap:wrap;overflow:visible}.att-more{position:relative;flex:none}.att-more-bg{position:fixed;inset:0;z-index:40}
+.att-more-menu{position:absolute;top:calc(100% + 8px);right:0;z-index:41;min-width:210px;padding:8px;border-radius:20px;background:var(--card,#fff);border:1px solid rgba(140,125,105,.25);box-shadow:0 12px 32px rgba(60,45,20,.18);display:grid;gap:2px}
+.att-more-menu button{display:flex;align-items:center;justify-content:flex-start;gap:12px;border:0;background:none;padding:6px 14px 6px 8px;border-radius:999px;font:inherit;font-size:16px;color:inherit;cursor:pointer;text-align:left}.att-more-menu button:hover,.att-more-menu button.on{background:rgba(140,125,105,.16)}
+.att-more-menu .ico{margin:0;flex:none}
+@media (max-width:480px){.att-tabs{gap:4px !important}.att-tabs .chip{padding:8px 7px;font-size:14px;min-width:0}.att-tabs .chip .ico{margin-right:4px;width:14px !important;height:14px !important}}
